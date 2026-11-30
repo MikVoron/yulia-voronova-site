@@ -15,6 +15,7 @@ describe('SmartPlate sitemap', () => {
     expect(xml).toContain('recipe.html?id=new-pasta');
     expect(xml).toContain('category.html?cat=mains');
     expect(xml).toContain('ingredient.html?id=pasta');
+    expect((xml.match(/<loc>https:\/\/plate\.voronova\.online\/belgrade\/<\/loc>/g) || []).length).toBe(1);
     expect((xml.match(/recipe.html\?id=new-pasta/g) || []).length).toBe(1);
   });
 

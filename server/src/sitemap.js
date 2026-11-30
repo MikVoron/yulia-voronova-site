@@ -29,6 +29,7 @@ function urlEntry(url) {
 function buildSitemap({ recipes, categories, ingredients }) {
   const urls = [
     `${ORIGIN}/`,
+    `${ORIGIN}/belgrade/`,
     `${ORIGIN}/harvard-plate.html`,
     `${ORIGIN}/category.html`,
     ...(recipes.some(recipe => recipe?.is_guest_accessible === true) ? [`${ORIGIN}/category.html?free=1`] : []),
