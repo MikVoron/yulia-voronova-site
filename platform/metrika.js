@@ -2,6 +2,10 @@
 (function (window, document) {
     'use strict';
 
+    var tag = document.currentScript;
+    if (tag && tag.hasAttribute('data-production-only') && window.location.hostname !== 'plate.voronova.online') return;
+    var pageviewOnly = Boolean(tag && tag.hasAttribute('data-pageview-only'));
+
     var counterId = 111434385;
     if (window.__smartPlateMetrikaLoaded) return;
     window.__smartPlateMetrikaLoaded = true;
@@ -46,9 +50,9 @@
     };
     window.ym(counterId, 'init', {
         accurateTrackBounce: true,
-        clickmap: true,
-        trackLinks: true,
-        webvisor: true
+        clickmap: !pageviewOnly,
+        trackLinks: !pageviewOnly,
+        webvisor: !pageviewOnly
     });
 
     var script = document.createElement('script');

@@ -2,6 +2,9 @@
 (function (window, document) {
     'use strict';
 
+    var tag = document.currentScript;
+    if (tag && tag.hasAttribute('data-production-only') && window.location.hostname !== 'plate.voronova.online') return;
+
     var measurementId = 'G-L6V1GTCEHS';
     if (window.__smartPlateGoogleAnalyticsLoaded) return;
     window.__smartPlateGoogleAnalyticsLoaded = true;
@@ -11,9 +14,13 @@
         window.dataLayer.push(arguments);
     };
     window.gtag('js', new Date());
-    window.gtag('config', measurementId, {
+    var explicitPageView = Boolean(tag && tag.hasAttribute('data-explicit-page-view'));
+    var settings = {
         allow_google_signals: false
-    });
+    };
+    if (explicitPageView) settings.send_page_view = false;
+    window.gtag('config', measurementId, settings);
+    if (explicitPageView) window.gtag('event', 'page_view', { send_to: measurementId });
 
     window.SmartPlateGoogleAnalytics = {
         event: function (eventName) {

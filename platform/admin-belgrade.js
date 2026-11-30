@@ -1,0 +1,754 @@
+(() => {
+    const section = document.getElementById('sec-belgrade-orders');
+    if (!section) return;
+
+    const endpoint = '/admin/shop/belgrade/orders';
+    const orderingEndpoint = '/admin/shop/belgrade/ordering';
+    const orderingStatus = section.querySelector('[data-ordering-status]');
+    const orderingToggle = section.querySelector('[data-ordering-toggle]');
+    let orderingOpen;
+
+    function showOrdering(result) {
+        orderingOpen = result.orderingOpen === true;
+        orderingStatus.textContent = result.enabled
+            ? (orderingOpen ? 'Приём заказов открыт' : 'Приём заказов закрыт')
+            : 'Приём заказов отключён в настройках сервера';
+        orderingToggle.textContent = orderingOpen ? 'Закрыть приём заказов' : 'Открыть приём заказов';
+        orderingToggle.disabled = !result.enabled;
+    }
+
+    async function loadOrdering() {
+        if (!orderingToggle || !orderingStatus) return;
+        orderingToggle.disabled = true;
+        try {
+            showOrdering(await api(orderingEndpoint));
+        } catch {
+            orderingStatus.textContent = 'Не удалось загрузить статус. Нажмите «Обновить».';
+        }
+    }
+
+    orderingToggle?.addEventListener('click', async () => {
+        orderingToggle.disabled = true;
+        try {
+            showOrdering(await api(orderingEndpoint, { method: 'PUT', body: { orderingOpen: !orderingOpen } }));
+        } catch {
+            await loadOrdering();
+            orderingStatus.textContent += ' · Не удалось сохранить изменение.';
+        }
+    });
+
+    const stockEndpoint = '/admin/shop/belgrade/stock';
+    const filter = section.querySelector('#belgrade-admin-filter');
+    const refresh = section.querySelector('#belgrade-admin-refresh');
+    const all = section.querySelector('#belgrade-admin-all');
+    const message = section.querySelector('#belgrade-admin-message');
+    const list = section.querySelector('#belgrade-admin-orders');
+    const more = section.querySelector('#belgrade-admin-more');
+    const template = section.querySelector('#belgrade-admin-order');
+    const stock = section.querySelector('#belgrade-admin-stock');
+    const stockList = stock?.querySelector('[data-stock-list]');
+    const stockMessage = stock?.querySelector('[data-stock-status]');
+    const stockRefresh = stock?.querySelector('[data-stock-refresh]');
+    const stockTemplate = stock?.querySelector('[data-stock-row]');
+    const productManagement = section.querySelector('[data-product-management]');
+    const productEndpoint = '/admin/shop/belgrade/products';
+    const money = new Intl.NumberFormat('ru-RU');
+    const createdAt = new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Belgrade'
+    });
+    const statuses = {
+        pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
+        completed: 'Выдан', cancelled: 'Отменён'
+    };
+    const productNames = {
+        'cutlets-chickpea-mushroom-dill': 'Нутовые котлеты с грибами',
+        'chickpea-sweet-potato-cutlets': 'Котлеты из нута и батата',
+        'red-lentil-cutlets': 'Котлеты из красной чечевицы',
+        'cutlets-green-lentils-rice': 'Котлеты из зелёной чечевицы с рисом',
+        'red-lentil-falafel': 'Фалафель из красной чечевицы',
+        'cutlets-chicken-red-lentils': 'Куриные котлеты с красной чечевицей'
+    };
+    const errors = {
+        ORDER_CHANGED: 'Заказ изменился. Обновите список.',
+        INVALID_STATUS: 'Действие недоступно для этого статуса. Обновите список.',
+        PRODUCT_FULFILLMENT_UNAVAILABLE: 'Для одного из товаров отключён этот способ получения. Согласуйте дальнейшие действия с покупателем.',
+        DELIVERY_FEE_REQUIRED: 'Укажите согласованную стоимость доставки.',
+        DELIVERY_OFFER_REQUIRED: 'Сначала отправьте покупателю предложение по стоимости доставки.',
+        DELIVERY_AGREEMENT_REQUIRED: 'Отметьте, что покупатель согласился с предложенной суммой.',
+        ADDRESS_REVIEW_REQUIRED: 'Проверьте адрес в истории доставок. Нужен один точный адрес из реестра.',
+        SCHEDULE_REQUIRED: 'Проверьте дату и время получения.',
+        SCHEDULE_WINDOW_REQUIRED: 'Укажите время окончания позже начала интервала.',
+        SCHEDULE_IN_PAST: 'Выберите время в будущем по Белграду.',
+        SCHEDULE_TELEGRAM_REQUIRED: 'Покупатель не подключил уведомления бота. Согласуйте время письмом или по телефону.'
+    };
+    let api;
+    let next = null;
+    let loadVersion = 0;
+    const requested = new URLSearchParams(location.search).get('order');
+    let orderNumber = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
+
+    const formatPrice = price => money.format(price) + ' RSD';
+
+    async function refreshAttention(fetchApi = api) {
+        const count = document.getElementById('dashboard-belgrade-orders-count');
+        const badge = document.getElementById('belgrade-orders-badge');
+        if (!count || !badge || !fetchApi) return;
+        try {
+            const data = await fetchApi(endpoint + '/attention');
+            if (!Number.isInteger(data?.pending)) return;
+            count.textContent = money.format(data.pending);
+            badge.textContent = money.format(data.pending);
+            badge.style.display = data.pending > 0 ? 'inline' : 'none';
+        } catch {
+            count.textContent = '—';
+        }
+    }
+
+    function renderStockRow(product) {
+        const form = stockTemplate.content.firstElementChild.cloneNode(true);
+        const name = productNames[product.id] ?? product.id;
+        const input = form.elements.stockPacks;
+        const save = form.querySelector('button');
+        let expectedStockPacks = product.stockPacks;
+        form.querySelector('[data-stock-name]').textContent = name;
+        input.value = expectedStockPacks;
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            input.disabled = save.disabled = true;
+            stockMessage.textContent = 'Сохраняем…';
+            try {
+                const result = await api(stockEndpoint + '/' + encodeURIComponent(product.id), {
+                    method: 'PUT', body: { stockPacks: input.valueAsNumber, expectedStockPacks }
+                });
+                if (!result) throw new Error('SESSION_REQUIRED');
+                input.value = expectedStockPacks = result.stockPacks;
+                stockMessage.textContent = name + ' · остаток сохранён.';
+            } catch (error) {
+                if (error.message === 'STOCK_CHANGED') {
+                    await loadStock('Остаток изменился. Проверьте актуальное количество и попробуйте снова.');
+                } else stockMessage.textContent = 'Не удалось сохранить остаток.';
+            } finally {
+                input.disabled = save.disabled = false;
+            }
+        });
+        return form;
+    }
+
+    async function loadStock(notice = '') {
+        if (!api || stockRefresh.disabled) return;
+        stockRefresh.disabled = true;
+        stockMessage.textContent = 'Загружаем остатки…';
+        try {
+            const data = await api(stockEndpoint);
+            if (!data) throw new Error('SESSION_REQUIRED');
+            stockList.replaceChildren(...data.products.map(renderStockRow));
+            stockMessage.textContent = notice;
+        } catch {
+            stockMessage.textContent = 'Не удалось загрузить остатки.';
+        } finally {
+            stockRefresh.disabled = false;
+        }
+    }
+
+    async function loadProducts(notice = '') {
+        const message = productManagement.querySelector('[data-product-status]');
+        const list = productManagement.querySelector('[data-product-list]');
+        message.textContent = 'Загрузка…';
+        try {
+            const { products } = await api(productEndpoint);
+            list.replaceChildren(...products.map(renderProductEditor));
+            message.textContent = notice;
+        } catch {
+            message.textContent = 'Не удалось загрузить товары.';
+        }
+    }
+
+    function renderProductEditor(product) {
+        const editor = productManagement.querySelector('[data-product-editor]').content.firstElementChild.cloneNode(true);
+        const form = editor.querySelector('form');
+        const { priceRsd, pieces, weightGrams, photo, published, orderable, pickupAllowed, deliveryAllowed } = form.elements;
+        editor.querySelector('h3').textContent = product.details.texts.ru.name;
+        editor.querySelector('[data-product-sales]').textContent =
+            'Выполненные заказы · ' + product.fulfilledOrders + '. Продано упаковок · ' + product.fulfilledPacks + '.';
+        priceRsd.value = product.priceRsd;
+        pieces.value = product.details.pieces;
+        weightGrams.value = product.details.weightGrams;
+        photo.value = product.details.photo;
+        const switches = { published, orderable, pickupAllowed, deliveryAllowed };
+        for (const [key, input] of Object.entries(switches)) input.checked = product[key];
+        const fields = editor.querySelector('[data-product-languages]');
+        const languageTemplate = productManagement.querySelector('[data-product-language]');
+        for (const [locale, title] of Object.entries({ ru: 'Русский', 'sr-Latn': 'Srpski', en: 'English' })) {
+            const fieldset = languageTemplate.content.firstElementChild.cloneNode(true);
+            fieldset.dataset.locale = locale;
+            fieldset.querySelector('legend').textContent = title;
+            for (const field of fieldset.querySelectorAll('[data-product-field]')) {
+                field.value = product.details.texts[locale][field.dataset.productField];
+            }
+            fields.append(fieldset);
+        }
+        published.addEventListener('change', () => { if (!published.checked) orderable.checked = false; });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (published.checked && !product.published && !window.confirm('Показать товар в публичном каталоге?')) return;
+            if (orderable.checked && !product.orderable && !window.confirm('Подтверждены условия продажи, хранения и выбранных способов получения?')) return;
+            if (deliveryAllowed.checked && !product.deliveryAllowed && !window.confirm('Подтверждены условия безопасной перевозки товара?')) return;
+            const button = form.querySelector('button');
+            const message = productManagement.querySelector('[data-product-status]');
+            const texts = Object.fromEntries([...fields.children].map(row => [row.dataset.locale,
+                Object.fromEntries([...row.querySelectorAll('[data-product-field]')].map(input => [
+                    input.dataset.productField, input.value.trim()
+                ]))]));
+            button.disabled = true;
+            try {
+                await api(productEndpoint + '/' + product.id, { method: 'PUT', body: {
+                    revision: product.revision, priceRsd: priceRsd.valueAsNumber,
+                    ...Object.fromEntries(Object.entries(switches).map(([key, input]) => [key, input.checked])),
+                    details: { pieces: pieces.valueAsNumber, weightGrams: weightGrams.valueAsNumber, photo: photo.value, texts }
+                } });
+                await loadProducts('Товар сохранён.');
+            } catch (error) {
+                message.textContent = {
+                    INVALID_PRODUCT_SETTINGS: 'Проверьте тексты, публикацию и способы получения.',
+                    PRODUCT_SETTINGS_CHANGED: 'Товар изменился. Закройте и вновь откройте раздел, чтобы загрузить свежие данные.'
+                }[error.message] ?? 'Не удалось сохранить товар.';
+            } finally {
+                button.disabled = false;
+            }
+        });
+        return editor;
+    }
+
+    function renderOrder(order) {
+        const article = template.content.firstElementChild.cloneNode(true);
+        const reference = order.publicCode ?? order.orderNumber;
+        const manual = order.deliveryFeeSource === 'manual' && order.status === 'pending_confirmation';
+        const hasOffer = manual && Number.isInteger(order.deliveryOfferRsd);
+        const orderStatus = manual ? (hasOffer ? 'Ожидает согласия на доставку' : 'Нужно рассчитать доставку') : statuses[order.status];
+        const title = article.querySelector('[data-order-title]');
+        title.textContent = '№' + reference + ' · ' + orderStatus;
+        if (order.status === 'pending_confirmation') {
+            const dot = document.createElement('span');
+            dot.className = 'belgrade-pending-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            title.prepend(dot);
+        }
+        article.querySelector('[data-order-name]').textContent = order.customerName;
+        const phone = article.querySelector('[data-order-phone]');
+        phone.href = 'tel:' + order.phone;
+        phone.textContent = 'Позвонить: ' + order.phone;
+        const email = article.querySelector('[data-order-email]');
+        email.href = 'mailto:' + encodeURIComponent(order.email).replace('%40', '@') +
+            '?subject=' + encodeURIComponent('Заказ №' + reference);
+        email.textContent = 'Написать: ' + order.email;
+        if (order.telegramLinked) {
+            if (/^[A-Za-z0-9_]{5,32}$/.test(order.telegramUsername ?? '')) {
+                const telegram = article.querySelector('[data-order-telegram]');
+                telegram.href = 'https://t.me/' + order.telegramUsername;
+                telegram.hidden = false;
+            } else article.querySelector('[data-order-telegram-linked]').hidden = false;
+        }
+        const zone = order.deliveryZoneName ? ' · ' + order.deliveryZoneName :
+            order.deliveryFeeSource === 'manual' ? ' · Доставка по согласованию' : '';
+        const fulfillment = order.fulfillment === 'delivery' ? 'Доставка · ' + order.address + zone : 'Самовывоз';
+        const schedule = order.fulfillmentDate ? ' · ' + formatSchedule(order.fulfillmentDate, order.fulfillmentTime, order.fulfillmentTimeEnd) : '';
+        article.querySelector('[data-order-fulfillment]').textContent =
+            fulfillment + schedule + ' · Создан ' + createdAt.format(new Date(order.createdAt));
+        article.querySelector('[data-order-total]').textContent = order.deliveryFeeRsd === null
+            ? 'Товары ' + formatPrice(order.subtotalRsd) + ' · Доставка уточняется'
+            : 'Итого ' + formatPrice(order.subtotalRsd + order.deliveryFeeRsd) +
+                ' · Доставка ' + formatPrice(order.deliveryFeeRsd);
+        if (order.goodsDiscountRsd) {
+            article.querySelector('[data-order-total]').textContent += ' · Скидка на товары ' + formatPrice(order.goodsDiscountRsd);
+        }
+        if (hasOffer) {
+            const offer = article.querySelector('[data-order-delivery-offer]');
+            offer.hidden = false;
+            offer.textContent = 'Предложено покупателю: доставка ' + formatPrice(order.deliveryOfferRsd) +
+                ' · итог ' + formatPrice(order.subtotalRsd + order.deliveryOfferRsd);
+        }
+        if (order.scheduleOffer && order.status === 'pending_confirmation') {
+            const { state, sent, date, start, end } = order.scheduleOffer;
+            const offer = article.querySelector('[data-order-schedule-offer]');
+            const status = {
+                pending: sent ? 'Покупателю предложено время в Telegram' : 'Предложение времени в очереди Telegram',
+                declined: 'Покупатель просит другое время',
+                expired: 'Предыдущее предложение больше не действует',
+                failed: 'Telegram не доставил предложение',
+                uncertain: 'Доставка предложения в Telegram не подтверждена',
+                skipped: 'Предложение в Telegram не отправлено'
+            }[state];
+            if (status) {
+                offer.hidden = false;
+                offer.textContent = status + ' · ' + formatSchedule(date, start, end);
+            }
+        }
+        const items = article.querySelector('[data-order-items]');
+        for (const item of order.items) {
+            const row = document.createElement('li');
+            const name = item.productNames?.ru ?? productNames[item.productId] ?? item.productId;
+            const reserve = item.reservedPacks && order.status !== 'cancelled'
+                ? ' · Из наличия: ' + item.reservedPacks : '';
+            row.textContent = name + ' · ' + item.quantity + ' × ' + formatPrice(item.unitPriceRsd) + reserve;
+            items.append(row);
+        }
+
+        renderAddressHistory(article, order);
+        const form = article.querySelector('[data-order-actions]') ?? article.querySelector('form');
+        if (!['pending_confirmation', 'confirmed'].includes(order.status)) {
+            form.remove();
+            return article;
+        }
+        const { fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd, deliveryFeeRsd, deliveryOfferRsd, deliveryAgreed } = form.elements;
+        fulfillmentDate.value = order.fulfillmentDate ?? '';
+        fulfillmentTime.value = order.fulfillmentTime ?? '';
+        fulfillmentTimeEnd.value = order.fulfillmentTimeEnd ?? '';
+        if (order.scheduleOffer?.state === 'pending') {
+            fulfillmentDate.value = order.scheduleOffer.date;
+            fulfillmentTime.value = order.scheduleOffer.start;
+            fulfillmentTimeEnd.value = order.scheduleOffer.end;
+        }
+        deliveryFeeRsd.value = order.deliveryFeeRsd ?? '';
+        deliveryFeeRsd.disabled = !order.needsDeliveryFee;
+        deliveryFeeRsd.required = order.needsDeliveryFee;
+        if (!order.needsDeliveryFee) deliveryFeeRsd.closest('label').remove();
+        const confirm = form.querySelector('[value="confirm"]');
+        if (order.deliveryFeeSource === 'zone' && Number.isInteger(order.standardDeliveryFeeRsd)) {
+            form.querySelector('[value="waive_delivery"]').hidden = order.deliveryFeeRsd === 0;
+            form.querySelector('[value="restore_delivery"]').hidden = order.deliveryFeeRsd === order.standardDeliveryFeeRsd;
+        }
+        if (manual) {
+            deliveryOfferRsd.value = order.deliveryOfferRsd ?? '';
+            deliveryOfferRsd.closest('label').hidden = deliveryOfferRsd.disabled = false;
+            form.querySelector('[value="offer_delivery"]').hidden = false;
+            confirm.hidden = !hasOffer;
+            for (const input of [fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd]) {
+                input.closest('label').hidden = input.disabled = !hasOffer;
+            }
+            if (hasOffer) {
+                deliveryAgreed.closest('label').hidden = deliveryAgreed.disabled = false;
+                deliveryAgreed.required = true;
+                form.querySelector('[data-order-agreement-text]').textContent =
+                    'Покупатель согласился на доставку за ' + formatPrice(order.deliveryOfferRsd);
+            }
+        }
+        form.querySelector('[value="complete"]').hidden = order.status !== 'confirmed';
+        form.querySelector('[value="offer_schedule"]').hidden =
+            order.status !== 'pending_confirmation' || !order.canOfferSchedule || (manual && !hasOffer);
+        confirm.textContent = order.status === 'confirmed'
+            ? 'Сохранить условия' : 'Подтвердить вручную';
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const action = event.submitter?.value;
+            if (!action) return;
+            if (action === 'cancel' && !window.confirm('Отменить заказ №' + reference + '?')) return;
+            if (action === 'restore_delivery' &&
+                !window.confirm('Вернуть доставку за ' + formatPrice(order.standardDeliveryFeeRsd) + '? Покупателю придёт новый итог.')) return;
+            const body = { action, version: order.version };
+            if (action === 'offer_delivery') {
+                if (!deliveryOfferRsd.value || !deliveryOfferRsd.reportValidity()) {
+                    message.textContent = 'Введите стоимость доставки в RSD.';
+                    deliveryOfferRsd.focus();
+                    return;
+                }
+                body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
+            }
+            if (action === 'confirm' || action === 'offer_schedule') {
+                if (action === 'offer_schedule' && !fulfillmentTimeEnd.value) {
+                    message.textContent = 'Для предложения в Telegram укажите время окончания.';
+                    fulfillmentTimeEnd.focus();
+                    return;
+                }
+                body.fulfillmentDate = fulfillmentDate.value;
+                body.fulfillmentTime = fulfillmentTime.value;
+                if (fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
+                if (order.needsDeliveryFee) body.deliveryFeeRsd = Number(deliveryFeeRsd.value);
+                if (manual) body.deliveryAgreed = deliveryAgreed.checked;
+            }
+            const controls = [...form.querySelectorAll('button:not(:disabled)')];
+            controls.forEach(control => { control.disabled = true; });
+            message.textContent = 'Сохраняем…';
+            try {
+                const saved = await api(endpoint + '/' + encodeURIComponent(order.orderNumber), { method: 'PUT', body });
+                if (!saved) throw new Error('SESSION_REQUIRED');
+                const notice = action === 'offer_schedule' ? 'Предложение времени добавлено в очередь Telegram.' :
+                    action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
+                    'Заказ №' + reference + ' обновлён.';
+                await loadPage(false, notice);
+            } catch (error) {
+                message.textContent = errors[error.message] ?? 'Не удалось сохранить заказ.';
+            } finally {
+                controls.forEach(control => { control.disabled = false; });
+            }
+        });
+        return article;
+    }
+
+    function formatSchedule(date, start, end) {
+        return date + ' ' + start + (end ? '–' + end : '');
+    }
+
+    function renderAddressHistory(article, order) {
+        const details = article.querySelector('[data-order-address-history]');
+        if (!details || order.fulfillment !== 'delivery') return;
+        details.hidden = false;
+        const notice = details.querySelector('[data-address-history-status]');
+        const history = details.querySelector('[data-address-history-list]');
+        const form = details.querySelector('[data-address-review]');
+        const url = endpoint + '/' + order.orderNumber;
+        if (order.hasAddressHistory) {
+            details.addEventListener('toggle', async () => {
+                if (!details.open || history.children.length) return;
+                notice.textContent = 'Загрузка…';
+                try {
+                    const result = await api(url + '/address-history');
+                    history.replaceChildren(...result.orders.map(previous => {
+                        const row = document.createElement('li');
+                        const fee = previous.deliveryFeeRsd === null ? 'по согласованию' : formatPrice(previous.deliveryFeeRsd);
+                        row.textContent = '№' + previous.publicCode + ' · ' + createdAt.format(new Date(previous.createdAt)) +
+                            ' · ' + statuses[previous.status] + ' · ' + fee;
+                        return row;
+                    }));
+                    notice.textContent = result.orders.length ? '' : 'Доставок по адресу пока нет.';
+                } catch {
+                    notice.textContent = 'Не удалось загрузить историю.';
+                }
+            });
+            return;
+        }
+        if (order.deliveryRateReason === 'outside_reviewed') {
+            notice.textContent = 'Адрес отмечен как находящийся вне зоны акции.';
+            return;
+        }
+        form.hidden = false;
+        notice.textContent = 'Сверьте адрес заказа с реестром, чтобы учесть его в истории доставок.';
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const outside = event.submitter?.value === 'outside';
+            if (outside && !window.confirm('Отметить адрес как находящийся вне зоны акции?')) return;
+            const body = { action: 'review_address', version: order.version,
+                ...(outside ? { outsideDelivery: true } : { addressReview: Object.fromEntries(new FormData(form)) }) };
+            const buttons = [...form.querySelectorAll('button')];
+            buttons.forEach(button => { button.disabled = true; });
+            try {
+                await api(url, { method: 'PUT', body });
+                await loadPage(false, 'Проверка адреса сохранена.');
+            } catch (error) {
+                notice.textContent = errors[error.message] ?? 'Не удалось сохранить адрес.';
+            } finally {
+                buttons.forEach(button => { button.disabled = false; });
+            }
+        });
+    }
+
+    async function loadPage(append = false, notice = '') {
+        const version = ++loadVersion;
+        const query = new URLSearchParams();
+        if (filter.value) query.set('status', filter.value);
+        if (append && next) query.set('before', next);
+        if (orderNumber) query.set('order', orderNumber);
+        all.hidden = !orderNumber;
+        const suffix = query.size ? '?' + query : '';
+        refresh.disabled = more.disabled = true;
+        message.textContent = 'Загрузка…';
+
+        try {
+            const data = await api(endpoint + suffix);
+            if (!data) throw new Error('SESSION_REQUIRED');
+            if (version !== loadVersion) return;
+            const orders = data.orders.map(renderOrder);
+            if (append) list.append(...orders);
+            else list.replaceChildren(...orders);
+            next = data.next;
+            more.hidden = !next;
+            message.textContent = notice || (list.childElementCount ? '' : 'Заказов пока нет.');
+            if (!append) void refreshAttention();
+        } catch {
+            if (version === loadVersion) message.textContent = 'Не удалось загрузить заказы.';
+        } finally {
+            if (version === loadVersion) refresh.disabled = more.disabled = false;
+        }
+    }
+
+    filter.addEventListener('change', () => { orderNumber = null; return loadPage(); });
+    all.addEventListener('click', () => { orderNumber = null; return loadPage(); });
+    refresh.addEventListener('click', () => {
+        void loadOrdering();
+        void loadPage();
+    });
+    more.addEventListener('click', () => loadPage(true));
+    stock?.addEventListener('toggle', () => { if (stock.open) void loadStock(); });
+    stockRefresh?.addEventListener('click', () => loadStock());
+    productManagement?.addEventListener('toggle', () => { if (productManagement.open) void loadProducts(); });
+    window.AdminBelgrade = { refreshAttention, load(fetchApi) {
+        api = fetchApi;
+        void loadOrdering();
+        if (stock?.open) void loadStock();
+        if (productManagement?.open) void loadProducts();
+        return loadPage();
+    } };
+})();
+
+(() => {
+    const section = document.getElementById('sec-belgrade-delivery');
+    if (!section) return;
+    const path = '/admin/shop/belgrade/delivery';
+    const find = selector => section.querySelector(selector);
+    const message = find('[data-delivery-message]');
+    const previewResult = find('[data-delivery-result]');
+    const settings = find('[data-delivery-settings]');
+    const preview = find('[data-delivery-preview]');
+    const zones = find('[data-delivery-zones]');
+    const add = find('[data-delivery-add]');
+    const template = find('[data-delivery-zone]');
+    const promotionPanel = find('[data-delivery-promotion]');
+    const promotionForm = promotionPanel?.querySelector('form');
+    const audit = find('[data-promotion-audit]');
+    const sideLabels = { all: '', odd: 'нечётные', even: 'чётные' };
+    const errorCopy = {
+        DELIVERY_CHANGED: 'Настройки изменились. Откройте вкладку заново и проверьте актуальные значения.',
+        ZONE_RULES_CONFLICT: 'Адресное правило пересекается с правилом другой активной или отключённой зоны. Уточните адреса или диапазоны.',
+        INVALID_ZONE_RULES: 'Проверьте название и настройки рабочей зоны.',
+        PROMOTION_DATES_OR_ZONES: 'Проверьте даты и выберите хотя бы одну зону.',
+        PROMOTION_ADDRESS_HISTORY_REVIEW: 'Сначала проверьте прошлые заказы с бесплатной доставкой.',
+        PROMOTION_ADDRESS_CATALOG_REQUIRED: 'Для включения акции подключите адресный реестр.'
+    };
+    let api;
+    let settingsVersion;
+    let promotionVersion;
+
+    function request(suffix = '', method, body) {
+        return api(path + suffix, method ? { method, body } : undefined).then(data => {
+            if (!data) throw new Error('SESSION_REQUIRED');
+            return data;
+        });
+    }
+
+    function parseRules(value) {
+        return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+            const fields = line.split('|').map(field => field.trim());
+            const [street, area, number, side] = fields;
+            const range = /^(\d+)\s*[-–]\s*(\d+)$/.exec(number ?? '');
+            const matchedSide = Object.keys(sideLabels).find(key => sideLabels[key] === side);
+            if (!street || fields.length > 4 || (side && (!range || !matchedSide))) {
+                throw new Error('INVALID_ZONE_RULES');
+            }
+            const rule = { street, ...(area && { area }) };
+            if (range) return { ...rule, from: Number(range[1]), to: Number(range[2]), side: matchedSide ?? 'all' };
+            if (number) return { ...rule, house: number };
+            return rule;
+        });
+    }
+
+    function formatRule(rule) {
+        const number = rule.house ?? (rule.from === undefined ? '' : rule.from + '–' + rule.to);
+        const parts = [rule.street, rule.area ?? '', number, sideLabels[rule.side] ?? ''];
+        while (!parts.at(-1)) parts.pop();
+        return parts.join(' | ');
+    }
+
+    function showError(error, fallback) {
+        message.textContent = errorCopy[error.message] ?? fallback;
+    }
+
+    function renderZone(zone) {
+        const article = template.content.firstElementChild.cloneNode(true);
+        const form = article.querySelector('form');
+        const { name, feeRsd, displayOrder, state, rules, geometry } = form.elements;
+        article.querySelector('[data-zone-title]').textContent = zone.name || 'Новая зона';
+        name.value = zone.name;
+        feeRsd.value = zone.feeRsd;
+        displayOrder.value = zone.displayOrder;
+        state.value = zone.state;
+        state.disabled = !zone.id;
+        rules.value = zone.rules.map(formatRule).join('\n');
+        geometry.value = zone.geometry ? JSON.stringify(zone.geometry) : '';
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                const body = {
+                    name: name.value.trim(), feeRsd: feeRsd.valueAsNumber, displayOrder: displayOrder.valueAsNumber,
+                    state: state.value, rules: parseRules(rules.value),
+                    geometry: geometry.value.trim() ? JSON.parse(geometry.value) : null
+                };
+                const saved = zone.id
+                    ? await request('/zones/' + zone.id, 'PUT', { ...body, version: zone.version })
+                    : await request('/zones', 'POST', body);
+                article.replaceWith(renderZone(saved));
+                message.textContent = saved.name + ' · сохранено.';
+            } catch (error) {
+                showError(error, 'Не удалось сохранить зону. Проверьте формат адресных правил и границы.');
+            } finally {
+                button.disabled = false;
+            }
+        });
+        return article;
+    }
+
+    function showSettings(data) {
+        settingsVersion = data.version;
+        settings.elements.enabled.value = String(data.enabled);
+        settings.elements.freeFromRsd.value = data.freeFromRsd ?? '';
+    }
+
+    function showPromotion(data, availableZones) {
+        promotionVersion = data.version;
+        promotionForm.elements.enabled.value = String(data.enabled);
+        promotionForm.elements.startsOn.value = data.startsOn;
+        promotionForm.elements.endsOn.value = data.endsOn;
+        const rateRows = promotionPanel.querySelector('[data-promotion-rates]');
+        const rateTemplate = promotionPanel.querySelector('[data-promotion-zone]');
+        rateRows.replaceChildren(...availableZones.filter(zone => data.zoneIds.includes(zone.id)).map(zone => {
+            const row = rateTemplate.content.firstElementChild.cloneNode(true);
+            row.dataset.zoneId = zone.id;
+            row.querySelector('legend').textContent = zone.name;
+            const enabled = row.querySelector('[data-promotion-zone-enabled]');
+            const first = row.querySelector('[data-promotion-first]');
+            const repeat = row.querySelector('[data-promotion-repeat]');
+            enabled.checked = Boolean(data.rates[zone.id]);
+            first.value = data.rates[zone.id]?.first ?? 0;
+            repeat.value = data.rates[zone.id]?.repeat ?? 0;
+            const update = () => { first.disabled = repeat.disabled = !enabled.checked; };
+            enabled.addEventListener('change', update);
+            update();
+            return row;
+        }));
+        promotionPanel.querySelector('[data-promotion-status]').textContent = !data.ready
+            ? 'Подключите адресный реестр, чтобы включить акцию.'
+            : data.unreviewedOrders.length ? 'Проверьте адреса прошлых бесплатных доставок перед включением акции.' : '';
+    }
+
+    promotionForm?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = promotionForm.querySelector('button');
+        const notice = promotionPanel.querySelector('[data-promotion-status]');
+        const { enabled, startsOn, endsOn } = promotionForm.elements;
+        const rates = {};
+        for (const row of promotionForm.querySelectorAll('[data-zone-id]')) {
+            if (!row.querySelector('[data-promotion-zone-enabled]').checked) continue;
+            rates[row.dataset.zoneId] = { first: row.querySelector('[data-promotion-first]').valueAsNumber,
+                repeat: row.querySelector('[data-promotion-repeat]').valueAsNumber };
+        }
+        button.disabled = true;
+        try {
+            const saved = await request('/promotion', 'PUT', { version: promotionVersion, enabled: enabled.value === 'true',
+                startsOn: startsOn.value, endsOn: endsOn.value, rates });
+            promotionVersion = saved.version;
+            notice.textContent = 'Настройки акции сохранены.';
+        } catch (error) {
+            notice.textContent = errorCopy[error.message] ?? 'Не удалось сохранить акцию.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    audit?.addEventListener('toggle', async () => {
+        if (!audit.open) return;
+        const status = audit.querySelector('[data-promotion-audit-status]');
+        const list = audit.querySelector('[data-promotion-audit-orders]');
+        status.textContent = 'Проверяем историю…';
+        try {
+            const { orders } = await request('/promotion-history');
+            list.replaceChildren(...orders.map(order => {
+                const row = document.createElement('li');
+                const link = document.createElement('a');
+                link.href = '?tab=belgrade-orders&order=' + encodeURIComponent(order.orderNumber);
+                link.textContent = 'Сверить адрес заказа №' + order.publicCode;
+                row.append(link);
+                return row;
+            }));
+            status.textContent = orders.length ? 'Проверьте адреса этих заказов.' : 'Бесплатных доставок, требующих сверки, нет.';
+        } catch {
+            status.textContent = 'Не удалось загрузить историю бесплатных доставок.';
+        }
+    });
+
+    settings.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = settings.querySelector('button');
+        const freeFrom = settings.elements.freeFromRsd;
+        button.disabled = true;
+        try {
+            showSettings(await request('/settings', 'PUT', {
+                enabled: settings.elements.enabled.value === 'true',
+                freeFromRsd: freeFrom.value === '' ? null : freeFrom.valueAsNumber,
+                version: settingsVersion
+            }));
+            message.textContent = 'Настройки сохранены.';
+        } catch (error) {
+            showError(error, 'Не удалось сохранить настройки.');
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    preview.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = preview.querySelector('button');
+        const { area, street, house, apartment, subtotalRsd, includeDrafts, simulation, simulationDate } = preview.elements;
+        button.disabled = true;
+        try {
+            const result = await request('/preview', 'POST', {
+                ...(area.value.trim() && { area: area.value.trim() }),
+                ...(apartment?.value.trim() && { apartment: apartment.value.trim() }),
+                street: street.value.trim(), house: house.value.trim(),
+                subtotalRsd: subtotalRsd.valueAsNumber, includeDrafts: includeDrafts.checked,
+                ...(simulation?.value && { simulation: simulation.value, ...(simulationDate?.value && { simulationDate: simulationDate.value }) })
+            });
+            const zoneName = result.zoneName + (result.zoneState === 'draft' ? ' (черновик)' : '');
+            const outcomes = {
+                incomplete: 'Проверьте улицу и номер дома.',
+                manual: result.reason === 'ambiguous' ? 'Несколько совпадений. Уточните адресные правила.' :
+                    'Тариф для этого адреса нужно согласовать вручную.',
+                unavailable: result.reason === 'zone_disabled' ? zoneName + ' · только самовывоз.' :
+                    'Доставка отключена. Доступен самовывоз.',
+                quoted: zoneName + ' · доставка ' + result.deliveryFeeRsd + ' RSD · итого ' + result.totalRsd + ' RSD.'
+            };
+            const distance = Number.isInteger(result.routeDistanceMetres)
+                ? ' Маршрут — ' + new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+                    .format(result.routeDistanceMetres / 1000) + ' км.'
+                : '';
+            const promotion = { promotion_first: ' Первый заказ по адресу.', promotion_repeat: ' Повторный заказ по адресу.' };
+            const testLabel = result.simulation === 'first' ? 'Тест первого заказа. ' :
+                result.simulation === 'repeat' ? 'Тест повторного заказа. ' : '';
+            previewResult.textContent = testLabel + outcomes[result.kind] + (promotion[result.rateReason] ?? '') + distance;
+        } catch {
+            previewResult.textContent = 'Не удалось рассчитать. Проверьте адрес и сумму.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    add.addEventListener('click', () => {
+        const draft = renderZone({ name: '', feeRsd: 0, displayOrder: 0, state: 'draft', rules: [] });
+        zones.prepend(draft);
+        draft.querySelector('input').focus();
+    });
+
+    window.AdminBelgradeDelivery = {
+        async load(fetchApi) {
+            api = fetchApi;
+            add.disabled = settings.querySelector('button').disabled = true;
+            message.textContent = 'Загрузка…';
+            try {
+                const config = await request();
+                showSettings(config.settings);
+                zones.replaceChildren(...config.zones.map(renderZone));
+                add.disabled = settings.querySelector('button').disabled = false;
+                message.textContent = '';
+                if (promotionForm) {
+                    try {
+                        showPromotion(await request('/promotion'), config.zones);
+                        promotionForm.querySelector('button').disabled = false;
+                    } catch {
+                        promotionPanel.querySelector('[data-promotion-status]').textContent = 'Не удалось загрузить акцию.';
+                    }
+                }
+            } catch {
+                message.textContent = 'Не удалось загрузить зоны доставки.';
+            }
+        }
+    };
+})();

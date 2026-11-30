@@ -1,0 +1,373 @@
+const { requireAdmin } = require('../middleware');
+const { enqueue, telegramConfig } = require('../belgrade-notifications');
+const { productsAllowFulfillment } = require('../belgrade-schedule');
+const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
+const { addressIdentity, lockAddress } = require('../belgrade-promotion');
+const { findRegisteredAddress } = require('../belgrade-addresses');
+
+const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
+const statuses = ['pending_confirmation', 'confirmed', 'completed', 'cancelled'];
+const productColumns = `p.id, p.unit_price_rsd AS "priceRsd", p.orderable, p.published,
+  p.pickup_allowed AS "pickupAllowed", p.delivery_allowed AS "deliveryAllowed", p.details, p.revision`;
+const objectSchema = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const stringField = maxLength => ({ type: 'string', minLength: 1, maxLength });
+const productText = objectSchema({ name: stringField(120), description: stringField(500), ingredients: stringField(700) });
+const booleanField = { type: 'boolean' };
+const integerField = (minimum, maximum) => ({ type: 'integer', minimum, maximum });
+const productEdit = objectSchema({
+  priceRsd: integerField(1, 100000), revision: integerField(1, 2147483646),
+  orderable: booleanField, published: booleanField, pickupAllowed: booleanField, deliveryAllowed: booleanField,
+  details: objectSchema({
+    photo: { enum: ['cover', 'final'].map(photo => '/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-' + photo + '.webp') },
+    pieces: integerField(1, 99), weightGrams: integerField(1, 100000),
+    texts: objectSchema({ ru: productText, 'sr-Latn': productText, en: productText })
+  })
+});
+const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", created_at AS "createdAt",
+  updated_at AS "updatedAt", status, version, locale, customer_name AS "customerName", email, phone,
+  fulfillment, delivery_address AS "address", subtotal_rsd AS "subtotalRsd",
+  delivery_fee_rsd AS "deliveryFeeRsd", fulfillment_date::text AS "fulfillmentDate",
+  delivery_zone_name AS "deliveryZoneName", delivery_fee_source AS "deliveryFeeSource",
+  goods_discount_rsd AS "goodsDiscountRsd", standard_delivery_fee_rsd AS "standardDeliveryFeeRsd",
+  delivery_rate_reason AS "deliveryRateReason", delivery_visit AS "deliveryVisit",
+  delivery_address_key IS NOT NULL AS "hasAddressHistory",
+  delivery_offer_rsd AS "deliveryOfferRsd", delivery_agreed_at AS "deliveryAgreedAt",
+  left(fulfillment_time::text, 5) AS "fulfillmentTime",
+  left(fulfillment_time_end::text, 5) AS "fulfillmentTimeEnd",
+  telegram_chat_id IS NOT NULL AS "telegramLinked", telegram_username AS "telegramUsername"`;
+
+function needsDeliveryFee(order) {
+  return order.fulfillment === 'delivery' && order.deliveryFeeSource === null && order.deliveryFeeRsd === null;
+}
+
+function validDate(date) {
+  if (!date) return false;
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
+async function releaseStock(client, id) {
+  await client.query(`SELECT p.id FROM belgrade_shop_products p
+    JOIN belgrade_shop_order_lines l ON l.product_id = p.id
+    WHERE l.order_id = $1 AND l.reserved_packs > 0 ORDER BY p.id FOR UPDATE OF p`, [id]);
+  await client.query(`UPDATE belgrade_shop_products p
+    SET stock_packs = p.stock_packs + l.reserved_packs
+    FROM belgrade_shop_order_lines l
+    WHERE l.order_id = $1 AND l.product_id = p.id AND l.reserved_packs > 0`, [id]);
+}
+
+module.exports = async function belgradeShopAdmin(fastify, options) {
+  const db = options.database ?? require('../db');
+  const config = options.telegramConfig ?? telegramConfig();
+  const addressImportId = options.addressImportId ?? process.env.BELGRADE_ADDRESS_IMPORT_ID;
+  registerBelgradeDeliveryAdmin(fastify, db, options.addressImportId, options.roadDelivery);
+  const path = '/admin/shop/belgrade/orders';
+  const stockPath = '/admin/shop/belgrade/stock';
+  const productsPath = '/admin/shop/belgrade/products';
+  const stockCount = { type: 'integer', minimum: 0, maximum: 2147483647 };
+
+  const orderingPath = '/admin/shop/belgrade/ordering';
+  const orderingEnabled = options.enabled ?? process.env.BELGRADE_ORDERS_ENABLED === 'true';
+  const orderingOptions = { preHandler: requireAdmin };
+
+  fastify.get(orderingPath, orderingOptions, async (_request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows: [status] } = await db.query('SELECT ordering_open FROM belgrade_ordering_status WHERE id');
+    return { enabled: orderingEnabled, orderingOpen: orderingEnabled && status?.ordering_open === true };
+  });
+
+  fastify.put(orderingPath, {
+    ...orderingOptions, bodyLimit: 1024, schema: { body: objectSchema({ orderingOpen: booleanField }) }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    if (!orderingEnabled) return reply.code(409).send({ error: 'ORDERING_DISABLED' });
+    const { rows: [status] } = await db.query(
+      'UPDATE belgrade_ordering_status SET ordering_open = $1 WHERE id RETURNING ordering_open',
+      [request.body.orderingOpen]
+    );
+    return { enabled: true, orderingOpen: status.ordering_open };
+  });
+
+  fastify.get(path + '/attention', { preHandler: requireAdmin }, async (_request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows: [result] } = await db.query(`SELECT count(*)::integer AS pending FROM belgrade_shop_orders
+      WHERE status = 'pending_confirmation'`);
+    return result;
+  });
+
+  fastify.get(productsPath, { preHandler: requireAdmin }, async (_request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows } = await db.query(`SELECT ${productColumns}, s.packs AS "fulfilledPacks", s.orders AS "fulfilledOrders"
+      FROM belgrade_shop_products p CROSS JOIN LATERAL (
+        SELECT coalesce(sum(l.quantity),0)::integer AS packs, count(*)::integer AS orders
+        FROM belgrade_shop_order_lines l JOIN belgrade_shop_orders o ON o.id=l.order_id
+        WHERE l.product_id=p.id AND o.status='completed'
+      ) s WHERE p.details IS NOT NULL ORDER BY p.id`);
+    return { products: rows };
+  });
+
+  fastify.put(productsPath + '/:id', {
+    preHandler: requireAdmin, bodyLimit: 12000,
+    schema: { params: objectSchema({ id: { const: 'cutlets-chicken-red-lentils' } }), body: productEdit }
+  }, async (request, reply) => {
+    const { priceRsd, revision, orderable, published, pickupAllowed, deliveryAllowed, details } = request.body;
+    if ((orderable && (!published || !pickupAllowed && !deliveryAllowed)) ||
+        Object.values(details.texts).some(text => Object.values(text).some(value => !value.trim()))) {
+      return reply.code(400).send({ error: 'INVALID_PRODUCT_SETTINGS' });
+    }
+    const { rows: [product] } = await db.query(`UPDATE belgrade_shop_products p SET unit_price_rsd=$2, orderable=$3,
+      published=$4, pickup_allowed=$5, delivery_allowed=$6, details=$7, revision=revision+1
+      WHERE p.id=$1 AND p.revision=$8 AND p.details IS NOT NULL RETURNING ${productColumns}`,
+    [request.params.id, priceRsd, orderable, published, pickupAllowed, deliveryAllowed, details, revision]);
+    return product ?? reply.code(409).send({ error: 'PRODUCT_SETTINGS_CHANGED' });
+  });
+
+  fastify.get(stockPath, { preHandler: requireAdmin }, async (_request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows } = await db.query('SELECT id, stock_packs AS "stockPacks" FROM belgrade_shop_products ORDER BY id');
+    return { products: rows };
+  });
+
+  fastify.put(stockPath + '/:id', {
+    preHandler: requireAdmin,
+    bodyLimit: 1024,
+    schema: {
+      params: { type: 'object', required: ['id'], properties: {
+        id: { type: 'string', maxLength: 80, pattern: '^[a-z0-9-]+$' }
+      } },
+      body: {
+        type: 'object', additionalProperties: false, required: ['stockPacks', 'expectedStockPacks'],
+        properties: { stockPacks: stockCount, expectedStockPacks: stockCount }
+      }
+    }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { id } = request.params;
+    const { stockPacks, expectedStockPacks } = request.body;
+    const { rows: [saved] } = await db.query(`UPDATE belgrade_shop_products SET stock_packs = $2
+      WHERE id = $1 AND stock_packs = $3 RETURNING id, stock_packs AS "stockPacks"`, [id, stockPacks, expectedStockPacks]);
+    if (saved) return saved;
+    const current = await db.query('SELECT 1 FROM belgrade_shop_products WHERE id = $1', [id]);
+    return current.rows.length
+      ? reply.code(409).send({ error: 'STOCK_CHANGED' })
+      : reply.code(404).send({ error: 'PRODUCT_NOT_FOUND' });
+  });
+
+  fastify.get(path, {
+    preHandler: requireAdmin,
+    schema: { querystring: {
+      type: 'object', additionalProperties: false,
+      properties: { status: { enum: statuses }, before: idSchema, order: idSchema }
+    } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { status, before, order } = request.query;
+    const result = await db.query(`SELECT ${orderColumns},
+      (SELECT jsonb_build_object(
+        'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
+        'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
+          OR ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') <= now()) THEN 'expired'
+          WHEN s.state='pending' AND n.state IN ('failed', 'uncertain', 'skipped') THEN n.state ELSE s.state END,
+        'sent', n.state='sent')
+        FROM belgrade_shop_schedule_offers s LEFT JOIN belgrade_shop_notifications n
+          ON n.order_id=s.order_id AND n.order_version=s.order_version AND n.channel='buyer_telegram'
+        WHERE s.order_id=o.id ORDER BY s.order_version DESC LIMIT 1) AS "scheduleOffer"
+      FROM belgrade_shop_orders o
+      WHERE ($1::text IS NULL OR status = $1) AND ($2::bigint IS NULL OR id < $2)
+        AND ($3::bigint IS NULL OR id = $3)
+      ORDER BY id DESC LIMIT 26`, [status ?? null, before ?? null, order ?? null]);
+    const orders = result.rows.slice(0, 25);
+    const lines = await db.query(`SELECT order_id::text AS "orderNumber", product_id AS "productId",
+      quantity, unit_price_rsd AS "unitPriceRsd", reserved_packs AS "reservedPacks", product_names AS "productNames"
+      FROM belgrade_shop_order_lines WHERE order_id = ANY($1::bigint[]) ORDER BY order_id, product_id`,
+    [orders.map(order => order.orderNumber)]);
+    const byOrder = new Map(orders.map(order => [order.orderNumber, []]));
+    for (const line of lines.rows) byOrder.get(line.orderNumber).push(line);
+    return {
+      orders: orders.map(order => ({ ...order, needsDeliveryFee: needsDeliveryFee(order),
+        canOfferSchedule: config.buyerEnabled && order.telegramLinked, items: byOrder.get(order.orderNumber) })),
+      next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
+    };
+  });
+
+  fastify.get(path + '/:id/address-history', {
+    preHandler: requireAdmin, schema: { params: { type: 'object', required: ['id'], properties: { id: idSchema } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows } = await db.query(`SELECT h.public_code AS "publicCode", h.status, h.created_at AS "createdAt",
+      h.delivery_fee_rsd AS "deliveryFeeRsd", h.delivery_zone_name AS "deliveryZoneName", h.delivery_rate_reason AS "deliveryRateReason"
+      FROM belgrade_shop_orders o JOIN belgrade_shop_orders h ON h.delivery_address_key = o.delivery_address_key
+      WHERE o.id = $1 ORDER BY h.id DESC LIMIT 100`, [request.params.id]);
+    return { orders: rows };
+  });
+
+  fastify.put(path + '/:id', {
+    preHandler: requireAdmin,
+    bodyLimit: 2048,
+    schema: {
+      params: { type: 'object', required: ['id'], properties: { id: idSchema } },
+      body: {
+        type: 'object', additionalProperties: false, required: ['action', 'version'],
+        properties: {
+          action: { enum: ['confirm', 'cancel', 'complete', 'offer_delivery', 'waive_delivery', 'restore_delivery', 'review_address', 'offer_schedule'] },
+          version: { type: 'integer', minimum: 1 },
+          deliveryFeeRsd: { type: 'integer', minimum: 0, maximum: 100000 },
+          deliveryAgreed: { const: true },
+          fulfillmentDate: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+          fulfillmentTime: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
+          fulfillmentTimeEnd: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
+          outsideDelivery: { const: true },
+          addressReview: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
+            properties: { area: { type: 'string', maxLength: 100 }, street: { type: 'string', maxLength: 120 },
+              house: { type: 'string', maxLength: 24 }, apartment: { type: 'string', maxLength: 32 } } }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { id } = request.params;
+    const { action, version, deliveryFeeRsd, deliveryAgreed, fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd } = request.body;
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(`SELECT ${orderColumns}, delivery_house_key AS "deliveryHouseKey"
+        FROM belgrade_shop_orders WHERE id = $1 FOR UPDATE`, [id]);
+      const order = result.rows[0];
+      const reject = async (status, error) => {
+        await client.query('ROLLBACK');
+        return reply.code(status).send({ error });
+      };
+      if (!order) return await reject(404, 'ORDER_NOT_FOUND');
+      const manualDelivery = order.fulfillment === 'delivery' && order.deliveryFeeSource === 'manual';
+      const nextStatus = { confirm: 'confirmed', cancel: 'cancelled', complete: 'completed' }[action];
+      if ((action === 'cancel' || action === 'complete') && order.status === nextStatus) {
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: order.version };
+      }
+      if (order.version !== version) return await reject(409, 'ORDER_CHANGED');
+      if (order.deliveryHouseKey) await lockAddress(client, { house: order.deliveryHouseKey });
+      if (action === 'review_address') {
+        if (order.fulfillment !== 'delivery' || order.hasAddressHistory) return await reject(409, 'INVALID_STATUS');
+        const { addressReview, outsideDelivery } = request.body;
+        if (Boolean(addressReview) === Boolean(outsideDelivery)) return await reject(400, 'ADDRESS_REVIEW_REQUIRED');
+        const registered = addressReview && addressImportId
+          ? await findRegisteredAddress(client, addressImportId, addressReview) : null;
+        const identity = addressIdentity(registered, addressReview?.apartment);
+        if (!identity && !outsideDelivery) return await reject(400, 'ADDRESS_REVIEW_REQUIRED');
+        if (identity) await lockAddress(client, identity);
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
+          SET delivery_house_key=$2, delivery_address_key=$3,
+            delivery_rate_reason=CASE WHEN $4 THEN 'outside_reviewed' ELSE delivery_rate_reason END,
+            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+        [id, identity?.house ?? null, identity?.key ?? null, Boolean(outsideDelivery)]);
+        await writeDeliveryEvent(client, id, updated.version, request.user.sub, 'address_reviewed', order.deliveryFeeRsd);
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: updated.version };
+      }
+      if (action === 'waive_delivery' || action === 'restore_delivery') {
+        if (order.deliveryFeeSource !== 'zone' || order.standardDeliveryFeeRsd === null ||
+            !['pending_confirmation', 'confirmed'].includes(order.status)) return await reject(409, 'INVALID_STATUS');
+        const fee = action === 'waive_delivery' ? 0 : order.standardDeliveryFeeRsd;
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
+          SET delivery_fee_rsd=$2, delivery_rate_reason=$3, delivery_promotion_id=NULL,
+            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+        [id, fee, action === 'waive_delivery' ? 'admin_waiver' : 'admin_standard']);
+        await writeDeliveryEvent(client, id, updated.version, request.user.sub, 'delivery_override', fee);
+        await enqueue(client, id, ['email', 'buyer_telegram']);
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: updated.version };
+      }
+      if (action === 'offer_delivery') {
+        if (!manualDelivery || order.status !== 'pending_confirmation') return await reject(409, 'INVALID_STATUS');
+        if (deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
+          SET delivery_offer_rsd=$2, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id, deliveryFeeRsd]);
+        await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+          WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
+        await client.query(`INSERT INTO belgrade_shop_order_events (order_id,order_version,actor_id,status,delivery_fee_rsd)
+          VALUES ($1,$2,$3,'delivery_offer',$4)`, [id, updated.version, request.user.sub, deliveryFeeRsd]);
+        await enqueue(client, id, ['email', 'buyer_telegram']);
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: updated.version };
+      }
+      if (!['pending_confirmation', 'confirmed'].includes(order.status) ||
+          (action === 'complete' && order.status !== 'confirmed')) return await reject(409, 'INVALID_STATUS');
+      if (action === 'offer_schedule') {
+        if (order.status !== 'pending_confirmation') return await reject(409, 'INVALID_STATUS');
+        if (!config.buyerEnabled || !order.telegramLinked) return await reject(409, 'SCHEDULE_TELEGRAM_REQUIRED');
+      }
+      if (['confirm', 'complete', 'offer_schedule'].includes(action) &&
+          !await productsAllowFulfillment(client, id, order.fulfillment)) {
+        return await reject(409, 'PRODUCT_FULFILLMENT_UNAVAILABLE');
+      }
+
+      let fee = order.deliveryFeeRsd;
+      let date = order.fulfillmentDate;
+      let time = order.fulfillmentTime;
+      let timeEnd = order.fulfillmentTimeEnd;
+      const setsSchedule = action === 'confirm' || action === 'offer_schedule';
+      const recordAgreement = setsSchedule && manualDelivery && order.status === 'pending_confirmation';
+      if (setsSchedule) {
+        if (!validDate(fulfillmentDate) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
+        if ((action === 'offer_schedule' && !fulfillmentTimeEnd) ||
+            (fulfillmentTimeEnd && fulfillmentTimeEnd <= fulfillmentTime)) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
+        const manualFee = needsDeliveryFee(order);
+        if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
+        if (manualDelivery && deliveryFeeRsd !== undefined) return await reject(400, 'DELIVERY_OFFER_REQUIRED');
+        if (recordAgreement) {
+          if (order.deliveryOfferRsd === null) return await reject(400, 'DELIVERY_OFFER_REQUIRED');
+          if (deliveryAgreed !== true) return await reject(400, 'DELIVERY_AGREEMENT_REQUIRED');
+          fee = order.deliveryOfferRsd;
+        } else fee = manualFee ? deliveryFeeRsd : order.deliveryFeeRsd ?? 0;
+        date = fulfillmentDate;
+        time = fulfillmentTime;
+        timeEnd = fulfillmentTimeEnd ?? null;
+      }
+      if (action === 'offer_schedule') {
+        const { rows: [clock] } = await client.query(`SELECT (($1::date + $2::time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming`, [date, time]);
+        if (!clock.upcoming) return await reject(400, 'SCHEDULE_IN_PAST');
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
+          SET version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id]);
+        await client.query(`INSERT INTO belgrade_shop_schedule_offers
+          (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd, record_delivery_agreement)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement]);
+        await client.query(`INSERT INTO belgrade_shop_notifications
+          (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
+          VALUES ($1,$2,'buyer_telegram','pending_confirmation',$3,$4,$5,$6,'schedule_offer')`, [id, updated.version, fee, date, time, timeEnd]);
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: updated.version };
+      }
+      if (action === 'cancel') await releaseStock(client, id);
+      if (action === 'complete' && order.fulfillment === 'delivery' && fee === 0 &&
+          !order.hasAddressHistory && order.deliveryRateReason !== 'outside_reviewed') {
+        const { rows: [promotion] } = await client.query('SELECT enabled FROM belgrade_delivery_promotion');
+        if (promotion.enabled) return await reject(409, 'ADDRESS_REVIEW_REQUIRED');
+      }
+      if (manualDelivery && (action === 'cancel' || recordAgreement)) {
+        await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+          WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
+      }
+      const updated = await client.query(`UPDATE belgrade_shop_orders
+        SET status = $2, delivery_fee_rsd = $3, fulfillment_date = $4, fulfillment_time = $5, fulfillment_time_end = $7,
+          delivery_agreed_at = CASE WHEN $6 THEN now() ELSE delivery_agreed_at END,
+          version = version + 1, updated_at = now() WHERE id = $1 RETURNING version`,
+      [id, nextStatus, fee, date, time, recordAgreement, timeEnd]);
+      await client.query(`INSERT INTO belgrade_shop_order_events
+        (order_id, order_version, actor_id, status, delivery_fee_rsd, fulfillment_date, fulfillment_time)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, updated.rows[0].version, request.user.sub, nextStatus, fee, date, time]);
+      await enqueue(client, id, ['email', 'buyer_telegram']);
+      await client.query('COMMIT');
+      return { orderNumber: id, status: nextStatus, version: updated.rows[0].version };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+};
+
+async function writeDeliveryEvent(client, id, version, actor, event, fee) {
+  await client.query(`INSERT INTO belgrade_shop_order_events (order_id, order_version, actor_id, status, delivery_fee_rsd)
+    VALUES ($1,$2,$3,$4,$5)`, [id, version, actor, event, fee]);
+}

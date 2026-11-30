@@ -1,0 +1,1149 @@
+(() => {
+  const root = document.getElementById('belgrade-shop');
+  const copy = {
+    "ru": {
+      "city": "Белград",
+      "title": "Кухня Юлии Вороновой",
+      "seoTitle": "Замороженные домашние котлеты в Белграде | Кухня Юлии Вороновой",
+      "author": "Юлия Воронова",
+      "bio": "семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.",
+      "catalog": "Каталог",
+      "platform": "Умная тарелка",
+      "note": "Наличие указано на карточках. Полуфабрикаты передаём замороженными.",
+      "language": "Язык",
+      "ingredients": "Состав",
+      "cooking": "Как приготовить",
+      "productDraft": "Черновик · Под заказ после публикации",
+      "fulfillmentUnavailable": "Для этих товаров нет общего способа получения. Оформите их отдельно.",
+      "pickupOnlyCart": "Для этой корзины доступен только самовывоз.",
+      "deliveryOnlyCart": "Для этой корзины доступна только доставка.",
+      "packPieces": "{count} шт.",
+      "packWeight": "≈ {weight} г",
+      "weight": "≈ 360 г",
+      "addToCart": "В корзину",
+      "contacts": "Контакты",
+      "cutlets": "4 котлеты",
+      "falafel": "9 штук",
+      "heroTitle": "Домашние котлеты по рецептам Юлии Вороновой",
+      "subtitle": "Из чечевицы, нута, курицы, грибов и овощей. Уже сформованы и заморожены — остаётся только приготовить дома.",
+      "ingredientsBenefit": "Много клетчатки",
+      "orderingOpen": "Приём заказов открыт",
+      "orderingUnavailable": "Не удалось проверить приём заказов.",
+      "oven": "В духовке",
+      "panOven": "На сковороде и в духовке",
+      "pan": "На сковороде",
+      "patties": [
+        "Разогрейте сковороду с небольшим количеством масла.",
+        "Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.",
+        "Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.",
+        "Готовая котлета должна легко прокалываться вилкой или зубочисткой."
+      ],
+      "falafelOven": [
+        "Разогрейте духовку до 190 °C, режим «верх-низ».",
+        "Выложите замороженный фалафель на противень, застеленный пергаментом.",
+        "Запекайте на среднем уровне духовки 30–35 минут. Через 15–20 минут переверните."
+      ],
+      "falafelPan": [
+        "Разогрейте духовку до 190 °C, режим «верх-низ».",
+        "Выложите замороженный фалафель на хорошо разогретую сухую сковороду.",
+        "Обжарьте на среднем огне по 2–3 минуты с каждой стороны до румяной корочки.",
+        "Переложите на противень, застеленный пергаментом, и запекайте на среднем уровне духовки 20–25 минут до полной готовности."
+      ],
+      "chickenOven": [
+        "Разогрейте духовку до 180 °C, режим «верх-низ».",
+        "Выложите замороженные котлеты на противень, застеленный пергаментом.",
+        "Запекайте на среднем уровне духовки около 30–35 минут. За 3–5 минут до конца можно включить гриль для лёгкой золотистой корочки."
+      ],
+      "chickenPan": [
+        "Разогрейте сковороду с небольшим количеством масла.",
+        "Выложите замороженные котлеты и готовьте под крышкой на умеренно слабом огне по 8–10 минут с каждой стороны.",
+        "Снимите крышку и при необходимости обжарьте ещё по 1–2 минуты с каждой стороны до золотистой корочки."
+      ],
+      "chickenTemperature": "Температура в центре готовой котлеты должна быть не ниже 74 °C.",
+      "storage": "Удобно хранить",
+      "cook": "Легко приготовить",
+      "recipes": "Смотреть рецепты",
+      "cart": "Корзина",
+      "closeCart": "Закрыть",
+      "stepItems": "Состав заказа",
+      "stepFulfillment": "Доставка или самовывоз",
+      "stepReview": "Контакты и итог",
+      "checkoutStep": "Шаг {step} из 3",
+      "checkoutBack": "Назад",
+      "checkoutNext": "Дальше",
+      "checkoutMoreAddress": "Квартира и детали доставки",
+      "checkoutDeliveryFee": "Доставка",
+      "checkoutFeePending": "По согласованию",
+      "checkoutTotalPending": "После согласования",
+      "cartPreview": "Предпросмотр корзины. Приём заказов пока закрыт.",
+      "cartEmpty": "Корзина пуста.",
+      "cartSubtotal": "Сумма товаров",
+      "goodsDiscount": "Скидка на товары · 5%",
+      "promotionFirst": "Первая доставка — бесплатно",
+      "promotionAllOrders": "Бесплатная доставка до {date} включительно",
+      "promotionRepeat": "Повторная доставка — {price}",
+      "promotionAddressReview": "Нужно уточнить адрес, чтобы применить условия акции. Свяжемся с вами до подтверждения заказа.",
+      "cartFreeDelivery": "Доставка по Белграду бесплатна",
+      "cartDeliveryPending": "Стоимость доставки уточняется после получения адреса.",
+      "cartTotal": "Итого наличными",
+      "cartDecrease": "Уменьшить количество",
+      "cartIncrease": "Увеличить количество",
+      "checkoutName": "Имя",
+      "checkoutEmail": "Email",
+      "checkoutPhone": "Телефон",
+      "checkoutFulfillment": "Как вы хотите получить заказ?",
+      "checkoutAddress": "Адрес доставки",
+      "checkoutArea": "Район Белграда",
+      "addressSuggestions": "Подсказки адреса",
+      "checkoutAreaExample": "Например, Vračar",
+      "checkoutStreet": "Улица",
+      "checkoutStreetExample": "Например, Krunska",
+      "checkoutHouse": "Дом",
+      "checkoutApartment": "Квартира (необязательно)",
+      "checkoutEntrance": "Подъезд (необязательно)",
+      "checkoutFloor": "Этаж (необязательно)",
+      "checkoutComment": "Комментарий (необязательно)",
+      "quotePrompt": "Укажите район, улицу и дом, чтобы рассчитать доставку.",
+      "quoteLoading": "Рассчитываем доставку…",
+      "quoteError": "Не удалось рассчитать доставку.",
+      "quoteRetry": "Повторить расчёт",
+      "quoteManual": "Не удалось автоматически определить тариф для этого адреса. Доставка платная, стоимость согласуем с вами до подтверждения заказа.",
+      "quoteManualReceipt": "Свяжемся с вами, чтобы согласовать стоимость доставки.",
+      "quoteManualSubmit": "Отправить заявку",
+      "quoteUnavailable": "По этому адресу доставка недоступна. Выберите самовывоз.",
+      "quoteChanged": "Тариф изменился. Проверьте новые условия доставки перед отправкой.",
+      "deliveryZoneText": "Стоимость зависит от адреса. Проверьте её при оформлении.",
+      "checkoutConsent": "Согласен на использование моих контактных данных для обработки заказа.",
+      "checkoutSubmit": "Отправить заказ",
+      "checkoutPreview": "Тестовое оформление. Используйте вымышленные контакты.",
+      "checkoutInvalid": "Проверьте имя, email, телефон и адрес доставки.",
+      "checkoutPriceChanged": "Цена изменилась. Проверьте новую сумму перед отправкой.",
+      "checkoutUnavailable": "Один из товаров недоступен. Проверьте корзину.",
+      "checkoutFailed": "Не удалось подтвердить отправку. Повторите попытку с теми же данными.",
+      "checkoutSavedTitle": "Заказ получен",
+      "checkoutOrderNumber": "Ваш заказ № {number}",
+      "checkoutSaved": "Ваш заказ ожидает подтверждения.",
+      "checkoutTelegram": "Отслеживать заказ в Telegram",
+      "stockAvailable": "В наличии",
+      "stockLastPack": "Осталась 1 упаковка",
+      "stockPacks": { "one": "упаковка", "few": "упаковки", "other": "упаковок" },
+      "stockPreorder": "Под заказ",
+      "stockUnavailable": "Временно недоступно",
+      "preorder": "Наличие и сроки",
+      "preorderText": "Готовые упаковки отмечены в каталоге. Если товара нет в наличии, готовим под заказ. Заказы до 14:00 обычно готовы на следующий день после подтверждения.",
+      "delivery": "Доставка по Белграду",
+      "deliveryText": "От 5 000 RSD — бесплатно. Для заказов на меньшую сумму согласуем стоимость доставки после получения адреса.",
+      "pickup": "Самовывоз",
+      "pickupText": "Бесплатно. Белград, Сараевская улица. Номер дома и время выдачи сообщим после подтверждения заказа.",
+      "fulfillment": "Доставка и самовывоз",
+      "howToOrder": "Как заказать",
+      "telegram": "Написать в Telegram",
+      "closed": "Приём заказов пока закрыт."
+    },
+    "sr-Latn": {
+      "city": "Beograd",
+      "title": "Kuhinja Julije Voronove",
+      "seoTitle": "Domaće zamrznute pljeskavice u Beogradu | Kuhinja Julije Voronove",
+      "author": "Julija Voronova",
+      "bio": "savetnica za porodičnu ishranu i autorka recepata platforme „Umnaja tarelka“. Već nekoliko godina objavljuje recepte i prikazuje pripremu na YouTube-u, VK-u i drugim platformama.",
+      "catalog": "Ponuda",
+      "platform": "Umnaja tarelka",
+      "note": "Dostupnost je označena uz svaki proizvod. Proizvodi se isporučuju zamrznuti.",
+      "language": "Jezik",
+      "ingredients": "Sastojci",
+      "cooking": "Kako pripremiti",
+      "productDraft": "Nacrt · Po porudžbini nakon objave",
+      "fulfillmentUnavailable": "Ovi proizvodi nemaju zajednički način preuzimanja. Poručite ih odvojeno.",
+      "pickupOnlyCart": "Za ovu korpu dostupno je samo lično preuzimanje.",
+      "deliveryOnlyCart": "Za ovu korpu dostupna je samo dostava.",
+      "packPieces": "{count} kom.",
+      "packWeight": "≈ {weight} g",
+      "weight": "≈ 360 g",
+      "addToCart": "U korpu",
+      "contacts": "Kontakt",
+      "cutlets": "4 pljeskavice",
+      "falafel": "9 komada",
+      "heroTitle": "Domaće pljeskavice po receptima Julije Voronove",
+      "subtitle": "Od sočiva, leblebija, piletine, pečuraka i povrća. Već su oblikovane i zamrznute — treba samo da ih spremite kod kuće.",
+      "ingredientsBenefit": "Bogato vlaknima",
+      "orderingOpen": "Poručivanje je otvoreno",
+      "orderingUnavailable": "Status poručivanja trenutno nije dostupan.",
+      "oven": "U rerni",
+      "panOven": "U tiganju i rerni",
+      "pan": "U tiganju",
+      "patties": [
+        "Zagrejte tiganj s malo ulja.",
+        "Stavite zamrznute pljeskavice i pržite oko 2 minuta dok ne porumene.",
+        "Okrenite pljeskavice, poklopite tiganj i pržite još oko 2 minuta dok ne budu potpuno pečene.",
+        "Viljuška ili čačkalica treba lako da prođe kroz pečenu pljeskavicu."
+      ],
+      "falafelOven": [
+        "Zagrejte rernu na 190 °C uz gornji i donji grejač.",
+        "Rasporedite zamrznuti falafel po plehu obloženom papirom za pečenje.",
+        "Pecite na srednjoj rešetki 30–35 minuta. Okrenite nakon 15–20 minuta."
+      ],
+      "falafelPan": [
+        "Zagrejte rernu na 190 °C uz gornji i donji grejač.",
+        "Stavite zamrznuti falafel u dobro zagrejan suv tiganj.",
+        "Pržite na srednjoj temperaturi po 2–3 minuta sa svake strane dok ne porumeni.",
+        "Prebacite na pleh obložen papirom za pečenje i pecite na srednjoj rešetki 20–25 minuta dok falafel ne bude potpuno pečen."
+      ],
+      "chickenOven": [
+        "Zagrejte rernu na 180 °C uz gornji i donji grejač.",
+        "Stavite zamrznute pljeskavice na pleh obložen papirom za pečenje.",
+        "Pecite na srednjoj rešetki oko 30–35 minuta. Poslednjih 3–5 minuta možete uključiti gril da blago porumene."
+      ],
+      "chickenPan": [
+        "Zagrejte tiganj s malo ulja.",
+        "Stavite zamrznute pljeskavice i pecite poklopljene na umereno slaboj temperaturi po 8–10 minuta sa svake strane.",
+        "Skinite poklopac i po potrebi pržite još po 1–2 minuta sa svake strane dok ne porumene."
+      ],
+      "chickenTemperature": "Temperatura u sredini pečene pljeskavice mora da dostigne najmanje 74 °C.",
+      "storage": "Lako se čuvaju",
+      "cook": "Lako se pripremaju",
+      "recipes": "Pogledajte recepte",
+      "cart": "Korpa",
+      "closeCart": "Zatvori",
+      "stepItems": "Sadržaj porudžbine",
+      "stepFulfillment": "Dostava ili lično preuzimanje",
+      "stepReview": "Kontakt i ukupan iznos",
+      "checkoutStep": "Korak {step} od 3",
+      "checkoutBack": "Nazad",
+      "checkoutNext": "Dalje",
+      "checkoutMoreAddress": "Stan i detalji dostave",
+      "checkoutDeliveryFee": "Dostava",
+      "checkoutFeePending": "Po dogovoru",
+      "checkoutTotalPending": "Nakon dogovora",
+      "cartPreview": "Pregled korpe. Poručivanje još nije dostupno.",
+      "cartEmpty": "Korpa je prazna.",
+      "cartSubtotal": "Ukupna cena proizvoda",
+      "goodsDiscount": "Popust na proizvode · 5%",
+      "promotionFirst": "Prva dostava je besplatna",
+      "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
+      "promotionRepeat": "Ponovna dostava — {price}",
+      "promotionAddressReview": "Potrebno je da proverimo adresu zbog akcije. Javićemo vam se pre potvrde porudžbine.",
+      "cartFreeDelivery": "Besplatna dostava u Beogradu",
+      "cartDeliveryPending": "Cenu dostave potvrđujemo nakon što dobijemo adresu.",
+      "cartTotal": "Ukupno za plaćanje gotovinom",
+      "cartDecrease": "Smanji količinu",
+      "cartIncrease": "Povećaj količinu",
+      "checkoutName": "Ime",
+      "checkoutEmail": "Email",
+      "checkoutPhone": "Telefon",
+      "checkoutFulfillment": "Kako želite da dobijete porudžbinu?",
+      "checkoutAddress": "Adresa za dostavu",
+      "checkoutArea": "Deo Beograda",
+      "addressSuggestions": "Predlozi adresa",
+      "checkoutAreaExample": "Na primer, Vračar",
+      "checkoutStreet": "Ulica",
+      "checkoutStreetExample": "Na primer, Krunska",
+      "checkoutHouse": "Kućni broj",
+      "checkoutApartment": "Stan (opciono)",
+      "checkoutEntrance": "Ulaz (opciono)",
+      "checkoutFloor": "Sprat (opciono)",
+      "checkoutComment": "Napomena (opciono)",
+      "quotePrompt": "Unesite deo grada, ulicu i kućni broj za obračun dostave.",
+      "quoteLoading": "Obračunavamo dostavu…",
+      "quoteError": "Nije moguće obračunati dostavu.",
+      "quoteRetry": "Pokušajte ponovo",
+      "quoteManual": "Cenu dostave za ovu adresu nismo mogli da izračunamo automatski. Dostava se naplaćuje, a cenu ćemo dogovoriti s vama pre potvrde porudžbine.",
+      "quoteManualReceipt": "Kontaktiraćemo vas radi dogovora o ceni dostave.",
+      "quoteManualSubmit": "Pošalji zahtev",
+      "quoteUnavailable": "Dostava na ovu adresu nije dostupna. Izaberite lično preuzimanje.",
+      "quoteChanged": "Tarifa se promenila. Proverite nove uslove dostave pre slanja.",
+      "deliveryZoneText": "Cena zavisi od adrese. Proverite je prilikom poručivanja.",
+      "checkoutConsent": "Saglasan sam da se moji kontakt podaci koriste za obradu porudžbine.",
+      "checkoutSubmit": "Pošalji porudžbinu",
+      "checkoutPreview": "Probna porudžbina. Koristite izmišljene kontakt podatke.",
+      "checkoutInvalid": "Proverite ime, email, telefon i adresu za dostavu.",
+      "checkoutPriceChanged": "Cena se promenila. Proverite novi iznos pre slanja.",
+      "checkoutUnavailable": "Neki proizvod nije dostupan. Proverite korpu.",
+      "checkoutFailed": "Slanje nije potvrđeno. Pokušajte ponovo sa istim podacima.",
+      "checkoutSavedTitle": "Porudžbina je primljena",
+      "checkoutOrderNumber": "Vaša porudžbina br. {number}",
+      "checkoutSaved": "Vaša porudžbina čeka potvrdu.",
+      "checkoutTelegram": "Primajte status porudžbine na Telegramu",
+      "stockAvailable": "Na stanju",
+      "stockLastPack": "Preostalo je 1 pakovanje",
+      "stockPacks": { "one": "pakovanje", "few": "pakovanja", "other": "pakovanja" },
+      "stockPreorder": "Po porudžbini",
+      "stockUnavailable": "Trenutno nedostupno",
+      "preorder": "Dostupnost i rokovi",
+      "preorderText": "Pakovanja na stanju označena su u ponudi. Ako proizvoda nema, pripremamo ga po porudžbini. Porudžbine do 14 časova obično su spremne narednog dana nakon potvrde.",
+      "delivery": "Dostava u Beogradu",
+      "deliveryText": "Besplatno za porudžbine od 5.000 RSD. Za manje porudžbine dogovaramo cenu dostave nakon što dobijemo adresu.",
+      "pickup": "Lično preuzimanje",
+      "pickupText": "Besplatno. Beograd, Sarajevska ulica. Broj zgrade i vreme preuzimanja javićemo nakon potvrde porudžbine.",
+      "fulfillment": "Dostava i preuzimanje",
+      "howToOrder": "Kako poručiti",
+      "telegram": "Pišite na Telegramu",
+      "closed": "Poručivanje još nije dostupno."
+    },
+    "en": {
+      "city": "Belgrade",
+      "title": "Yulia Voronova’s Kitchen",
+      "seoTitle": "Homemade frozen patties in Belgrade | Yulia Voronova’s Kitchen",
+      "author": "Yulia Voronova",
+      "bio": "family nutritionist and SmartPlate recipe author. Yulia has been sharing recipes and showing how to prepare them on YouTube, VK and other platforms for several years.",
+      "catalog": "Products",
+      "platform": "SmartPlate",
+      "note": "Availability is shown on each product. Products are supplied frozen.",
+      "language": "Language",
+      "ingredients": "Ingredients",
+      "cooking": "How to cook",
+      "weight": "≈ 360 g",
+      "addToCart": "Add to cart",
+      "contacts": "Contact",
+      "cutlets": "4 patties",
+      "falafel": "9 pieces",
+      "heroTitle": "Homemade patties from Yulia Voronova’s recipes",
+      "subtitle": "Made with lentils, chickpeas, chicken, mushrooms and vegetables. Already shaped and frozen, ready to cook at home.",
+      "ingredientsBenefit": "High in fibre",
+      "orderingOpen": "Ordering is open",
+      "orderingUnavailable": "Ordering status is currently unavailable.",
+      "oven": "In the oven",
+      "panOven": "In a pan and oven",
+      "pan": "In a frying pan",
+      "patties": [
+        "Heat a frying pan with a little oil.",
+        "Add the frozen patties and fry for about 2 minutes until golden.",
+        "Turn the patties over, cover the pan and cook for about 2 more minutes until cooked through.",
+        "A fork or toothpick should slide easily into a cooked patty."
+      ],
+      "falafelOven": [
+        "Preheat the oven to 190 °C using top and bottom heat.",
+        "Place the frozen falafel on a baking tray lined with parchment paper.",
+        "Bake on the middle rack for 30–35 minutes. Turn the falafel after 15–20 minutes."
+      ],
+      "falafelPan": [
+        "Preheat the oven to 190 °C using top and bottom heat.",
+        "Place the frozen falafel in a well-heated dry frying pan.",
+        "Fry over medium heat for 2–3 minutes per side until golden.",
+        "Transfer to a baking tray lined with parchment paper and bake on the middle rack for 20–25 minutes until cooked through."
+      ],
+      "chickenOven": [
+        "Preheat the oven to 180 °C using top and bottom heat.",
+        "Place the frozen patties on a baking tray lined with parchment paper.",
+        "Bake on the middle rack for about 30–35 minutes. You can switch on the grill for the last 3–5 minutes to lightly brown the patties."
+      ],
+      "chickenPan": [
+        "Heat a frying pan with a little oil.",
+        "Add the frozen patties, cover the pan and cook over moderately low heat for 8–10 minutes per side.",
+        "Remove the lid and fry for another 1–2 minutes per side if needed to brown the patties."
+      ],
+      "chickenTemperature": "The centre of each patty should reach at least 74 °C.",
+      "storage": "Easy to store",
+      "cook": "Easy to cook",
+      "recipes": "Browse recipes",
+      "cart": "Cart",
+      "closeCart": "Close",
+      "stepItems": "Order items",
+      "stepFulfillment": "Delivery or pickup",
+      "stepReview": "Contact details and total",
+      "checkoutStep": "Step {step} of 3",
+      "checkoutBack": "Back",
+      "checkoutNext": "Next",
+      "checkoutMoreAddress": "Flat and delivery details",
+      "checkoutDeliveryFee": "Delivery",
+      "checkoutFeePending": "To be agreed",
+      "checkoutTotalPending": "After agreement",
+      "cartPreview": "Cart preview. Ordering is not open yet.",
+      "cartEmpty": "Your cart is empty.",
+      "cartSubtotal": "Items subtotal",
+      "goodsDiscount": "Items discount · 5%",
+      "promotionFirst": "First delivery is free",
+      "promotionAllOrders": "Free delivery through {date}",
+      "promotionRepeat": "Repeat delivery — {price}",
+      "promotionAddressReview": "We’ll check your address for the promotion and contact you before confirming your order.",
+      "cartFreeDelivery": "Free delivery in Belgrade",
+      "cartDeliveryPending": "We’ll confirm the delivery fee once we have your address.",
+      "cartTotal": "Cash total",
+      "cartDecrease": "Decrease quantity",
+      "cartIncrease": "Increase quantity",
+      "checkoutName": "Name",
+      "checkoutEmail": "Email",
+      "checkoutPhone": "Phone",
+      "checkoutFulfillment": "How would you like to receive your order?",
+      "checkoutAddress": "Delivery address",
+      "checkoutArea": "Belgrade district",
+      "addressSuggestions": "Address suggestions",
+      "checkoutAreaExample": "For example, Vračar",
+      "checkoutStreet": "Street",
+      "checkoutStreetExample": "For example, Krunska",
+      "checkoutHouse": "House number",
+      "checkoutApartment": "Flat (optional)",
+      "checkoutEntrance": "Entrance (optional)",
+      "checkoutFloor": "Floor (optional)",
+      "checkoutComment": "Delivery note (optional)",
+      "quotePrompt": "Enter the district, street and house number to calculate delivery.",
+      "quoteLoading": "Calculating delivery…",
+      "quoteError": "We couldn’t calculate delivery.",
+      "quoteRetry": "Try again",
+      "quoteManual": "We couldn’t calculate delivery for this address automatically. Delivery is paid, and we’ll agree the fee with you before confirming your order.",
+      "quoteManualReceipt": "We’ll contact you to agree the delivery fee.",
+      "quoteManualSubmit": "Submit request",
+      "quoteUnavailable": "Delivery to this address is unavailable. Please choose pickup.",
+      "quoteChanged": "The delivery rate has changed. Review the new terms before submitting.",
+      "deliveryZoneText": "The fee depends on your address. Check it at checkout.",
+      "checkoutConsent": "I agree to the use of my contact details to process my order.",
+      "checkoutSubmit": "Submit order",
+      "checkoutPreview": "Test checkout. Use fictional contact details.",
+      "checkoutInvalid": "Check your name, email, phone and delivery address.",
+      "checkoutPriceChanged": "A price changed. Check the new amount before submitting.",
+      "checkoutUnavailable": "An item is unavailable. Check your cart.",
+      "checkoutFailed": "Submission could not be confirmed. Please retry with the same details.",
+      "checkoutSavedTitle": "Order received",
+      "checkoutOrderNumber": "Your order #{number}",
+      "checkoutSaved": "Your order is awaiting confirmation.",
+      "checkoutTelegram": "Get order updates on Telegram",
+      "productDraft": "Draft · Made to order after publication",
+      "fulfillmentUnavailable": "These items have no delivery or pickup option in common. Order them separately.",
+      "pickupOnlyCart": "Only pickup is available for this cart.",
+      "deliveryOnlyCart": "Only delivery is available for this cart.",
+      "packPieces": "{count} pcs",
+      "packWeight": "≈ {weight} g",
+      "stockAvailable": "In stock",
+      "stockLastPack": "1 pack left",
+      "stockPacks": { "one": "pack", "other": "packs" },
+      "stockPreorder": "Made to order",
+      "stockUnavailable": "Temporarily unavailable",
+      "preorder": "Availability and preparation times",
+      "preorderText": "Ready packs are marked in the catalogue. If an item is out of stock, we make it to order. Orders placed by 14:00 are usually ready the next day after confirmation.",
+      "delivery": "Belgrade delivery",
+      "deliveryText": "Free delivery on orders of 5,000 RSD or more. For smaller orders, we’ll agree the delivery fee once we have your address.",
+      "pickup": "Pickup",
+      "pickupText": "Free pickup on Sarajevska Street, Belgrade. We’ll share the building number and pickup time after confirming your order.",
+      "fulfillment": "Delivery and pickup",
+      "howToOrder": "How to order",
+      "telegram": "Message on Telegram",
+      "closed": "Ordering is not open yet."
+    }
+  };
+  const products = [
+    {
+      "pack": "cutlets",
+      "ru": [
+        "Нутовые котлеты с грибами",
+        "Нут, морковь, репчатый лук, шампиньоны, овсяная мука, сушёный укроп, куркума, соль, рафинированное оливковое масло."
+      ],
+      "sr-Latn": [
+        "Pljeskavice od leblebija i šampinjona",
+        "Leblebije, šargarepa, crni luk, šampinjoni, ovseno brašno, sušena mirođija, kurkuma, so, rafinisano maslinovo ulje."
+      ],
+      "en": [
+        "Chickpea and mushroom patties",
+        "Chickpeas, carrots, onion, button mushrooms, oat flour, dried dill, turmeric, salt, refined olive oil."
+      ]
+    },
+    {
+      "pack": "cutlets",
+      "ru": [
+        "Котлеты из нута и батата",
+        "Батат, нут, репчатый лук, чеснок, овсяная мука, копчёная паприка, куркума, соль, рафинированное оливковое масло."
+      ],
+      "sr-Latn": [
+        "Pljeskavice od leblebija i batata",
+        "Batat, leblebije, crni luk, beli luk, ovseno brašno, dimljena paprika, kurkuma, so, rafinisano maslinovo ulje."
+      ],
+      "en": [
+        "Chickpea and sweet potato patties",
+        "Sweet potatoes, chickpeas, onion, garlic, oat flour, smoked paprika, turmeric, salt, refined olive oil."
+      ]
+    },
+    {
+      "pack": "cutlets",
+      "ru": [
+        "Котлеты из красной чечевицы",
+        "Красная чечевица, репчатый лук, морковь, овсяная мука, паприка, куркума, соль, рафинированное оливковое масло."
+      ],
+      "sr-Latn": [
+        "Pljeskavice od crvenog sočiva",
+        "Crveno sočivo, crni luk, šargarepa, ovseno brašno, paprika, kurkuma, so, rafinisano maslinovo ulje."
+      ],
+      "en": [
+        "Red lentil patties",
+        "Red lentils, onion, carrots, oat flour, paprika, turmeric, salt, refined olive oil."
+      ]
+    },
+    {
+      "pack": "cutlets",
+      "ru": [
+        "Котлеты из зелёной чечевицы с рисом",
+        "Зелёная чечевица, рис басмати, кабачок, репчатый лук, чеснок, паприка, соль, рафинированное оливковое масло."
+      ],
+      "sr-Latn": [
+        "Pljeskavice od zelenog sočiva i pirinča",
+        "Zeleno sočivo, basmati pirinač, tikvica, crni luk, beli luk, paprika, so, rafinisano maslinovo ulje."
+      ],
+      "en": [
+        "Green lentil and rice patties",
+        "Green lentils, basmati rice, zucchini, onion, garlic, paprika, salt, refined olive oil."
+      ]
+    },
+    {
+      "pack": "falafel",
+      "ru": [
+        "Фалафель из красной чечевицы",
+        "Красная чечевица, репчатый лук, чеснок, сушёная петрушка, соль, карри, овсяная мука, рафинированное оливковое масло."
+      ],
+      "sr-Latn": [
+        "Falafel od crvenog sočiva",
+        "Crveno sočivo, crni luk, beli luk, sušeni peršun, so, kari, ovseno brašno, rafinisano maslinovo ulje."
+      ],
+      "en": [
+        "Red lentil falafel",
+        "Red lentils, onion, garlic, dried parsley, salt, curry powder, oat flour, refined olive oil."
+      ]
+    },
+    {
+      "pack": "cutlets",
+      "ru": [
+        "Куриные котлеты с красной чечевицей",
+        "Куриное филе, красная чечевица, репчатый лук, чеснок, соль, паприка."
+      ],
+      "sr-Latn": [
+        "Pileće pljeskavice sa crvenim sočivom",
+        "Pileći file, crveno sočivo, crni luk, beli luk, so, mlevena paprika."
+      ],
+      "en": [
+        "Chicken Patties with Red Lentils",
+        "Chicken breast, red lentils, onion, garlic, salt, paprika."
+      ]
+    }
+  ];
+  const buttons = [...root.querySelectorAll('[data-language]')];
+  const labels = root.querySelectorAll('[data-copy]');
+  const cards = [...root.querySelectorAll('.belgrade-product')];
+  const showDrafts = root.hasAttribute('data-checkout-preview');
+  const productDetails = new Map();
+  if (showDrafts) cards.filter(card => card.hasAttribute('data-product-draft')).forEach(card => { card.hidden = false; });
+  root.querySelectorAll('[data-cooking-methods]').forEach(group => {
+    const methods = group.querySelectorAll('button');
+    methods.forEach(method => method.addEventListener('click', () => {
+      methods.forEach(button => {
+        const selected = button === method;
+        button.setAttribute('aria-pressed', String(selected));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+      });
+    }));
+  });
+  const accessibleLabels = root.querySelectorAll('[data-accessible]');
+  const cart = root.querySelector('.reference-cart');
+  const renderCart = root.hasAttribute('data-cart-enabled') ? initializeCart() : null;
+
+  function selectLanguage(language) {
+    const text = copy[language];
+    document.documentElement.lang = language;
+    document.title = text.seoTitle;
+    root.querySelector('.belgrade-languages').setAttribute('aria-label', text.language);
+    root.querySelector('[data-platform-label]').setAttribute('aria-label', text.platform);
+    root.querySelector('[data-photo-alt]').alt = text.author;
+    accessibleLabels.forEach(element => {
+      element.setAttribute('aria-label', text[element.dataset.accessible]);
+    });
+
+    labels.forEach(element => { element.textContent = text[element.dataset.copy]; });
+    root.querySelector('[name="deliveryArea"]')?.setAttribute('placeholder', text.checkoutAreaExample);
+    root.querySelector('[name="deliveryStreet"]')?.setAttribute('placeholder', text.checkoutStreetExample);
+    buttons.forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.language === language));
+    });
+
+    cards.forEach((card, index) => renderProduct(card, products[index], language));
+    renderCart?.();
+  }
+
+  function renderProduct(card, product, language) {
+    const [name, ingredients] = product[language];
+    const details = productDetails.get(card.dataset.productId);
+    const localized = details?.texts[language];
+    const image = card.querySelector('img');
+    card.querySelector('h3').textContent = localized?.name ?? name;
+    image.alt = localized?.name ?? name;
+    card.querySelector('.belgrade-pack').textContent = details
+      ? copy[language].packPieces.replace('{count}', details.pieces) : copy[language][product.pack];
+    card.querySelector('.belgrade-ingredients').textContent = localized?.ingredients ?? ingredients;
+    card.querySelectorAll('[data-cooking]').forEach(list => {
+      const steps = copy[language][list.dataset.cooking];
+      [...list.children].forEach((item, index) => { item.textContent = steps[index]; });
+    });
+    if (details) {
+      if (image.getAttribute('src') !== details.photo) image.src = details.photo;
+      card.querySelector('[data-copy=weight]').textContent = copy[language].packWeight.replace('{weight}', details.weightGrams);
+    }
+  }
+
+  function initializeCart() {
+    const storageKey = 'belgrade-cart-preview-v1';
+    const maxQuantity = 99;
+    let freeDeliveryAt = 5000;
+    let goodsDiscount = null;
+    let zonedDelivery = false;
+    let addressSuggestions = false;
+    let quote = null;
+    let quoteInput = '';
+    let quoteTimer;
+    let quoteVersion = 0;
+    const endpoint = root.dataset.orderEndpoint;
+    let orderingOpen = false;
+    let catalogUnavailable = false;
+    const orderingStatus = root.querySelector('[data-ordering-status]');
+    let catalogueVersion = 0;
+    let step = 1;
+    let submitting = false;
+    let successfulOrder = null;
+    let requestId = null;
+    let lastPayload = null;
+    let errorLabel = null;
+    const catalogue = new Map(cards.map(card => [card.dataset.productId, {
+      card,
+      draft: card.hasAttribute('data-product-draft'),
+      heading: card.querySelector('h3'),
+      image: card.querySelector('.belgrade-dish'),
+      priceElement: card.querySelector('[data-price]'),
+      price: Number(card.querySelector('[data-price]').dataset.price),
+      button: card.querySelector('.belgrade-add-to-cart'),
+      availability: card.querySelector('.belgrade-availability'),
+      orderable: !endpoint && !card.hasAttribute('data-product-draft'),
+      pickupAllowed: true,
+      deliveryAllowed: true,
+      stockPacks: 0
+    }]));
+    const open = root.querySelector('.belgrade-cart-open');
+    const count = open.querySelector('.belgrade-cart-count');
+    const dialog = root.querySelector('.belgrade-cart-dialog');
+    const empty = dialog.querySelector('.belgrade-cart-empty');
+    const items = dialog.querySelector('.belgrade-cart-items');
+    const scroll = dialog.querySelector('.belgrade-cart-scroll');
+    const progress = dialog.querySelector('.belgrade-cart-progress');
+    const stepPanels = [...dialog.querySelectorAll('[data-cart-step]')];
+    const footer = dialog.querySelector('.belgrade-cart-footer');
+    const subtotalValue = footer.querySelector('.belgrade-cart-subtotal');
+    const discountValue = footer.querySelector('.belgrade-cart-discount');
+    const standardFee = footer.querySelector('.belgrade-cart-standard-fee');
+    const deliveryFeeValue = footer.querySelector('.belgrade-cart-fee');
+    const orderTotalValue = footer.querySelector('.belgrade-cart-total');
+    const extraAmounts = footer.querySelectorAll('[data-cart-extra-amount]');
+    const template = root.querySelector('#belgrade-cart-line');
+    const checkout = dialog.querySelector('.belgrade-checkout');
+    const fulfillmentOptions = [...checkout.querySelectorAll('[name=fulfillment]')];
+    const addressBox = checkout.querySelector('.belgrade-checkout-address');
+    const address = checkout.elements.address;
+    const zonedAddress = checkout.querySelector('.belgrade-zoned-address');
+    const suggestionList = zonedAddress?.querySelector('.belgrade-address-suggestions');
+    const retryQuote = footer.querySelector('.belgrade-quote-retry');
+    const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
+    const checkoutDelivery = footer.querySelector('.belgrade-checkout-delivery');
+    const destination = checkout.querySelector('.belgrade-checkout-destination');
+    const back = footer.querySelector('.belgrade-checkout-back');
+    const next = footer.querySelector('.belgrade-checkout-next');
+    const submit = footer.querySelector('.belgrade-checkout-send');
+    const error = footer.querySelector('.belgrade-checkout-error');
+    const confirmation = dialog.querySelector('.belgrade-checkout-receipt');
+    const cartTitle = dialog.querySelector('#belgrade-cart-title');
+    const receiptNumber = confirmation.querySelector('.belgrade-receipt-number');
+    const receiptAmount = confirmation.querySelector('.belgrade-receipt-amount');
+    const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
+    const quantities = new Map();
+    const addressFields = ['area', 'street', 'house'].map(part => ({
+      part, input: checkout.elements['delivery' + part[0].toUpperCase() + part.slice(1)]
+    }));
+    let suggestionVersion = 0;
+    let suggestionTimer;
+    let suggestionField;
+
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey));
+      for (const [id, quantity] of Object.entries(stored ?? {})) {
+        if (catalogue.has(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= maxQuantity) {
+          quantities.set(id, quantity);
+        }
+      }
+    } catch {
+      // A blocked storage policy still allows a cart for the current page.
+    }
+
+    function saveCart() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(quantities)));
+      } catch {
+        // The in-memory cart remains usable.
+      }
+    }
+
+    function change(id, delta, restoreFocus) {
+      const quantity = Math.min(maxQuantity, (quantities.get(id) ?? 0) + delta);
+      if (quantity > 0) quantities.set(id, quantity);
+      else quantities.delete(id);
+      successfulOrder = null;
+      errorLabel = null;
+      saveCart();
+      render();
+      if (restoreFocus) {
+        const row = [...items.children].find(element => element.dataset.productId === id);
+        const control = row?.querySelector(`[data-change="${delta}"]:enabled`) ??
+          row?.querySelector('[data-change]:enabled') ?? dialog.querySelector('.belgrade-cart-heading button');
+        control.focus();
+      }
+    }
+
+    function addressData() {
+      return Object.fromEntries(['area', 'street', 'house', 'apartment', 'entrance', 'floor', 'comment'].map(key => [
+        key, checkout.elements['delivery' + key[0].toUpperCase() + key.slice(1)].value.trim()
+      ]));
+    }
+
+    function clearSuggestions() {
+      suggestionVersion++;
+      window.clearTimeout(suggestionTimer);
+      suggestionField = null;
+      if (suggestionList) {
+        suggestionList.hidden = true;
+        suggestionList.replaceChildren();
+      }
+    }
+
+    function suggestFor(target) {
+      clearSuggestions();
+      if (!addressSuggestions || !zonedDelivery || step !== 2 || !suggestionList) return;
+      const index = addressFields.findIndex(field => field.input === target);
+      if (index < 0) return;
+      const { part, input } = addressFields[index];
+      const { area, street } = addressData();
+      const query = input.value.trim();
+      if ((part === 'street' && (!area || query.length < 2)) || (part === 'house' && (!area || !street))) return;
+      suggestionField = input;
+      const version = suggestionVersion;
+      suggestionTimer = window.setTimeout(async () => {
+        try {
+          const url = new URL('address-suggestions', new URL(endpoint, location.href));
+          const response = await fetch(url, {
+            method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ field: part, query, ...(part !== 'area' && { area }), ...(part === 'house' && { street }) })
+          });
+          if (!response.ok || version !== suggestionVersion) return;
+          const { suggestions } = await response.json();
+          if (version !== suggestionVersion || !suggestions.length) return;
+          for (const { value } of suggestions) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = value;
+            button.addEventListener('click', () => {
+              input.value = value;
+              clearSuggestions();
+              render();
+              const nextField = addressFields[index + 1]?.input;
+              (nextField ?? input).focus();
+              if (!nextField) clearSuggestions();
+            });
+            item.append(button);
+            suggestionList.append(item);
+          }
+          suggestionList.hidden = false;
+        } catch {
+          // The checkout still accepts a typed address when suggestions are unavailable.
+        }
+      }, 220);
+    }
+
+    function scheduleQuote(input) {
+      const signature = input ? JSON.stringify(input) : '';
+      if (signature === quoteInput) return;
+      quoteInput = signature;
+      quote = input ? { kind: 'loading' } : null;
+      window.clearTimeout(quoteTimer);
+      const version = ++quoteVersion;
+      if (!input) return;
+      quoteTimer = window.setTimeout(async () => {
+        try {
+          const url = new URL('delivery-quote', new URL(endpoint, location.href));
+          const response = await fetch(url, {
+            method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input)
+          });
+          if (!response.ok) throw new Error('Quote unavailable');
+          const result = await response.json();
+          if (version !== quoteVersion) return;
+          quote = result;
+        } catch {
+          if (version !== quoteVersion) return;
+          quote = { kind: 'error' };
+        }
+        render();
+      }, 350);
+    }
+
+    function showStep(value) {
+      clearSuggestions();
+      step = value;
+      render();
+      scroll.scrollTop = 0;
+      stepPanels[step - 1].querySelector('h3').focus({ preventScroll: true });
+    }
+
+    function advance() {
+      if (next.disabled || step === 3) return;
+      if (step === 2 && checkout.elements.fulfillment.value === 'delivery') {
+        const fields = zonedDelivery
+          ? ['deliveryArea', 'deliveryStreet', 'deliveryHouse'].map(name => checkout.elements[name]) : [address];
+        if (!fields.every(field => field.reportValidity())) return;
+      }
+      showStep(step + 1);
+    }
+
+    function render() {
+      const language = document.documentElement.lang;
+      const text = copy[language];
+      const money = new Intl.NumberFormat(language);
+      const packs = new Intl.PluralRules(language);
+      if (orderingStatus) {
+        orderingStatus.dataset.open = String(orderingOpen);
+        const orderingLabel = catalogUnavailable ? text.orderingUnavailable : orderingOpen ? text.orderingOpen : text.closed;
+        if (orderingStatus.textContent !== orderingLabel) orderingStatus.textContent = orderingLabel;
+      }
+      const formatPrice = value => money.format(value) + ' RSD';
+      let subtotal = 0;
+      let units = 0;
+      const rows = document.createDocumentFragment();
+      for (const product of catalogue.values()) {
+        product.button.disabled = !product.orderable || submitting;
+        if (endpoint) {
+          product.priceElement.textContent = formatPrice(product.price);
+          if (product.draft && product.card.dataset.published !== 'true') {
+            product.availability.textContent = text.productDraft;
+            continue;
+          }
+          const count = product.stockPacks;
+          let availability = text.stockPreorder;
+          if (!orderingOpen) availability = text.closed;
+          else if (!product.orderable) availability = text.stockUnavailable;
+          else if (count === 1) availability = text.stockLastPack;
+          else if (count > 1) {
+            const unit = text.stockPacks[packs.select(count)] ?? text.stockPacks.other;
+            availability = text.stockAvailable + ' · ' + money.format(count) + ' ' + unit;
+          }
+          product.availability.textContent = availability;
+        }
+      }
+      for (const [id, quantity] of quantities) {
+        const product = catalogue.get(id);
+        const line = template.content.firstElementChild.cloneNode(true);
+        const name = product.heading.textContent;
+        const total = product.price * quantity;
+        subtotal += total;
+        units += quantity;
+        line.dataset.productId = id;
+        line.querySelector('.belgrade-cart-photo').src = product.image.src;
+        line.querySelector('.belgrade-cart-name').textContent = name;
+        line.querySelector('.belgrade-cart-units').textContent = String(quantity);
+        line.querySelector('.belgrade-cart-line-total').textContent = formatPrice(total);
+        const decrease = line.querySelector('[data-change="-1"]');
+        const increase = line.querySelector('[data-change="1"]');
+        decrease.setAttribute('aria-label', text.cartDecrease + ': ' + name);
+        increase.setAttribute('aria-label', text.cartIncrease + ': ' + name);
+        increase.disabled = submitting || !product.orderable || quantity === maxQuantity;
+        decrease.disabled = submitting;
+        decrease.addEventListener('click', () => change(id, -1, true));
+        increase.addEventListener('click', () => change(id, 1, true));
+        rows.append(line);
+      }
+      items.replaceChildren(rows);
+      count.textContent = String(units);
+      open.setAttribute('aria-label', text.cart + ' (' + units + ')');
+      if (units === 0) step = 1;
+      empty.hidden = units > 0 || Boolean(successfulOrder);
+      progress.hidden = units === 0;
+      progress.textContent = text.checkoutStep.replace('{step}', step);
+      for (const panel of stepPanels) panel.hidden = Number(panel.dataset.cartStep) !== step || Boolean(successfulOrder);
+      stepPanels[0].querySelector('h3').hidden = units === 0;
+      footer.hidden = units === 0;
+      subtotalValue.textContent = formatPrice(subtotal);
+      const discount = goodsDiscount && units >= goodsDiscount.minPacks
+        ? Math.round(subtotal * goodsDiscount.percent / 100) : 0;
+      if (discountValue) {
+        discountValue.closest('p').hidden = discount === 0;
+        discountValue.textContent = '−' + formatPrice(discount);
+      }
+      checkout.hidden = step === 1;
+      const cartProducts = [...quantities.keys()].map(id => catalogue.get(id));
+      for (const radio of fulfillmentOptions) {
+        radio.disabled = cartProducts.some(product => !product[radio.value + 'Allowed']);
+      }
+      const eligible = fulfillmentOptions.filter(radio => !radio.disabled);
+      if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
+      const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
+      const useQuote = zonedDelivery && deliverySelected;
+      addressBox.hidden = !deliverySelected || useQuote;
+      address.disabled = addressBox.hidden;
+      address.required = !addressBox.hidden;
+      if (zonedAddress) zonedAddress.hidden = zonedAddress.disabled = !useQuote;
+      const { area, street, house, apartment } = useQuote ? addressData() : {};
+      scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
+        ? { area, street, house, apartment, subtotalRsd: subtotal, packs: units } : null);
+      const manualQuote = useQuote && quote?.kind === 'manual';
+      let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
+      let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
+      if (zonedDelivery) {
+        deliveryInfo.textContent = text.deliveryZoneText;
+        const quoteMessages = {
+          loading: text.quoteLoading, incomplete: text.quotePrompt, error: text.quoteError,
+          manual: quote?.reason === 'promotion_address_review' ? text.promotionAddressReview : text.quoteManual,
+          unavailable: text.quoteUnavailable
+        };
+        fee = deliverySelected ? quote?.deliveryFeeRsd ?? null : 0;
+        deliveryText = !deliverySelected ? text.pickupText : quote?.kind === 'quoted'
+          ? text.checkoutDeliveryFee + ' · ' + formatPrice(quote.deliveryFeeRsd)
+          : quoteMessages[quote?.kind] ?? text.quotePrompt;
+      } else deliveryInfo.textContent = text.deliveryText;
+      let promotionCopy = '';
+      if (useQuote && quote?.kind === 'quoted') {
+        if (quote.freeDeliveryThrough && fee === 0) {
+          const until = new Intl.DateTimeFormat(document.documentElement.lang, {
+            day: 'numeric', month: 'long', timeZone: 'UTC'
+          }).format(new Date(quote.freeDeliveryThrough + 'T00:00:00Z'));
+          promotionCopy = text.promotionAllOrders.replace('{date}', until);
+        } else if (quote.rateReason === 'promotion_first' && fee === 0) promotionCopy = text.promotionFirst;
+        else if (quote.rateReason === 'promotion_repeat') promotionCopy = text.promotionRepeat.replace('{price}', formatPrice(fee));
+      }
+      const fulfillmentMessage = eligible.length === 0 ? text.fulfillmentUnavailable : eligible.length === 1
+        ? (deliverySelected ? text.deliveryOnlyCart : text.pickupOnlyCart) : '';
+      const showAmounts = step === 3 || (step === 2 && (fee !== null || !zonedDelivery || quote?.kind === 'manual'));
+      const methodNotice = eligible.length === 0 || step === 2 ? fulfillmentMessage : '';
+      checkoutDelivery.hidden = !methodNotice && (step === 1 || (!promotionCopy && fee !== null && (deliverySelected || step === 3)));
+      checkoutDelivery.textContent = methodNotice || promotionCopy || (deliverySelected ? deliveryText : text.pickupText);
+      checkoutDelivery.classList.toggle('belgrade-delivery-notice', manualQuote);
+      for (const row of extraAmounts) row.hidden = !showAmounts;
+      deliveryFeeValue.textContent = fee === null ? text.checkoutFeePending : formatPrice(fee);
+      if (standardFee) {
+        standardFee.hidden = !promotionCopy || quote.standardDeliveryFeeRsd <= fee;
+        standardFee.textContent = standardFee.hidden ? '' : formatPrice(quote.standardDeliveryFeeRsd);
+      }
+      orderTotalValue.textContent = fee === null ? text.checkoutTotalPending : formatPrice(subtotal - discount + fee);
+      destination.textContent = !deliverySelected ? text.pickupText :
+        (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment].filter(Boolean).join(', ') : address.value.trim());
+      if (retryQuote) retryQuote.hidden = step === 1 || !useQuote || quote?.kind !== 'error';
+      const canOrder = !submitting && orderingOpen && eligible.length > 0 && !cartProducts.some(product => !product.orderable);
+      back.hidden = step === 1;
+      back.disabled = submitting;
+      next.hidden = step === 3;
+      next.disabled = !canOrder || (step === 2 && useQuote && !quote?.key);
+      submit.hidden = step !== 3;
+      submit.textContent = manualQuote ? text.quoteManualSubmit : text.checkoutSubmit;
+      submit.disabled = !canOrder || (useQuote && !quote?.key);
+      error.hidden = !errorLabel;
+      error.textContent = errorLabel ? text[errorLabel] : '';
+      confirmation.hidden = !successfulOrder;
+      cartTitle.textContent = successfulOrder ? text.checkoutSavedTitle : text.cart;
+      const link = successfulOrder?.telegramLink ?? '';
+      telegramLink.hidden = !/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(link);
+      if (telegramLink.hidden) telegramLink.removeAttribute('href');
+      else telegramLink.href = link;
+      if (successfulOrder) {
+        receiptNumber.textContent = text.checkoutOrderNumber.replace('{number}', successfulOrder.orderNumber);
+        receiptAmount.textContent = successfulOrder.totalRsd === null
+          ? (zonedDelivery ? text.quoteManualReceipt : text.cartDeliveryPending)
+          : text.cartTotal + ' · ' + formatPrice(successfulOrder.totalRsd);
+      }
+      if (endpoint) {
+        const note = dialog.querySelector('.belgrade-cart-note');
+        note.hidden = !root.hasAttribute('data-checkout-preview');
+        note.textContent = text.checkoutPreview;
+      }
+      return subtotal;
+    }
+
+    async function refreshCatalogue() {
+      if (!endpoint) return;
+      const version = ++catalogueVersion;
+      try {
+        const response = await fetch(new URL('catalog', new URL(endpoint, location.href)), { credentials: 'omit' });
+        if (!response.ok) throw new Error('Catalog unavailable');
+        const result = await response.json();
+        if (version !== catalogueVersion) return;
+        catalogUnavailable = false;
+        orderingOpen = result.orderingOpen === true;
+        zonedDelivery = result.zonedDelivery === true && Boolean(zonedAddress && retryQuote);
+        addressSuggestions = zonedDelivery && result.addressSuggestions === true;
+        if (Number.isInteger(result.freeDeliveryAtRsd)) freeDeliveryAt = result.freeDeliveryAtRsd;
+        goodsDiscount = result.goodsDiscount ?? null;
+        const byId = new Map(result.products.map(product => [product.id, product]));
+        for (const [id, product] of catalogue) {
+          const updated = byId.get(id);
+          product.orderable = orderingOpen && updated?.orderable === true;
+          product.pickupAllowed = updated?.pickupAllowed !== false;
+          product.deliveryAllowed = updated?.deliveryAllowed !== false;
+          if (product.draft) {
+            product.card.hidden = !updated && !showDrafts;
+            product.card.dataset.published = String(Boolean(updated));
+            if (updated?.details) productDetails.set(id, updated.details);
+            else productDetails.delete(id);
+            renderProduct(product.card, products[cards.indexOf(product.card)], document.documentElement.lang);
+            if (orderingOpen && !updated && quantities.delete(id)) saveCart();
+          }
+          if (updated) {
+            product.price = updated.priceRsd;
+            product.stockPacks = updated.stockPacks;
+          }
+        }
+      } catch {
+        if (version !== catalogueVersion) return;
+        catalogUnavailable = true;
+        orderingOpen = false;
+        for (const product of catalogue.values()) product.orderable = false;
+      }
+      render();
+    }
+
+    zonedAddress?.addEventListener('input', event => {
+      if (event.target.name === 'deliveryApartment') {
+        if (errorLabel === 'quoteChanged') errorLabel = null;
+        render();
+        return;
+      }
+      if (addressFields.some(field => field.input === event.target)) {
+        if (errorLabel === 'quoteChanged') errorLabel = null;
+        render();
+        suggestFor(event.target);
+      }
+    });
+    zonedAddress?.addEventListener('focusin', event => {
+      if (!suggestionList?.contains(event.target)) suggestFor(event.target);
+    });
+    zonedAddress?.addEventListener('focusout', event => {
+      if (!zonedAddress.contains(event.relatedTarget)) clearSuggestions();
+    });
+    zonedAddress?.addEventListener('keydown', event => {
+      if (suggestionList?.hidden !== false) return;
+      if (event.key === 'ArrowDown' && event.target === suggestionField) {
+        event.preventDefault();
+        suggestionList.querySelector('button')?.focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        const input = suggestionField;
+        input?.focus();
+        clearSuggestions();
+      }
+    });
+    dialog.addEventListener('close', clearSuggestions);
+    retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
+    checkout.addEventListener('change', render);
+    back.addEventListener('click', () => showStep(step - 1));
+    next.addEventListener('click', advance);
+    checkout.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (step === 2) { advance(); return; }
+      if (step !== 3) return;
+      if (submitting || !orderingOpen || !quantities.size || submit.disabled) return;
+      if (![...stepPanels[2].querySelectorAll('input')].every(field => field.reportValidity())) return;
+      const fields = new FormData(checkout);
+      const useQuote = zonedDelivery && fields.get('fulfillment') === 'delivery';
+      const order = {
+        locale: document.documentElement.lang,
+        items: [...quantities].map(([id, quantity]) => ({ id, quantity })),
+        expectedSubtotalRsd: render(),
+        name: fields.get('name'),
+        email: fields.get('email'),
+        phone: fields.get('phone'),
+        fulfillment: fields.get('fulfillment'),
+        address: fields.get('address') ?? undefined,
+        ...(useQuote && { deliveryAddress: addressData(), deliveryQuoteKey: quote?.key }),
+        contactConsent: fields.has('contactConsent')
+      };
+      const signature = JSON.stringify(order);
+      if (lastPayload && lastPayload !== signature) {
+        errorLabel = 'checkoutFailed';
+        render();
+        return;
+      }
+      if (!requestId) {
+        requestId = crypto.randomUUID();
+        lastPayload = signature;
+      }
+      submitting = true;
+      const submittedQuoteInput = quoteInput;
+      errorLabel = null;
+      render();
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...order, requestId })
+        });
+        const result = await response.json();
+        if (response.ok) {
+          successfulOrder = result;
+          lastPayload = null;
+          requestId = null;
+          quantities.clear();
+          checkout.reset();
+          saveCart();
+          await refreshCatalogue();
+          confirmation.focus();
+        } else if (response.status === 503 && result.error === 'ORDERING_CLOSED') {
+          requestId = lastPayload = null;
+          errorLabel = 'closed';
+          await refreshCatalogue();
+        } else if (response.status === 409 && result.error === 'DELIVERY_QUOTE_CHANGED') {
+          requestId = lastPayload = null;
+          if (quoteInput === submittedQuoteInput) quote = result.quote;
+          errorLabel = 'quoteChanged';
+          if (quote?.kind === 'unavailable') showStep(2);
+        } else if (response.status === 409 && result.error === 'DELIVERY_MODE_CHANGED') {
+          requestId = lastPayload = null;
+          errorLabel = 'quoteChanged';
+          await refreshCatalogue();
+        } else if (response.status === 409 && result.error === 'PRICE_CHANGED') {
+          requestId = lastPayload = null;
+          errorLabel = 'checkoutPriceChanged';
+          await refreshCatalogue();
+        } else if (response.status === 409 && ['PRODUCT_UNAVAILABLE', 'PRODUCT_FULFILLMENT_UNAVAILABLE'].includes(result.error)) {
+          requestId = lastPayload = null;
+          errorLabel = 'checkoutUnavailable';
+          await refreshCatalogue();
+        } else {
+          if (response.status === 400) requestId = lastPayload = null;
+          errorLabel = response.status === 400 ? 'checkoutInvalid' : 'checkoutFailed';
+        }
+      } catch {
+        errorLabel = 'checkoutFailed';
+      } finally {
+        submitting = false;
+        render();
+      }
+    });
+
+    cart.hidden = true;
+    open.hidden = false;
+    open.addEventListener('click', () => dialog.showModal());
+    for (const [id, product] of catalogue) {
+      product.button.addEventListener('click', () => {
+        step = 1;
+        change(id, 1, false);
+        if (!dialog.open) dialog.showModal();
+      });
+    }
+    render();
+    void refreshCatalogue();
+    if (endpoint) {
+      const refreshVisibleCatalogue = () => {
+        if (!document.hidden && !submitting) void refreshCatalogue();
+      };
+      document.addEventListener('visibilitychange', refreshVisibleCatalogue);
+      window.setInterval(refreshVisibleCatalogue, 30000);
+    }
+    return render;
+  }
+
+  buttons.forEach(button => {
+    button.addEventListener('click', () => selectLanguage(button.dataset.language));
+  });
+  document.addEventListener('click', event => {
+    if (cart.open && !cart.contains(event.target)) cart.open = false;
+  });
+  cart.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && cart.open) {
+      cart.open = false;
+      cart.querySelector('summary').focus();
+    }
+  });
+})();

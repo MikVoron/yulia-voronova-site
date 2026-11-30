@@ -27,9 +27,12 @@ const notesRoutes = require('./src/routes/notes');
 const plateRoutes = require('./src/routes/plate');
 const aiRoutes = require('./src/routes/ai');
 const nutritionRoutes = require('./src/routes/nutrition');
+const belgradeShopRoutes = require('./src/routes/belgrade-shop');
+const belgradeShopAdminRoutes = require('./src/routes/belgrade-shop-admin');
 const { requireAdmin } = require('./src/middleware');
 const { createAdminRouteGuard } = require('./src/admin-route-guard');
 const { startCron } = require('./src/cron');
+const { startBelgradeNotifications } = require('./src/belgrade-notifications');
 const { sendTelegramAlert, startTelegramBot } = require('./src/telegram');
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -90,6 +93,8 @@ fastify.register(notesRoutes);
 fastify.register(plateRoutes);
 fastify.register(aiRoutes);
 fastify.register(nutritionRoutes);
+fastify.register(belgradeShopRoutes);
+fastify.register(belgradeShopAdminRoutes);
 
 const db = require('./src/db');
 
@@ -136,4 +141,5 @@ fastify.listen({ port: process.env.PORT || 3000, host: process.env.HOST || '127.
   if (err) { console.error(err); process.exit(1); }
   startTelegramBot(fastify);
   startCron(fastify);
+  startBelgradeNotifications(fastify);
 });

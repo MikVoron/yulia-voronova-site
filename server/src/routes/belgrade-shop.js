@@ -1,0 +1,287 @@
+const { createHash } = require('node:crypto');
+const { telegramConfig, buyerLink, registerTelegramWebhook, enqueue } = require('../belgrade-notifications');
+const { checkoutQuote, readConfig } = require('../belgrade-delivery');
+const { findRegisteredAddress, suggestAddresses } = require('../belgrade-addresses');
+const { roadDelivery } = require('../belgrade-road-distance');
+const { readPromotion, belgradeDate, addressIdentity, lockAddress, applyPromotion } = require('../belgrade-promotion');
+
+const freeDeliveryAtRsd = 5000;
+const addressFields = {
+  area: { type: 'string', minLength: 1, maxLength: 100 },
+  street: { type: 'string', minLength: 1, maxLength: 120 },
+  house: { type: 'string', minLength: 1, maxLength: 24 }
+};
+const subtotalField = { type: 'integer', minimum: 1, maximum: 198000000 };
+const detailsField = { type: 'string', maxLength: 300 };
+const apartmentField = { type: 'string', maxLength: 32 };
+const goodsDiscount = (subtotal, packs) => packs >= 4 ? Math.round(subtotal / 20) : 0;
+const orderSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['requestId', 'locale', 'items', 'expectedSubtotalRsd', 'name', 'email', 'phone', 'fulfillment', 'contactConsent'],
+  properties: {
+    requestId: { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' },
+    locale: { enum: ['ru', 'sr-Latn', 'en'] },
+    items: {
+      type: 'array', minItems: 1, maxItems: 20,
+      items: {
+        type: 'object', additionalProperties: false, required: ['id', 'quantity'],
+        properties: {
+          id: { type: 'string', maxLength: 80, pattern: '^[a-z0-9-]+$' },
+          quantity: { type: 'integer', minimum: 1, maximum: 99 }
+        }
+      }
+    },
+    expectedSubtotalRsd: subtotalField,
+    name: { type: 'string', minLength: 1, maxLength: 100 },
+    email: { type: 'string', minLength: 3, maxLength: 254 },
+    phone: { type: 'string', minLength: 6, maxLength: 30 },
+    fulfillment: { enum: ['pickup', 'delivery'] },
+    address: detailsField,
+    deliveryAddress: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
+      properties: { ...addressFields, apartment: apartmentField, entrance: { type: 'string', maxLength: 32 },
+        floor: { type: 'string', maxLength: 16 }, comment: detailsField } },
+    deliveryQuoteKey: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    contactConsent: { const: true }
+  }
+};
+
+function normalizeOrder(body) {
+  const { locale, fulfillment } = body;
+  const name = body.name.trim();
+  const email = body.email.trim();
+  const phone = body.phone.trim().replace(/[\s().-]/g, '');
+  const deliveryAddress = fulfillment === 'delivery' && body.deliveryAddress
+    ? Object.fromEntries(['area', 'street', 'house', 'apartment', 'entrance', 'floor', 'comment']
+      .map(key => [key, body.deliveryAddress[key]?.trim() ?? ''])) : null;
+  const address = fulfillment === 'delivery'
+    ? deliveryAddress ? [deliveryAddress.area, deliveryAddress.street + ' ' + deliveryAddress.house,
+      deliveryAddress.apartment && 'кв. ' + deliveryAddress.apartment, deliveryAddress.entrance && 'подъезд ' + deliveryAddress.entrance,
+      deliveryAddress.floor && 'этаж ' + deliveryAddress.floor, deliveryAddress.comment].filter(Boolean).join(', ') : body.address?.trim()
+    : null;
+  const items = body.items
+    .map(({ id, quantity }) => ({ id, quantity }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !/^\+?\d{7,15}$/.test(phone) || (fulfillment === 'delivery' && !address) ||
+      (deliveryAddress && (!deliveryAddress.area || !deliveryAddress.street || !deliveryAddress.house || !body.deliveryQuoteKey)) ||
+      new Set(items.map(item => item.id)).size !== items.length) return null;
+
+  return { locale, name, email, phone, fulfillment, address, items, expectedSubtotalRsd: body.expectedSubtotalRsd,
+    ...(deliveryAddress && { deliveryAddress, deliveryQuoteKey: body.deliveryQuoteKey }) };
+}
+
+function receipt(order, requestId, config) {
+  const subtotalRsd = order.subtotal_rsd;
+  const deliveryFeeRsd = order.delivery_fee_rsd;
+  return {
+    orderNumber: order.public_code,
+    fulfillment: order.fulfillment,
+    status: order.status,
+    subtotalRsd,
+    goodsDiscountRsd: order.goods_discount_rsd,
+    deliveryFeeRsd,
+    totalRsd: deliveryFeeRsd === null ? null : subtotalRsd + deliveryFeeRsd,
+    telegramLink: buyerLink(order, requestId, config)
+  };
+}
+
+async function belgradeShopRoutes(fastify, options) {
+  const db = options.database ?? require('../db');
+  const enabled = options.enabled ?? process.env.BELGRADE_ORDERS_ENABLED === 'true';
+  const zonedDelivery = options.zonedDelivery ?? process.env.BELGRADE_ZONED_DELIVERY_ENABLED === 'true';
+  const addressImportId = options.addressImportId ?? process.env.BELGRADE_ADDRESS_IMPORT_ID;
+  const road = options.roadDelivery ?? roadDelivery();
+  if (zonedDelivery && road && !addressImportId) throw new Error('Belgrade road delivery requires an address catalog');
+  if (zonedDelivery && addressImportId && !/^[0-9a-f]{64}$/.test(addressImportId)) {
+    throw new Error('Invalid Belgrade address catalog version');
+  }
+  const config = options.telegramConfig ?? telegramConfig();
+  registerTelegramWebhook(fastify, { db, config });
+
+  async function calculateDelivery(database, address, subtotal, reserve = false) {
+    const { settings, zones } = await readConfig(database);
+    const registered = addressImportId ? await findRegisteredAddress(database, addressImportId, address) : null;
+    const identity = addressIdentity(registered, address.apartment);
+    if (reserve && identity) await lockAddress(database, identity);
+    const promotion = await readPromotion(database, reserve);
+    const quote = await checkoutQuote(settings, zones, address, subtotal, registered, Boolean(addressImportId), road,
+      result => applyPromotion(database, result, identity, promotion, belgradeDate.format(options.now?.() ?? new Date())));
+    return { quote, identity };
+  }
+
+  fastify.get('/shop/belgrade/catalog', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!enabled) return { orderingOpen: false, products: [] };
+    const { rows } = await db.query(
+      `SELECT id, unit_price_rsd AS "priceRsd", orderable, stock_packs AS "stockPacks",
+        pickup_allowed AS "pickupAllowed", delivery_allowed AS "deliveryAllowed", details
+        FROM belgrade_shop_products WHERE published ORDER BY id`
+    );
+    const { rows: [status] } = await db.query('SELECT ordering_open FROM belgrade_ordering_status WHERE id');
+    return { orderingOpen: status?.ordering_open === true, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
+      ...(zonedDelivery && { zonedDelivery: true, addressSuggestions: Boolean(addressImportId) }) };
+  });
+  fastify.post('/shop/belgrade/address-suggestions', {
+    bodyLimit: 2048,
+    config: { rateLimit: { max: 90, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['field', 'query'],
+      properties: { field: { enum: ['area', 'street', 'house'] }, query: { type: 'string', maxLength: 120 },
+        area: addressFields.area, street: addressFields.street } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!enabled || !zonedDelivery || !addressImportId) return reply.code(404).send({ error: 'ADDRESS_SUGGESTIONS_UNAVAILABLE' });
+    return { suggestions: await suggestAddresses(db, addressImportId, request.body) };
+  });
+
+  fastify.post('/shop/belgrade/delivery-quote', {
+    bodyLimit: 2048,
+    config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house', 'subtotalRsd'],
+      properties: { ...addressFields, apartment: apartmentField, subtotalRsd: subtotalField,
+        packs: { type: 'integer', minimum: 1, maximum: 1980 } } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!enabled || !zonedDelivery) return reply.code(404).send({ error: 'DELIVERY_QUOTE_UNAVAILABLE' });
+    const { subtotalRsd, packs } = request.body;
+    const { quote } = await calculateDelivery(db, request.body, subtotalRsd);
+    return pricedQuote(quote, subtotalRsd, packs);
+  });
+
+  fastify.post('/shop/belgrade/orders', {
+    bodyLimit: 12 * 1024,
+    config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
+    schema: { body: orderSchema }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!enabled) return reply.code(503).send({ error: 'ORDERING_CLOSED' });
+
+    const order = normalizeOrder(request.body);
+    if (!order) return reply.code(400).send({ error: 'INVALID_ORDER' });
+    const requestId = request.body.requestId.toLowerCase();
+    const requestHash = createHash('sha256').update(JSON.stringify(order)).digest('hex');
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Serialize retries before looking up the order, including concurrent requests.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
+      const existing = await client.query(
+        `SELECT id, public_code, request_hash, fulfillment, status, subtotal_rsd, delivery_fee_rsd, created_at,
+          goods_discount_rsd, telegram_chat_id, telegram_linked_at FROM belgrade_shop_orders WHERE request_id = $1`,
+        [requestId]
+      );
+      if (existing.rows.length) {
+        await client.query('COMMIT');
+        if (existing.rows[0].request_hash !== requestHash) {
+          return reply.code(409).send({ error: 'REQUEST_ALREADY_USED' });
+        }
+        return receipt(existing.rows[0], requestId, config);
+      }
+
+      // Resolve the route before locking products. The expected subtotal is verified below.
+      const { quote, identity } = zonedDelivery && order.deliveryAddress
+        ? await calculateDelivery(client, order.deliveryAddress, order.expectedSubtotalRsd, true) : {};
+      const { rows: [status] } = await client.query(
+        'SELECT ordering_open FROM belgrade_ordering_status WHERE id FOR SHARE'
+      );
+      if (status?.ordering_open !== true) {
+        await client.query('ROLLBACK');
+        return reply.code(503).send({ error: 'ORDERING_CLOSED' });
+      }
+      const ids = order.items.map(item => item.id);
+      const { rows } = await client.query(
+        `SELECT id, unit_price_rsd, orderable, stock_packs, pickup_allowed, delivery_allowed, details
+          FROM belgrade_shop_products WHERE published AND id = ANY($1::text[]) ORDER BY id FOR UPDATE`,
+        [ids]
+      );
+      if (rows.length !== ids.length || rows.some(product => !product.orderable)) {
+        await client.query('ROLLBACK');
+        return reply.code(409).send({ error: 'PRODUCT_UNAVAILABLE' });
+      }
+      const allowedMethod = order.fulfillment === 'delivery' ? 'delivery_allowed' : 'pickup_allowed';
+      if (rows.some(product => !product[allowedMethod])) {
+        await client.query('ROLLBACK');
+        return reply.code(409).send({ error: 'PRODUCT_FULFILLMENT_UNAVAILABLE' });
+      }
+      const catalogue = new Map(rows.map(product => [product.id, product]));
+      const subtotal = order.items.reduce((sum, item) => sum + catalogue.get(item.id).unit_price_rsd * item.quantity, 0);
+      if (subtotal !== order.expectedSubtotalRsd) {
+        await client.query('ROLLBACK');
+        return reply.code(409).send({ error: 'PRICE_CHANGED', subtotalRsd: subtotal });
+      }
+      const packs = order.items.reduce((sum, item) => sum + item.quantity, 0);
+      const discount = goodsDiscount(subtotal, packs);
+
+      let deliveryFee = order.fulfillment === 'pickup' || subtotal >= freeDeliveryAtRsd ? 0 : null;
+      if (order.fulfillment === 'delivery' && (zonedDelivery || order.deliveryAddress)) {
+        if (!zonedDelivery || !order.deliveryAddress) {
+          await client.query('ROLLBACK');
+          return reply.code(409).send({ error: 'DELIVERY_MODE_CHANGED' });
+        }
+        if (quote.kind === 'incomplete') {
+          await client.query('ROLLBACK');
+          return reply.code(400).send({ error: 'INVALID_ORDER' });
+        }
+        if (quote.key !== order.deliveryQuoteKey) {
+          await client.query('ROLLBACK');
+          return reply.code(409).send({ error: 'DELIVERY_QUOTE_CHANGED', quote: pricedQuote(quote, subtotal, packs) });
+        }
+        deliveryFee = quote.deliveryFeeRsd ?? null;
+      }
+      let saved;
+      for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+        const result = await client.query(
+          `INSERT INTO belgrade_shop_orders
+            (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
+              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+           ON CONFLICT (public_code) DO NOTHING
+           RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, created_at`,
+          [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
+            order.address, subtotal - discount, deliveryFee, discount]
+        );
+        [saved] = result.rows;
+      }
+      if (!saved) throw new Error('Could not assign a public order number');
+      if (quote) {
+        await client.query(`UPDATE belgrade_shop_orders SET delivery_zone_id=$2, delivery_zone_name=$3, delivery_fee_source=$4,
+          delivery_house_key=$5, delivery_address_key=$6, standard_delivery_fee_rsd=$7, delivery_rate_reason=$8,
+          delivery_visit=$9, delivery_promotion_id=$10 WHERE id=$1`,
+        [saved.id, quote.zoneId ?? null, quote.zoneName ?? null, quote.kind === 'manual' ? 'manual' : 'zone',
+          identity?.house ?? null, identity?.key ?? null, quote.standardDeliveryFeeRsd ?? null,
+          quote.rateReason ?? quote.reason ?? null, quote.visit ?? null, quote.promotionId ?? null]);
+      }
+      for (const item of order.items) {
+        const product = catalogue.get(item.id);
+        const reserved = Math.min(product.stock_packs, item.quantity);
+        await client.query(
+          `INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs, product_names)
+            VALUES ($1,$2,$3,$4,$5,$6)`,
+          [saved.id, item.id, item.quantity, product.unit_price_rsd, reserved,
+            product.details ? Object.fromEntries(Object.entries(product.details.texts).map(([locale, text]) => [locale, text.name])) : null]
+        );
+        if (reserved > 0) {
+          await client.query('UPDATE belgrade_shop_products SET stock_packs = stock_packs - $1 WHERE id = $2', [reserved, item.id]);
+        }
+      }
+      await enqueue(client, saved.id, ['email', 'admin_telegram']);
+      await client.query('COMMIT');
+      return reply.code(201).send(receipt(saved, requestId, config));
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+module.exports = belgradeShopRoutes;
+module.exports.freeDeliveryAtRsd = freeDeliveryAtRsd;
+
+function pricedQuote({ visit, promotionId, ...quote }, subtotal, packs) {
+  const goodsDiscountRsd = goodsDiscount(subtotal, packs);
+  return { ...quote, goodsDiscountRsd,
+    ...(quote.kind === 'quoted' && { totalRsd: subtotal - goodsDiscountRsd + quote.deliveryFeeRsd }) };
+}

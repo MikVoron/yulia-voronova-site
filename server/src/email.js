@@ -26,7 +26,9 @@ const PERSONAL_SENDERS = {
   }
 };
 
-function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFooter = false, newsletterFooterText = '') {
+function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFooter = false, newsletterFooterText = '', brand = null) {
+  const brandName = brand ? escHtml(brand.name) : 'Умная&nbsp;<span style="color:#e8400a;">тарелка</span>';
+  const brandUrl = PLATFORM_URL + (brand ? '/belgrade/' : '/');
   const unsubLink = unsubscribeToken
     ? '<a href="' + PLATFORM_URL + '/api/unsubscribe?token=' + encodeURIComponent(unsubscribeToken) + '" style="color:#77716a; text-decoration:underline;">Отписаться от рассылки</a>'
     : '';
@@ -37,8 +39,8 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
     : '';
 	const standardFooter = `<tr>
 	<td class="em-footer" align="center" style="border-top:1px solid #e5e1db; padding:19px 28px 21px;">
-		<div style="font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:14px; line-height:1.3; font-weight:700; color:#171717;">Умная&nbsp;<span style="color:#e8400a;">тарелка</span></div>
-		<div class="em-footer-links" style="margin-top:7px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:11px; line-height:1.55; color:#8a847d;"><a href="${PLATFORM_URL}/" target="_blank" style="color:#77716a; text-decoration:underline;">Открыть платформу</a>{{UNSUBSCRIBE_LINK}}</div>
+		<div style="font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:14px; line-height:1.3; font-weight:700; color:#171717;">${brandName}</div>
+		<div class="em-footer-links" style="margin-top:7px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:11px; line-height:1.55; color:#8a847d;"><a href="${brandUrl}" target="_blank" style="color:#77716a; text-decoration:underline;">${brand ? escHtml(brand.linkText) : 'Открыть платформу'}</a>{{UNSUBSCRIBE_LINK}}</div>
 		<div class="em-footer-copy" style="margin-top:3px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:11px; line-height:1.55; color:#8a847d;">© 2026 Юлия Воронова</div>
 	</td>
 </tr>`.replace('{{UNSUBSCRIBE_LINK}}', () => unsubLink ? '&nbsp;&nbsp;·&nbsp;&nbsp;' + unsubLink : '');
@@ -54,13 +56,13 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
     .replace('{{UNSUBSCRIBE_LINK}}', () => unsubLink);
   const footer = newsletterFooter ? mailingFooter : standardFooter;
   return `<!DOCTYPE html>
-<html lang="ru" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="${brand?.locale ?? 'ru'}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="x-apple-disable-message-reformatting">
-	<title>Умная тарелка</title>
+	<title>${brand ? escHtml(brand.name) : 'Умная тарелка'}</title>
 	<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 	<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 	<style>
@@ -86,20 +88,20 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 	</style>
 </head>
 <body style="margin:0; padding:0; background-color:#f0ede7; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
-	<div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:#f0ede7;">Персональный помощник в питании — Умная тарелка.</div>
+	<div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:#f0ede7;">${brand ? escHtml(brand.preheader) : 'Персональный помощник в питании — Умная тарелка.'}</div>
 	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0ede7; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
 		<tr>
 			<td class="em-outer" align="center" style="padding:24px 16px;">
 				<table class="em-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:560px; background-color:#ffffff; border:1px solid #dedad3;">
 					<!-- чёрная авторская полоса -->
 					<tr>
-						<td class="em-author" align="center" bgcolor="#171717" style="background-color:#171717; padding:11px 20px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:1.9px; color:#ffffff; text-transform:uppercase;">Юлия Воронова&nbsp;&nbsp;<span style="color:#e8400a;">●</span>&nbsp;&nbsp;Нутрициолог</td>
+						<td class="em-author" align="center" bgcolor="#171717" style="background-color:#171717; padding:11px 20px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:1.9px; color:#ffffff; text-transform:uppercase;">${brand ? escHtml(brand.city) : 'Юлия Воронова&nbsp;&nbsp;<span style="color:#e8400a;">●</span>&nbsp;&nbsp;Нутрициолог'}</td>
 					</tr>
 					<!-- шапка бренда -->
 					<tr>
 						<td class="em-mast" align="center" style="padding:25px 28px 23px; border-bottom:1px solid #e5e1db;">
-							<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>
-							<div class="em-brand" style="margin-top:8px; font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:29px; font-weight:700; line-height:1.05; color:#171717; letter-spacing:-0.4px;">Умная&nbsp;<span style="color:#e8400a;">тарелка</span></div>
+							${brand ? '' : `<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>`}
+							<div class="em-brand" style="margin-top:8px; font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:29px; font-weight:700; line-height:1.05; color:#171717; letter-spacing:-0.4px;">${brandName}</div>
 						</td>
 					</tr>
 					<!-- основной контент -->
@@ -683,7 +685,26 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
   return send(to, subject, wrapService(body), { messageId: '<review-reply-' + notificationId + '@voronova.online>' });
 }
 
+function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru') {
+  const help = {
+    ru: ['Нужна помощь?', 'Написать в Telegram', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин'],
+    'sr-Latn': ['Potrebna vam je pomoć?', 'Pišite nam na Telegramu', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
+    en: ['Need help?', 'Message us on Telegram', 'Yulia Voronova’s Kitchen', 'Belgrade', 'Open the shop']
+  };
+  const [helpTitle, telegramLabel, name, city, linkText] = help[locale];
+  const contacts = smallText('<strong>' + helpTitle + '</strong><br>' +
+    '<a href="mailto:hello@voronova.online">hello@voronova.online</a><br>' +
+    '<a href="tel:+380631666403">+380 63 1666 403</a><br>' +
+    '<a href="https://t.me/+380631666403">' + telegramLabel + '</a>');
+  const body = heading(escHtml(subject)) + lines.map(line => paragraph(escHtml(line))).join('') + contacts;
+  return send(to, subject, wrap(body, null, false, false, '', { name, city, linkText, locale, preheader: lines[0] ?? subject }), {
+    from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
+    replyTo: 'hello@voronova.online', messageId: '<belgrade-order-' + id + '@voronova.online>'
+  });
+}
+
 module.exports = {
+  sendBelgradeOrderUpdate,
   sendReviewDiscussionReply,
   sendReviewPhotoResult,
   sendReviewLike,

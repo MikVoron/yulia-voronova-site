@@ -1,0 +1,346 @@
+const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
+const { respondToSchedule } = require('./belgrade-schedule');
+
+const telegramChannels = ['admin_telegram', 'buyer_telegram'];
+const copy = {
+  ru: {
+    title: 'Заказ №', pending_confirmation: 'Ваш заказ получен и ожидает подтверждения.',
+    confirmed: 'Ваш заказ подтверждён.', completed: 'Ваш заказ выдан.', cancelled: 'Ваш заказ отменён.',
+    items: 'Сумма товаров', total: 'Итого', pendingFee: 'Доставка · стоимость уточняется',
+    offer: 'Рассчитали стоимость доставки. Подходит ли вам предложенная сумма?',
+    offerTitle: 'Согласование доставки',
+    offerContact: 'Напишите нам в Telegram, чтобы подтвердить сумму: https://t.me/+380631666403',
+    schedule: 'Дата и время получения (Белград)', pickup: 'Самовывоз', delivery: 'Доставка',
+    scheduleQuestion: 'Подходит ли вам это время получения?',
+    scheduleYes: 'Подходит', scheduleNo: 'Нужно другое время',
+    scheduleResults: {
+      accepted: 'Спасибо! Время согласовано, заказ подтверждён.',
+      declined: 'Спасибо! Предложим другое время.',
+      unavailable: 'Это предложение больше недоступно.'
+    },
+    telegramClosing: {
+      pending_confirmation: 'Спасибо за заказ! Напишем здесь, когда подтвердим детали.',
+      confirmed: 'Спасибо, что выбрали нашу кухню! До встречи.',
+      completed: 'Спасибо за заказ и приятного аппетита! Будем рады приготовить для вас снова.',
+      cancelled: 'Будем рады приготовить для вас в другой раз.'
+    }
+  },
+  'sr-Latn': {
+    title: 'Porudžbina br. ', pending_confirmation: 'Vaša porudžbina je primljena i čeka potvrdu.',
+    confirmed: 'Vaša porudžbina je potvrđena.', completed: 'Vaša porudžbina je preuzeta.', cancelled: 'Vaša porudžbina je otkazana.',
+    items: 'Cena proizvoda', total: 'Ukupno', pendingFee: 'Dostava · cena će biti potvrđena',
+    offer: 'Izračunali smo cenu dostave. Da li vam odgovara predloženi iznos?',
+    offerTitle: 'Dogovor o dostavi',
+    offerContact: 'Pišite nam na Telegramu da potvrdite iznos: https://t.me/+380631666403',
+    schedule: 'Datum i vreme preuzimanja (Beograd)', pickup: 'Lično preuzimanje', delivery: 'Dostava',
+    scheduleQuestion: 'Da li vam odgovara ovaj termin?',
+    scheduleYes: 'Odgovara mi', scheduleNo: 'Potreban mi je drugi termin',
+    scheduleResults: {
+      accepted: 'Hvala! Termin je dogovoren i porudžbina je potvrđena.',
+      declined: 'Hvala! Predložićemo vam drugi termin.',
+      unavailable: 'Ovaj termin više nije dostupan.'
+    },
+    telegramClosing: {
+      pending_confirmation: 'Hvala na porudžbini! Javićemo vam ovde čim potvrdimo detalje.',
+      confirmed: 'Hvala što ste izabrali našu kuhinju! Vidimo se.',
+      completed: 'Hvala na porudžbini i prijatno! Rado ćemo ponovo kuvati za vas.',
+      cancelled: 'Biće nam drago da kuvamo za vas nekom drugom prilikom.'
+    }
+  },
+  en: {
+    title: 'Order #', pending_confirmation: 'Your order was received and is awaiting confirmation.',
+    confirmed: 'Your order is confirmed.', completed: 'Your order has been handed over.', cancelled: 'Your order was cancelled.',
+    items: 'Items subtotal', total: 'Total', pendingFee: 'Delivery · fee to be confirmed',
+    offer: 'We’ve calculated the delivery fee. Does the proposed total work for you?',
+    offerTitle: 'Delivery fee for approval',
+    offerContact: 'Message us on Telegram to confirm the amount: https://t.me/+380631666403',
+    schedule: 'Collection or delivery time (Belgrade)', pickup: 'Pickup', delivery: 'Delivery',
+    scheduleQuestion: 'Does this time work for you?',
+    scheduleYes: 'Works for me', scheduleNo: 'I need a different time',
+    scheduleResults: {
+      accepted: 'Thank you! The time is agreed and your order is confirmed.',
+      declined: 'Thank you! We’ll suggest another time.',
+      unavailable: 'This offer is no longer available.'
+    },
+    telegramClosing: {
+      pending_confirmation: "Thanks for your order! We'll message you here once we've confirmed the details.",
+      confirmed: 'Thanks for choosing our kitchen! See you soon.',
+      completed: "Thanks for your order! Enjoy your meal. We'd love to cook for you again.",
+      cancelled: "We'd be happy to cook for you another time."
+    }
+  }
+};
+
+function telegramConfig() {
+  const token = process.env.BELGRADE_TELEGRAM_BOT_TOKEN || '';
+  const secret = process.env.BELGRADE_TELEGRAM_WEBHOOK_SECRET || '';
+  const username = process.env.BELGRADE_TELEGRAM_BOT_USERNAME || '';
+  const adminChat = process.env.BELGRADE_TELEGRAM_ADMIN_CHAT_ID || '';
+  const enabled = process.env.BELGRADE_NOTIFICATIONS_ENABLED === 'true';
+  return {
+    token, secret, username, adminChat,
+    adminEnabled: enabled && Boolean(token) && /^-?\d{1,16}$/.test(adminChat),
+    buyerEnabled: enabled && Boolean(token) && /^[A-Za-z0-9_-]{32,256}$/.test(secret) && /^[A-Za-z0-9_]{5,32}$/.test(username)
+  };
+}
+
+/** Store the event alongside the order change. The worker only reads committed events. */
+async function enqueue(client, orderId, channels) {
+  await client.query(`INSERT INTO belgrade_shop_notifications
+      (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
+    SELECT o.id, o.version, channel, o.status,
+      CASE WHEN o.status = 'pending_confirmation' THEN coalesce(o.delivery_offer_rsd, o.delivery_fee_rsd) ELSE o.delivery_fee_rsd END,
+      o.fulfillment_date, o.fulfillment_time, o.fulfillment_time_end,
+      CASE WHEN o.status = 'pending_confirmation' AND o.delivery_offer_rsd IS NOT NULL THEN 'delivery_offer' ELSE 'status' END
+    FROM belgrade_shop_orders o CROSS JOIN unnest($2::text[]) AS channel
+    WHERE o.id = $1 AND (channel <> 'buyer_telegram' OR o.telegram_chat_id IS NOT NULL)
+    ON CONFLICT DO NOTHING`, [orderId, channels]);
+}
+
+function signature(orderId, requestId, secret) {
+  return createHmac('sha256', secret).update('belgrade-order:' + orderId + ':' + requestId).digest('base64url');
+}
+
+function equalSecret(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string') return false;
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function buyerLink(order, requestId, config = telegramConfig()) {
+  if (!config.buyerEnabled || order.telegram_chat_id || order.telegram_linked_at ||
+      Date.now() - new Date(order.created_at).getTime() > 48 * 60 * 60 * 1000) return undefined;
+  const start = order.public_code + '_' + signature(order.id, requestId, config.secret);
+  return 'https://t.me/' + config.username + '?start=' + start;
+}
+
+function registerTelegramWebhook(fastify, { db, config }) {
+  fastify.post('/shop/belgrade/telegram/webhook', { bodyLimit: 64 * 1024 }, async (request, reply) => {
+    if (!config.buyerEnabled) return reply.code(404).send();
+    if (!equalSecret(request.headers['x-telegram-bot-api-secret-token'], config.secret)) {
+      return reply.code(401).send();
+    }
+    if (request.body?.callback_query) return scheduleCallback(db, request.body.callback_query);
+    const message = request.body?.message;
+    if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.chat.id) || message.chat.id <= 0 ||
+        message.from?.id !== message.chat.id || typeof message.text !== 'string') return { ok: true };
+
+    const chatId = String(message.chat.id);
+    if (message.text.trim() === '/stop') {
+      await db.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = NULL, telegram_username = NULL
+        WHERE telegram_chat_id = $1`, [chatId]);
+      return { ok: true };
+    }
+    const match = /^\/start (BG-[0-9A-F]{12}|[1-9][0-9]{0,17})_([A-Za-z0-9_-]{43})$/.exec(message.text.trim());
+    if (!match) return { ok: true };
+    const [, reference, supplied] = match;
+    const column = reference.startsWith('BG-') ? 'public_code' : 'id';
+    const username = /^[A-Za-z0-9_]{5,32}$/.test(message.from.username ?? '') ? message.from.username : null;
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [order] } = await client.query(`SELECT id, request_id FROM belgrade_shop_orders
+        WHERE ${column} = $1 AND telegram_linked_at IS NULL AND created_at > now() - interval '48 hours' FOR UPDATE`, [reference]);
+      if (order && equalSecret(supplied, signature(order.id, order.request_id, config.secret))) {
+        await client.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = $2, telegram_username = $3,
+          telegram_linked_at = now() WHERE id = $1`, [order.id, chatId, username]);
+        await enqueue(client, order.id, ['buyer_telegram']);
+      }
+      await client.query('COMMIT');
+      return { ok: true };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+async function scheduleCallback(db, callback) {
+  const match = /^bgtime:(yes|no):([1-9][0-9]{0,17}):([1-9][0-9]{0,9})$/.exec(callback.data ?? '');
+  if (typeof callback.id !== 'string' || !match) return { ok: true };
+  const [, action, id, rawVersion] = match;
+  const chat = callback.message?.chat;
+  const version = Number(rawVersion);
+  let result = { outcome: 'unavailable' };
+  if (chat?.type === 'private' && Number.isSafeInteger(chat.id) && chat.id > 0 && callback.from?.id === chat.id &&
+      version <= 2147483647) {
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      result = await respondToSchedule(client, id, version, String(chat.id), action === 'yes');
+      if (result.confirmed) await enqueue(client, id, ['email', 'buyer_telegram']);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const fallback = { ru: 'ru', sr: 'sr-Latn' }[callback.from?.language_code] ?? 'en';
+  return { method: 'answerCallbackQuery', callback_query_id: callback.id,
+    text: copy[result.locale ?? fallback].scheduleResults[result.outcome] };
+}
+
+function scheduleWindow(row) {
+  return row.fulfillment_date + ' ' + row.fulfillment_time + (row.fulfillment_time_end ? '–' + row.fulfillment_time_end : '');
+}
+
+function customerMessage(row) {
+  const text = copy[row.locale];
+  const format = new Intl.NumberFormat(row.locale);
+  const money = value => format.format(value) + ' RSD';
+  const offer = row.event_kind === 'delivery_offer';
+  const title = text.title + row.public_code + (offer ? ' · ' + text.offerTitle : '');
+  const lines = [row.event_kind === 'schedule_offer' ? text.scheduleQuestion : offer ? text.offer : text[row.order_status]];
+  if (row.order_status !== 'cancelled') {
+    lines.push(text.items + ' · ' + money(row.subtotal_rsd));
+    lines.push(...productLines(row, row.locale));
+    if (row.fulfillment === 'delivery') {
+      lines.push(row.delivery_fee_rsd === null ? text.pendingFee : text.delivery + ' · ' + money(row.delivery_fee_rsd));
+    } else {
+      lines.push(text.pickup);
+    }
+    if (row.delivery_fee_rsd !== null) lines.push(text.total + ' · ' + money(row.subtotal_rsd + row.delivery_fee_rsd));
+    if (row.fulfillment_date) lines.push(text.schedule + ' · ' + scheduleWindow(row));
+  }
+  return { title, lines };
+}
+
+function productLines(row, locale) {
+  return (row.product_lines ?? []).map(line => line.names[locale] + ' × ' + line.quantity);
+}
+
+function deliveryFailure(error) {
+  const status = error.responseCode;
+  if (status >= 400 && status < 500) return 'pending';
+  if (status >= 500 && status < 600) return 'failed';
+  if (['EDNS', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'].includes(error.code) || error.command === 'CONN') return 'pending';
+  if (error.telegramStatus === 429) return 'pending';
+  if (error.telegramStatus >= 400 && error.telegramStatus < 500) return 'failed';
+  return 'uncertain';
+}
+
+async function telegramSend(token, chatId, text, replyMarkup) {
+  const response = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+    method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true }, reply_markup: replyMarkup })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) {
+    const error = new Error('Telegram delivery failed');
+    error.telegramStatus = data.error_code ?? response.status;
+    throw error;
+  }
+}
+
+function createDispatcher({ database, channels, sendEmail, sendTelegram, adminChat, log = console }) {
+  return async function dispatch() {
+    if (!channels.length) return;
+    await database.query(`UPDATE belgrade_shop_notifications SET state = 'uncertain', lease_until = NULL
+      WHERE state = 'sending' AND lease_until < now() AND channel = ANY($1::text[])`, [channels]);
+    const lease = randomUUID();
+    const { rows } = await database.query(`WITH next AS (
+        SELECT n.order_id, n.order_version, n.channel FROM belgrade_shop_notifications n
+        WHERE n.state = 'pending' AND n.due_at <= now() AND n.channel = ANY($1::text[])
+          AND NOT EXISTS (SELECT 1 FROM belgrade_shop_notifications prior
+            WHERE prior.order_id = n.order_id AND prior.channel = n.channel AND prior.order_version < n.order_version
+              AND prior.state IN ('pending', 'sending'))
+        ORDER BY n.due_at, n.order_id, n.order_version LIMIT 10 FOR UPDATE SKIP LOCKED
+      )
+      UPDATE belgrade_shop_notifications n SET state = 'sending', attempts = n.attempts + 1,
+        lease_token = $2, lease_until = now() + interval '10 minutes'
+      FROM next, belgrade_shop_orders o
+      WHERE n.order_id = next.order_id AND n.order_version = next.order_version AND n.channel = next.channel AND o.id = n.order_id
+      RETURNING n.order_id::text, n.order_version, n.channel, n.order_status, n.event_kind, n.delivery_fee_rsd, n.attempts,
+        n.fulfillment_date::text, left(n.fulfillment_time::text,5) AS fulfillment_time,
+        left(n.fulfillment_time_end::text,5) AS fulfillment_time_end,
+        o.version AS current_version, o.status AS current_status,
+        ((n.fulfillment_date + n.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming,
+        o.public_code, o.email, o.locale, o.fulfillment, o.subtotal_rsd, o.delivery_fee_source, o.telegram_chat_id::text,
+        o.delivery_address, o.delivery_zone_name, o.delivery_visit,
+        (SELECT jsonb_agg(jsonb_build_object('names', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
+          FROM belgrade_shop_order_lines l WHERE l.order_id=o.id AND l.product_names IS NOT NULL) AS product_lines`, [channels, lease]);
+
+    for (const row of rows) {
+      let state = 'sent';
+      try {
+        if (row.channel === 'email') {
+          const { title, lines } = customerMessage(row);
+          await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version, row.locale);
+        } else if (row.event_kind === 'schedule_accepted' || row.event_kind === 'schedule_declined') {
+          const status = row.event_kind === 'schedule_accepted' ? 'Покупатель подтвердил время' : 'Покупатель просит другое время';
+          await sendTelegram(adminChat, ['Заказ №' + row.public_code, status + ' · ' + scheduleWindow(row),
+            'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id].join('\n'));
+        } else if (row.channel === 'admin_telegram') {
+          const delivery = row.fulfillment === 'delivery' ? [
+            'Адрес · ' + row.delivery_address,
+            'Зона · ' + (row.delivery_zone_name ?? 'уточняется'),
+            'По адресу · ' + ({ first: 'первый заказ', repeat: 'повторный заказ' }[row.delivery_visit] ?? 'проверим историю'),
+            row.delivery_fee_rsd === null ? 'Нужно согласовать стоимость доставки.' : 'Доставка · ' + row.delivery_fee_rsd + ' RSD'
+          ] : [];
+          await sendTelegram(adminChat, [
+            'Новый заказ №' + row.public_code, copy.ru[row.fulfillment] + ' · Товары ' + row.subtotal_rsd + ' RSD',
+            ...productLines(row, 'ru'),
+            ...delivery,
+            'Итого · ' + (row.delivery_fee_rsd === null ? 'после согласования' : (row.subtotal_rsd + row.delivery_fee_rsd) + ' RSD'),
+            'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id
+          ].join('\n'));
+        } else if (row.event_kind === 'schedule_offer') {
+          if (!row.telegram_chat_id || row.current_version !== row.order_version ||
+              row.current_status !== 'pending_confirmation' || !row.upcoming) {
+            state = 'skipped';
+          } else {
+            const { title, lines } = customerMessage(row);
+            const text = copy[row.locale];
+            const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
+            await sendTelegram(row.telegram_chat_id, [title, ...lines].join('\n'), { inline_keyboard: [[
+              { text: text.scheduleYes, callback_data: callbackData('yes') },
+              { text: text.scheduleNo, callback_data: callbackData('no') }
+            ]] });
+          }
+        } else if (row.telegram_chat_id) {
+          const { title, lines } = customerMessage(row);
+          const closing = row.event_kind === 'delivery_offer' ? copy[row.locale].offerContact : copy[row.locale].telegramClosing[row.order_status];
+          await sendTelegram(row.telegram_chat_id, [title, ...lines, '', closing].join('\n'));
+        } else state = 'skipped';
+      } catch (error) {
+        state = deliveryFailure(error);
+        if (state === 'pending' && row.attempts >= 6) state = 'failed';
+        log.warn({ orderId: row.order_id, channel: row.channel, state }, 'Belgrade notification delivery failed');
+      }
+      await database.query(`UPDATE belgrade_shop_notifications SET state = $5, lease_until = NULL,
+          due_at = now() + make_interval(secs => least(3600, 60 * power(2, attempts))::int)
+        WHERE order_id = $1 AND order_version = $2 AND channel = $3 AND lease_token = $4`,
+      [row.order_id, row.order_version, row.channel, lease, state]);
+    }
+  };
+}
+
+function startBelgradeNotifications(app) {
+  if (process.env.BELGRADE_NOTIFICATIONS_ENABLED !== 'true') return;
+  const config = telegramConfig();
+  const channels = telegramChannels.filter(channel => channel === 'admin_telegram' ? config.adminEnabled : config.buyerEnabled);
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) channels.push('email');
+  const dispatch = createDispatcher({
+    database: require('./db'), channels, log: app.log, adminChat: config.adminChat,
+    sendEmail: require('./email').sendBelgradeOrderUpdate,
+    sendTelegram: (chat, text, replyMarkup) => telegramSend(config.token, chat, text, replyMarkup)
+  });
+  let running = false;
+  async function tick() {
+    if (running) return;
+    running = true;
+    try { await dispatch(); }
+    catch { app.log.warn('Belgrade notification worker unavailable'); }
+    finally { running = false; }
+  }
+  const timer = setInterval(tick, 15000);
+  timer.unref();
+  void tick();
+}
+
+module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, createDispatcher, startBelgradeNotifications, telegramSend };

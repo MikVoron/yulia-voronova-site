@@ -1082,6 +1082,7 @@
         }
 
         .adm-nav-group:first-child { margin-top: 3px; }
+        .adm-tab-kitchen-mobile { display: none; }
 
         .adm-main {
             width: auto;
@@ -1592,6 +1593,7 @@
             .adm-tab { width: auto; padding: 9px 12px; }
             .adm-tab-badge { float: none; }
             .adm-nav-group { display: none; }
+            .adm-tab-kitchen-mobile { display: inline; }
             .adm-main { margin: 0; padding: 24px 16px 48px; }
             .adm-dashboard-grid { grid-template-columns: 1fr; }
             .adm-dashboard-task { grid-template-columns: 34px 1fr auto; }
@@ -1759,6 +1761,22 @@
             .adm-audit-table .adm-empty::before { display: none; }
             .adm-audit-table .audit-detail { max-width: none; }
         }
+        .belgrade-admin-filters, .belgrade-admin-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+        .belgrade-admin-filters, .belgrade-admin-message { margin-bottom: 12px; }
+        .belgrade-admin-order { padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card, #fff); overflow-wrap: anywhere; }
+        .belgrade-admin-order h3 { margin-bottom: 8px; }
+        .belgrade-admin-order p { margin: 5px 0; }
+        .belgrade-admin-order ul { padding-left: 22px; margin: 10px 0; }
+        .belgrade-admin-contact { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+        .belgrade-admin-contact a:not([hidden]) { color: var(--accent-d, #c73208); display: inline-flex; align-items: center; min-height: 32px; }
+        .belgrade-admin-actions label { display: grid; gap: 4px; font-size: 13px; }
+        .belgrade-admin-actions input, .belgrade-admin-filters select { min-height: 40px; max-width: 100%; padding: 7px; font: inherit; }
+        .belgrade-admin-actions button, .belgrade-admin-filters button { min-height: 40px; }
+        #sec-belgrade-orders [hidden] { display: none; }
+        .belgrade-pending-dot { display: inline-block; width: 9px; height: 9px; margin-inline-end: 8px; border-radius: 50%; background: var(--accent, #c73508); vertical-align: middle; }
+        #sec-belgrade-delivery .belgrade-admin-actions { margin-block: 8px; }
+        #sec-belgrade-delivery textarea { width: 100%; min-height: 92px; padding: 8px; font: inherit; }
+        #sec-belgrade-delivery form > label:has(textarea) { display: grid; gap: 4px; margin-block: 8px; }
     </style>
 </head>
 <body>
@@ -1794,11 +1812,209 @@
         Видеозапросы <span class="adm-tab-badge" id="video-requests-badge" style="display:none">0</span>
     </button>
     <button class="adm-tab" data-tab="categories" data-admin-click="9ddbe8a190e7">Категории</button>
+    <div class="adm-nav-group" aria-hidden="true">Кухня · Белград</div>
+    <button class="adm-tab" type="button" data-tab="belgrade-orders" data-admin-action="dashboard-tab" data-admin-tab="belgrade-orders"><span class="adm-tab-kitchen-mobile" aria-hidden="true">Кухня · </span>Заказы и остатки <span class="adm-tab-badge" id="belgrade-orders-badge" style="display:none"></span></button>
+    <button class="adm-tab" type="button" data-tab="belgrade-delivery" data-admin-action="dashboard-tab" data-admin-tab="belgrade-delivery"><span class="adm-tab-kitchen-mobile" aria-hidden="true">Кухня · </span>Доставка</button>
     <div class="adm-nav-group" aria-hidden="true">Система</div>
     <button class="adm-tab" data-tab="audit" data-admin-click="c829355ef746">Журнал действий</button>
 </div>
 
 <div class="adm-main">
+    <section class="adm-section" id="sec-belgrade-delivery" aria-labelledby="belgrade-delivery-title">
+        <h2 class="adm-section-title" id="belgrade-delivery-title">Доставка · Белград</h2>
+        <p>Проверка адреса учитывает черновики по выбору. После включения расчёта корзина использует только рабочие зоны.</p>
+        <p data-delivery-message role="status"></p>
+        <form data-delivery-settings class="belgrade-admin-actions">
+            <label>Доставка<select name="enabled"><option value="true">Включена</option><option value="false">Только самовывоз</option></select></label>
+            <label>Бесплатно от, RSD<input name="freeFromRsd" type="number" min="1" max="100000" placeholder="Без порога"></label>
+            <button class="adm-btn" type="submit" disabled>Сохранить настройки</button>
+        </form>
+        <details class="belgrade-admin-order" data-delivery-promotion>
+            <summary><strong>Акция на доставку</strong></summary>
+            <p>Даты действуют по времени Белграда включительно. Акция применяется в рабочих зонах доставки.</p>
+            <form>
+                <div class="belgrade-admin-actions">
+                    <label>Акция<select name="enabled"><option value="false">Выключена</option><option value="true">Включена</option></select></label>
+                    <label>Начало<input name="startsOn" type="date" required></label>
+                    <label>Окончание<input name="endsOn" type="date" required></label>
+                </div>
+                <div data-promotion-rates></div>
+                <button class="adm-btn" type="submit" disabled>Сохранить акцию</button>
+            </form>
+            <p data-promotion-status role="status"></p>
+            <template data-promotion-zone>
+                <fieldset class="belgrade-admin-actions">
+                    <legend></legend>
+                    <label><input type="checkbox" data-promotion-zone-enabled> Участвует</label>
+                    <label>Первая доставка, RSD<input type="number" min="0" max="100000" data-promotion-first required></label>
+                    <label>Повторная доставка, RSD<input type="number" min="0" max="100000" data-promotion-repeat required></label>
+                </fieldset>
+            </template>
+        </details>
+        <article class="belgrade-admin-order">
+            <h3>Проверить адрес</h3>
+            <form data-delivery-preview class="belgrade-admin-actions">
+                <label>Улица<input name="street" maxlength="120" required></label>
+                <label>Дом<input name="house" maxlength="24" required></label>
+                <label>Район<input name="area" maxlength="100"></label>
+                <label>Квартира<input name="apartment" maxlength="32"></label>
+                <label>Сумма товаров, RSD<input name="subtotalRsd" type="number" min="0" max="198000000" value="0" required></label>
+                <label><span>Учитывать черновики</span><input name="includeDrafts" type="checkbox" checked></label>
+                <label>Тест акции<select name="simulation"><option value="">По истории адреса</option><option value="first">Первый заказ</option><option value="repeat">Повторный заказ</option></select></label>
+                <label>Дата теста<input name="simulationDate" type="date"></label>
+                <button class="adm-btn" type="submit">Рассчитать</button>
+            </form>
+            <p data-delivery-result role="status"></p>
+        </article>
+        <details class="belgrade-admin-order" data-promotion-audit>
+            <summary><strong>История бесплатных доставок</strong></summary>
+            <p data-promotion-audit-status role="status"></p>
+            <ul data-promotion-audit-orders></ul>
+        </details>
+        <h3>Тарифные зоны</h3>
+        <button class="adm-btn" type="button" data-delivery-add disabled>Добавить зону</button>
+        <div data-delivery-zones></div>
+        <template data-delivery-zone>
+            <article class="belgrade-admin-order">
+                <h3 data-zone-title></h3>
+                <form>
+                    <div class="belgrade-admin-actions">
+                        <label>Название<input name="name" maxlength="80" required></label>
+                        <label>Тариф, RSD<input name="feeRsd" type="number" min="0" max="100000" required></label>
+                        <label>Порядок<input name="displayOrder" type="number" min="0" max="10000" required></label>
+                        <label>Состояние<select name="state"><option value="draft">Черновик</option><option value="active">Активна</option><option value="disabled">Отключена</option></select></label>
+                    </div>
+                    <label>Правила, по одному на строку
+                        <textarea name="rules" placeholder="Улица | район | дом или диапазон | чётность"></textarea>
+                    </label>
+                    <p>Разделитель — «|». Для всей улицы укажите только название. Пример формата для диапазона: Улица | Район | 2–40 | чётные.</p>
+                    <details>
+                        <summary>Граница зоны на карте</summary>
+                        <label>Геометрия Polygon или MultiPolygon в EPSG:25834<textarea name="geometry"></textarea></label>
+                    </details>
+                    <button class="adm-btn" type="submit">Сохранить зону</button>
+                </form>
+            </article>
+        </template>
+    </section>
+    <section class="adm-section" id="sec-belgrade-orders" aria-labelledby="belgrade-admin-title">
+        <h2 class="adm-section-title" id="belgrade-admin-title">Заказы кухни · Белград</h2>
+        <div class="belgrade-admin-order" data-ordering-control>
+            <h3>Приём заказов в каталоге</h3>
+            <p role="status" data-ordering-status>Загрузка статуса…</p>
+            <button type="button" class="adm-btn" data-ordering-toggle disabled>Изменить приём заказов</button>
+        </div>
+        <details class="belgrade-admin-order" data-product-management>
+            <summary><strong>Настройки товаров</strong></summary>
+            <p data-product-status role="status"></p>
+            <div data-product-list></div>
+            <template data-product-editor>
+                <article class="belgrade-admin-order">
+                    <h3></h3>
+                    <p data-product-sales></p>
+                    <form>
+                        <div class="belgrade-admin-actions">
+                            <label>Цена, RSD<input name="priceRsd" type="number" min="1" max="100000" required></label>
+                            <label>Штук в упаковке<input name="pieces" type="number" min="1" max="99" required></label>
+                            <label>Вес упаковки, г<input name="weightGrams" type="number" min="1" max="100000" required></label>
+                            <label>Фото из рецепта<select name="photo">
+                                <option value="/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-cover.webp">Обложка</option>
+                                <option value="/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-final.webp">Фото готовых котлет</option>
+                            </select></label>
+                        </div>
+                        <div class="belgrade-admin-actions">
+                            <label><span><input type="checkbox" name="published"> Показывать в каталоге</span></label>
+                            <label><span><input type="checkbox" name="orderable"> Принимать заказы</span></label>
+                            <label><span><input type="checkbox" name="pickupAllowed"> Самовывоз</span></label>
+                            <label><span><input type="checkbox" name="deliveryAllowed"> Доставка</span></label>
+                        </div>
+                        <div data-product-languages></div>
+                        <button class="adm-btn" type="submit">Сохранить товар</button>
+                    </form>
+                </article>
+            </template>
+            <template data-product-language>
+                <fieldset class="belgrade-admin-actions">
+                    <legend></legend>
+                    <label>Название<input data-product-field="name" maxlength="120" required></label>
+                    <label>Описание<textarea data-product-field="description" maxlength="500" required></textarea></label>
+                    <label>Состав<textarea data-product-field="ingredients" maxlength="700" required></textarea></label>
+                </fieldset>
+            </template>
+        </details>
+        <details class="belgrade-admin-order" id="belgrade-admin-stock">
+            <summary><strong>Остатки готовых упаковок</strong></summary>
+            <p>Укажите количество свободных упаковок. Упаковки, уже зарезервированные для заказов, сюда не входят.</p>
+            <button type="button" class="adm-btn" data-stock-refresh>Обновить остатки</button>
+            <p data-stock-status role="status"></p>
+            <div data-stock-list></div>
+            <template data-stock-row>
+                <form class="belgrade-admin-actions">
+                    <label><span data-stock-name></span><input name="stockPacks" type="number" min="0" max="2147483647" step="1" required></label>
+                    <button type="submit" class="adm-btn">Сохранить</button>
+                </form>
+            </template>
+        </details>
+        <div class="belgrade-admin-filters">
+            <select aria-label="Статус заказа" id="belgrade-admin-filter">
+                <option value="">Все заказы</option>
+                <option value="pending_confirmation">Ожидают подтверждения</option>
+                <option value="confirmed">Подтверждённые</option>
+                <option value="completed">Выданные</option>
+                <option value="cancelled">Отменённые</option>
+            </select>
+            <button type="button" class="adm-btn" id="belgrade-admin-refresh">Обновить</button>
+            <button type="button" class="adm-btn" id="belgrade-admin-all" hidden>Показать все заказы</button>
+        </div>
+        <p class="belgrade-admin-message" id="belgrade-admin-message" role="status"></p>
+        <div id="belgrade-admin-orders"></div>
+        <button type="button" class="adm-btn" id="belgrade-admin-more" hidden>Показать ещё</button>
+        <template id="belgrade-admin-order">
+            <article class="belgrade-admin-order">
+                <h3 data-order-title></h3>
+                <p class="belgrade-admin-contact">
+                    <strong data-order-name></strong>
+                    <a data-order-phone></a>
+                    <a data-order-email></a>
+                    <a data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Написать в Telegram</a>
+                    <span data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
+                </p>
+                <p data-order-fulfillment></p>
+                <p data-order-total></p>
+                <p data-order-delivery-offer hidden></p>
+                <p data-order-schedule-offer hidden></p>
+                <ul data-order-items></ul>
+                <details data-order-address-history hidden>
+                    <summary>История доставок по адресу</summary>
+                    <p data-address-history-status role="status"></p>
+                    <ul data-address-history-list></ul>
+                    <form class="belgrade-admin-actions" data-address-review hidden>
+                        <label>Район или город<input name="area" required maxlength="100"></label>
+                        <label>Улица<input name="street" required maxlength="120"></label>
+                        <label>Дом<input name="house" required maxlength="24"></label>
+                        <label>Квартира<input name="apartment" maxlength="32"></label>
+                        <button class="adm-btn" type="submit">Связать с адресом из реестра</button>
+                        <button class="adm-btn" type="submit" value="outside" formnovalidate>Адрес вне зоны акции</button>
+                    </form>
+                </details>
+                <form class="belgrade-admin-actions" data-order-actions>
+                    <label data-order-offer-field hidden>Предложить доставку, RSD<input name="deliveryOfferRsd" type="number" min="0" max="100000" step="1" disabled></label>
+                    <button class="adm-btn" type="submit" value="offer_delivery" formnovalidate hidden>Отправить стоимость</button>
+                    <label data-order-schedule-date>Дата получения (Белград)<input name="fulfillmentDate" type="date" required></label>
+                    <label data-order-schedule-time>Время с (Белград)<input name="fulfillmentTime" type="time" required></label>
+                    <label>До (если интервал)<input name="fulfillmentTimeEnd" type="time"></label>
+                    <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
+                    <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
+                    <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время в Telegram</button>
+                    <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
+                    <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
+                    <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
+                    <button class="adm-btn" type="submit" value="complete" formnovalidate>Выдан</button>
+                    <button class="adm-btn adm-btn-reject" type="submit" value="cancel" formnovalidate>Отменить</button>
+                </form>
+            </article>
+        </template>
+    </section>
     <div class="adm-section" id="sec-review-photos">
         <h2 class="adm-section-title">Фотографии блюд</h2>
         <p class="review-photo-hint">Новые фото видны только автору и администратору. Одобрите фотографии готовых блюд по рецептам платформы.</p>
@@ -1822,6 +2038,11 @@
                     <h2 class="adm-dashboard-panel-title" id="dashboard-attention-title">Требует внимания</h2>
                     <span class="adm-dashboard-panel-meta">Рабочие очереди</span>
                 </div>
+                <button class="adm-dashboard-task" type="button" data-admin-action="dashboard-tab" data-admin-tab="belgrade-orders">
+                    <span class="adm-dashboard-task-icon" aria-hidden="true">●</span>
+                    <span><span class="adm-dashboard-task-name">Заказы кухни</span><span class="adm-dashboard-task-note">Ожидают подтверждения</span></span>
+                    <span class="adm-dashboard-task-count" id="dashboard-belgrade-orders-count">—</span><span class="adm-dashboard-task-arrow">→</span>
+                </button>
                 <button class="adm-dashboard-task" type="button" data-admin-action="dashboard-tab" data-admin-tab="payments">
                     <span class="adm-dashboard-task-icon">₽</span>
                     <span><span class="adm-dashboard-task-name">Платежи на проверке</span><span class="adm-dashboard-task-note">Нужно подтвердить или отклонить</span></span>
@@ -2520,6 +2741,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin.js?v=20261112-news-title"></script>
+<script src="admin-belgrade.js?v=20261130-ordering-status"></script>
+<script src="admin.js?v=20261130-checkout-attention"></script>
 </body>
 </html>
