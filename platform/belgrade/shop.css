@@ -37,16 +37,15 @@ body { margin: 0; }
 #belgrade-shop .belgrade-social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #belgrade-shop .belgrade-social a { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--shop-border); border-radius: 10px; background: var(--shop-paper); }
 #belgrade-shop .belgrade-social a:hover { border-color: var(--shop-accent); }
-#belgrade-shop .belgrade-catalog { padding-block: 34px 44px; }
+#belgrade-shop .belgrade-catalog { padding-block: 22px; }
 #belgrade-shop h2 { font-size: 36px; }
+#belgrade-shop .belgrade-catalog-heading {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px 18px;
+}
 #belgrade-shop .belgrade-ordering-status {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
-  border-radius: 20px; background: #f6e8d7; color: #68451f; font-weight: 700;
+  color: #795014; font-weight: 600;
 }
-#belgrade-shop .belgrade-ordering-status[data-open="true"] { background: #e5f2e7; color: #214e30; }
-#belgrade-shop .belgrade-ordering-status::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-}
+#belgrade-shop .belgrade-ordering-status[data-open="true"] { color: #285638; }
 #belgrade-shop .belgrade-cooking { padding-inline-start: 22px; }
 #belgrade-shop .belgrade-cooking li + li { margin-block-start: 6px; }
 #belgrade-shop .belgrade-cooking-methods { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
@@ -57,29 +56,37 @@ body { margin: 0; }
 #belgrade-shop .belgrade-cooking-methods button[aria-pressed="true"] {
   border-color: #214e30; background: #e5f2e7; color: #214e30;
 }
-#belgrade-shop .belgrade-note { color: var(--shop-subtle); font-size: 13px; margin-block: 8px 20px; }
-#belgrade-shop .belgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
-#belgrade-shop .belgrade-product { border: 1px solid var(--shop-border); border-radius: 6px; overflow: hidden; background: var(--shop-paper); }
-#belgrade-shop .belgrade-dish { width: 100%; display: block; aspect-ratio: 4/3; object-fit: cover; }
-#belgrade-shop .belgrade-card-body { padding: 15px 16px 12px; }
+#belgrade-shop .belgrade-note { color: var(--shop-subtle); margin-block: 12px 20px; border-bottom: 1px solid var(--shop-border); padding-bottom: 16px; }
+#belgrade-shop .belgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+#belgrade-shop .belgrade-product {
+  display: flex; flex-direction: column; border: 1px solid var(--shop-border);
+  border-radius: 6px; overflow: hidden; background: #fdfaf6;
+}
+#belgrade-shop .belgrade-product[hidden] { display: none; }
+#belgrade-shop .belgrade-dish { width: 100%; display: block; aspect-ratio: 5/3; object-fit: cover; }
+#belgrade-shop .belgrade-card-body { display: flex; flex: 1; flex-direction: column; padding: 15px 16px; }
 #belgrade-shop h3 { font-size: 22px; min-height: 2.25em; }
-#belgrade-shop .belgrade-price-row { display: flex; gap: 8px 12px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
-#belgrade-shop .belgrade-pack { color: var(--shop-subtle); font-size: 12px; }
-#belgrade-shop .belgrade-package { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; }
-#belgrade-shop .belgrade-package > span { display: inline-flex; gap: 5px; align-items: center; }
+#belgrade-shop .belgrade-card-body h3 { font: 700 17px/1.35 Montserrat, system-ui, sans-serif; min-height: 2.7em; }
+#belgrade-shop .belgrade-package {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px;
+  margin-block: 12px; color: #443a31; font-size: 15px; font-weight: 500;
+}
+#belgrade-shop .belgrade-package > span { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
 #belgrade-shop .belgrade-package svg, #belgrade-shop .belgrade-add-to-cart svg { flex: none; width: 16px; height: 16px; }
 #belgrade-shop .belgrade-availability {
-  width: fit-content;
-  margin: 8px 0 0;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #fff2ed;
-  color: #802b12;
-  font-size: 13px;
+  margin-bottom: 12px;
+  color: #594e43;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
 }
-#belgrade-shop .belgrade-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+#belgrade-shop .belgrade-availability[data-stock="available"] { color: #285638; }
+#belgrade-shop .belgrade-availability[data-stock="last"] { color: #795014; }
+#belgrade-shop .belgrade-actions {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 8px 12px; margin-top: auto; padding-top: 12px;
+}
+#belgrade-shop .belgrade-actions .belgrade-add-to-cart { margin-inline-start: auto; }
 #belgrade-shop .belgrade-add-to-cart, #belgrade-shop .belgrade-checkout-submit {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 12px;
   border: 1px solid transparent; border-radius: 6px; background: #c73508; color: white; font: 700 13px Montserrat, sans-serif;
@@ -222,10 +229,9 @@ body { margin: 0; }
   #belgrade-shop .belgrade-cart-breakdown p.belgrade-cart-total-row:not([hidden]) { font-size: 18px; }
   #belgrade-shop .belgrade-cart-dialog :is(.belgrade-checkout-submit, .belgrade-checkout-back) { font-size: 15px; }
 }
-#belgrade-shop .belgrade-product details + details { margin-top: 4px; }
-#belgrade-shop .belgrade-price { font-size: 16px; font-weight: 700; white-space: nowrap; }
-#belgrade-shop details { margin-top: 10px; border-top: 1px solid var(--shop-border); }
-#belgrade-shop summary { padding-block: 9px 4px; color: var(--shop-accent); font-size: 13px; font-weight: 600; cursor: pointer; }
+#belgrade-shop .belgrade-price { font-size: 17px; font-weight: 700; white-space: nowrap; }
+#belgrade-shop details { border-top: 1px solid var(--shop-border); }
+#belgrade-shop summary { min-height: 44px; padding-block: 11px; color: #47392e; font-size: 14px; font-weight: 600; cursor: pointer; }
 #belgrade-shop details p { font-size: 13px; color: var(--shop-subtle); margin-block: 6px 9px; }
 @media (max-width: 760px) {
   #belgrade-shop .belgrade-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
@@ -240,6 +246,8 @@ body { margin: 0; }
   #belgrade-shop .belgrade-languages button { width: 44px; min-height: 44px; }
   #belgrade-shop .belgrade-grid { grid-template-columns: minmax(0, 1fr); }
   #belgrade-shop h3 { min-height: 0; }
+  #belgrade-shop .belgrade-catalog-heading { flex-direction: column; align-items: flex-start; }
+  #belgrade-shop .belgrade-card-body h3 { min-height: 0; }
 }
 #belgrade-shop .belgrade-nav { min-height: 91px; padding-block: 6px; }
 #belgrade-shop .belgrade-heading { margin-right: auto; }
@@ -301,11 +309,6 @@ body { margin: 0; }
 #belgrade-shop .reference-bio p { flex: 1; }
 #belgrade-shop .reference-bio .belgrade-social { flex-wrap: nowrap; margin: 0; }
 #belgrade-shop .reference-recipes { padding: 10px; border: 1px solid var(--shop-accent); border-radius: 6px; color: var(--shop-accent); font-weight: 600; text-align: center; text-decoration: none; }
-#belgrade-shop .belgrade-catalog { padding-block: 22px; }
-#belgrade-shop .belgrade-dish { aspect-ratio: 5/3; }
-#belgrade-shop .belgrade-card-body { background: #fdfaf6; }
-#belgrade-shop .belgrade-card-body h3 { font: 700 17px/1.25 Montserrat, sans-serif; min-height: 2.5em; }
-#belgrade-shop details { min-height: 44px; }
 #belgrade-shop details p { clear: both; }
 #belgrade-shop .reference-info {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 20px 8px;

@@ -46,8 +46,8 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261130-catalog-updates">
-  <script src="shop.js?v=20261130-catalog-updates" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261201-catalog-layout">
+  <script src="shop.js?v=20261201-catalog-layout" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -131,20 +131,19 @@
     <a class="reference-recipes" href="https://plate.voronova.online/" target="_blank" rel="noopener" data-copy="recipes">Смотреть рецепты</a>
   </div>
   <section class="belgrade-wrap belgrade-catalog" id="belgrade-catalog">
-    <h2 data-copy="catalog">Каталог</h2>
-    <p class="belgrade-ordering-status" data-ordering-status role="status">Приём заказов пока закрыт.</p>
-    <p class="belgrade-note" data-copy="note">Наличие указано на карточках. Полуфабрикаты передаём замороженными.</p>
+    <div class="belgrade-catalog-heading">
+      <h2 data-copy="catalog">Каталог</h2>
+      <p class="belgrade-ordering-status" data-ordering-status role="status">Приём заказов пока закрыт.</p>
+    </div>
+    <p class="belgrade-note" data-copy="note">Полуфабрикаты передаём замороженными.</p>
     <div class="belgrade-grid">
       <article class="belgrade-product" data-product-id="cutlets-chickpea-mushroom-dill">
         <img class="belgrade-dish" src="/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp" alt="Нутовые котлеты с грибами" loading="lazy" decoding="async">
         <div class="belgrade-card-body">
           <h3>Нутовые котлеты с грибами</h3>
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
-              <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="390">390 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
+            <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-1" data-copy="closed">Приём заказов пока закрыт.</p>
           <details>
@@ -161,6 +160,7 @@
             </ol>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="390">390 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-1" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>
@@ -169,12 +169,9 @@
         <img class="belgrade-dish" src="/images/recipes/chickpea-sweet-potato-cutlets/chickpea-sweet-potato-cutlets-cover.webp" alt="Котлеты из нута и батата" loading="lazy" decoding="async">
         <div class="belgrade-card-body">
           <h3>Котлеты из нута и батата</h3>
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
-              <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="420">420 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
+            <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-2" data-copy="closed">Приём заказов пока закрыт.</p>
           <details>
@@ -191,6 +188,7 @@
             </ol>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="420">420 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-2" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>
@@ -199,12 +197,9 @@
         <img class="belgrade-dish" src="/images/recipes/red-lentil-cutlets/red-lentil-cutlets-cover.webp" alt="Котлеты из красной чечевицы" loading="lazy" decoding="async">
         <div class="belgrade-card-body">
           <h3>Котлеты из красной чечевицы</h3>
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
-              <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="350">350 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
+            <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-3" data-copy="closed">Приём заказов пока закрыт.</p>
           <details>
@@ -221,6 +216,7 @@
             </ol>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="350">350 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-3" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>
@@ -229,12 +225,9 @@
         <img class="belgrade-dish" src="/images/recipes/cutlets-green-lentils-rice/cutlets-green-lentils-rice-cover.webp" alt="Котлеты из зелёной чечевицы с рисом" loading="lazy" decoding="async">
         <div class="belgrade-card-body">
           <h3>Котлеты из зелёной чечевицы с рисом</h3>
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
-              <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="350">350 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
+            <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-4" data-copy="closed">Приём заказов пока закрыт.</p>
           <details>
@@ -251,6 +244,7 @@
             </ol>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="350">350 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-4" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>
@@ -259,11 +253,8 @@
         <img class="belgrade-dish" src="/images/recipes/red-lentil-falafel/red-lentil-falafel-cover.webp" alt="Фалафель из красной чечевицы" loading="lazy" decoding="async">
         <div class="belgrade-card-body">
           <h3>Фалафель из красной чечевицы</h3>
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">9 штук</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="490">490 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">9 штук</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-5" data-copy="closed">Приём заказов пока закрыт.</p>
           <details>
@@ -289,6 +280,7 @@
             </ol>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="490">490 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-5" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>
@@ -298,12 +290,9 @@
         <div class="belgrade-card-body">
           <h3>Куриные котлеты с красной чечевицей</h3>
 
-          <div class="belgrade-price-row">
-            <div class="belgrade-package">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
-              <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
-            </div>
-            <strong class="belgrade-price" data-price="590">590 RSD</strong>
+          <div class="belgrade-package">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
+            <span class="belgrade-pack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l3 12H4L7 8Z"/><circle cx="12" cy="5" r="3"/></svg><span data-copy="weight">≈ 360 г</span></span>
           </div>
           <p class="belgrade-availability" id="belgrade-availability-6" data-copy="productDraft">Черновик · Под заказ после публикации</p>
 
@@ -331,6 +320,7 @@
             <p data-copy="chickenTemperature">Температура в центре готовой котлеты должна быть не ниже 74 °C.</p>
           </details>
           <div class="belgrade-actions">
+            <strong class="belgrade-price" data-price="590">590 RSD</strong>
             <button class="belgrade-add-to-cart" type="button" aria-describedby="belgrade-availability-6" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span data-copy="addToCart">В корзину</span></button>
           </div>
         </div>

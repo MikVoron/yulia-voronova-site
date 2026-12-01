@@ -9,7 +9,7 @@
       "bio": "семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.",
       "catalog": "Каталог",
       "platform": "Умная тарелка",
-      "note": "Наличие указано на карточках. Полуфабрикаты передаём замороженными.",
+      "note": "Полуфабрикаты передаём замороженными.",
       "language": "Язык",
       "ingredients": "Состав",
       "cooking": "Как приготовить",
@@ -148,7 +148,7 @@
       "bio": "savetnica za porodičnu ishranu i autorka recepata platforme „Umnaja tarelka“. Već nekoliko godina objavljuje recepte i prikazuje pripremu na YouTube-u, VK-u i drugim platformama.",
       "catalog": "Ponuda",
       "platform": "Umnaja tarelka",
-      "note": "Dostupnost je označena uz svaki proizvod. Proizvodi se isporučuju zamrznuti.",
+      "note": "Proizvodi se isporučuju zamrznuti.",
       "language": "Jezik",
       "ingredients": "Sastojci",
       "cooking": "Kako pripremiti",
@@ -287,7 +287,7 @@
       "bio": "family nutritionist and SmartPlate recipe author. Yulia has been sharing recipes and showing how to prepare them on YouTube, VK and other platforms for several years.",
       "catalog": "Products",
       "platform": "SmartPlate",
-      "note": "Availability is shown on each product. Products are supplied frozen.",
+      "note": "Products are supplied frozen.",
       "language": "Language",
       "ingredients": "Ingredients",
       "cooking": "How to cook",
@@ -811,18 +811,24 @@
         if (endpoint) {
           product.priceElement.textContent = formatPrice(product.price);
           if (product.draft && product.card.dataset.published !== 'true') {
+            delete product.availability.dataset.stock;
             product.availability.textContent = text.productDraft;
             continue;
           }
           const count = product.stockPacks;
           let availability = text.stockPreorder;
+          let stock = 'neutral';
           if (!orderingOpen) availability = text.closed;
           else if (!product.orderable) availability = text.stockUnavailable;
-          else if (count === 1) availability = text.stockLastPack;
-          else if (count > 1) {
+          else if (count === 1) {
+            availability = text.stockLastPack;
+            stock = 'last';
+          } else if (count > 1) {
             const unit = text.stockPacks[packs.select(count)] ?? text.stockPacks.other;
             availability = text.stockAvailable + ' · ' + money.format(count) + ' ' + unit;
+            stock = 'available';
           }
+          product.availability.dataset.stock = stock;
           product.availability.textContent = availability;
         }
       }
