@@ -2,7 +2,7 @@
   const root = document.getElementById('belgrade-shop');
   const copy = {
     "ru": {
-      "city": "Белград",
+      "heroEyebrow": "Из морозилки - к столу",
       "title": "Кухня Юлии Вороновой",
       "seoTitle": "Домашние котлеты с доставкой в Белграде | Кухня Юлии Вороновой",
       "author": "Юлия Воронова",
@@ -142,7 +142,7 @@
       "closed": "Приём заказов пока закрыт."
     },
     "sr-Latn": {
-      "city": "Beograd",
+      "heroEyebrow": "Iz zamrzivača - na sto",
       "title": "Kuhinja Julije Voronove",
       "seoTitle": "Domaće pljeskavice s dostavom u Beogradu | Kuhinja Julije Voronove",
       "author": "Julija Voronova",
@@ -282,7 +282,7 @@
       "closed": "Poručivanje još nije dostupno."
     },
     "en": {
-      "city": "Belgrade",
+      "heroEyebrow": "From freezer - to table",
       "title": "Yulia Voronova’s Kitchen",
       "seoTitle": "Homemade patties with delivery in Belgrade | Yulia Voronova’s Kitchen",
       "author": "Yulia Voronova",

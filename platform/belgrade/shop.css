@@ -33,7 +33,7 @@ body { margin: 0; }
 #belgrade-shop .belgrade-languages button[aria-pressed="true"] { background: #fff2ed; color: var(--shop-accent); }
 #belgrade-shop .belgrade-languages button:hover { border-color: var(--shop-border); }
 #belgrade-shop .belgrade-intro { background: var(--shop-tint); border-bottom: 1px solid #eee8e2; }
-#belgrade-shop .belgrade-city { color: var(--shop-accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; margin-bottom: 5px; }
+#belgrade-shop .belgrade-eyebrow { color: var(--shop-accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; margin-bottom: 5px; }
 #belgrade-shop .belgrade-social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #belgrade-shop .belgrade-social a { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--shop-border); border-radius: 10px; background: var(--shop-paper); }
 #belgrade-shop .belgrade-social a:hover { border-color: var(--shop-accent); }
@@ -43,12 +43,13 @@ body { margin: 0; }
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px;
 }
 #belgrade-shop .belgrade-ordering-status {
-  color: #795014; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+  margin-block-start: 4px; color: #795014; font-weight: 600;
 }
 #belgrade-shop .belgrade-ordering-status[data-open="true"] { color: #285638; }
 #belgrade-shop .belgrade-ordering-status[data-open="true"]::before {
-  content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px;
-  border-radius: 50%; background: #328048; vertical-align: .08em;
+  content: ""; flex: none; width: 8px; height: 8px;
+  border-radius: 50%; background: #328048;
 }
 @media (prefers-reduced-motion: no-preference) {
   #belgrade-shop .belgrade-ordering-status[data-open="true"]::before {
@@ -323,6 +324,7 @@ body { margin: 0; }
 #belgrade-shop .reference-bio { display: flex; align-items: center; gap: 18px; padding: 18px 22px; margin-top: 12px; background: #faf4eb; border-radius: 14px; }
 #belgrade-shop .reference-bio p { flex: 1; }
 #belgrade-shop .reference-bio .belgrade-social { flex-wrap: nowrap; margin: 0; }
+#belgrade-shop .reference-bio .belgrade-social svg { display: block; width: 22px; height: 22px; }
 #belgrade-shop .reference-recipes { padding: 10px; border: 1px solid var(--shop-accent); border-radius: 6px; color: var(--shop-accent); font-weight: 600; text-align: center; text-decoration: none; }
 #belgrade-shop details p { clear: both; }
 #belgrade-shop .reference-info {
@@ -404,7 +406,7 @@ body { margin: 0; }
 @media (max-width: 360px) {
   #belgrade-shop .belgrade-catalog-heading { column-gap: 9px; }
   #belgrade-shop .belgrade-catalog-heading h2 { font-size: 26px; }
-  #belgrade-shop .belgrade-ordering-status[data-open="true"]::before { margin-inline-end: 6px; }
+  #belgrade-shop .belgrade-ordering-status { gap: 6px; }
   #belgrade-shop .belgrade-cart-qty { gap: 4px; }
   #belgrade-shop .belgrade-cart-item { column-gap: 6px; }
 }
