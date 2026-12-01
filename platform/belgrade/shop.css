@@ -44,7 +44,7 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-ordering-status {
   display: flex; align-items: center; gap: 8px;
-  margin-block-start: 4px; color: #795014; font-weight: 600;
+  color: #795014; font-weight: 600;
 }
 #belgrade-shop .belgrade-ordering-status[data-open="true"] { color: #285638; }
 #belgrade-shop .belgrade-ordering-status[data-open="true"]::before {
@@ -291,7 +291,8 @@ body { margin: 0; }
   position: relative; z-index: 1; align-self: center; padding-block: 36px 30px;
   translate: clamp(0px, (100cqw - 820px) * .09, 64px) 0;
 }
-#belgrade-shop .reference-pitch h1 { font: 700 clamp(29px, 4vw, 49px)/1.08 Montserrat, sans-serif; max-width: 22ch; letter-spacing: -.035em; text-wrap: balance; }
+#belgrade-shop .reference-pitch h1 { font: 700 clamp(29px, 4vw, 49px)/1.08 Montserrat, sans-serif; letter-spacing: -.035em; }
+#belgrade-shop .reference-hero-delivery { display: block; margin-top: .15em; font-size: .76em; line-height: 1.16; }
 #belgrade-shop .reference-pitch h1::after { content: ''; display: block; width: 62px; height: 4px; border-radius: 4px; margin-block: 17px; background: #e8400a; }
 #belgrade-shop .reference-subtitle { max-width: 39ch; }
 #belgrade-shop .reference-photo {
