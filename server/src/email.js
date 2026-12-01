@@ -29,6 +29,7 @@ const PERSONAL_SENDERS = {
 function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFooter = false, newsletterFooterText = '', brand = null) {
   const brandName = brand ? escHtml(brand.name) : 'Умная&nbsp;<span style="color:#e8400a;">тарелка</span>';
   const brandUrl = PLATFORM_URL + (brand ? '/belgrade/' : '/');
+  const background = brand ? '#faf4eb' : '#f0ede7';
   const unsubLink = unsubscribeToken
     ? '<a href="' + PLATFORM_URL + '/api/unsubscribe?token=' + encodeURIComponent(unsubscribeToken) + '" style="color:#77716a; text-decoration:underline;">Отписаться от рассылки</a>'
     : '';
@@ -87,21 +88,23 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 		}
 	</style>
 </head>
-<body style="margin:0; padding:0; background-color:#f0ede7; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
-	<div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:#f0ede7;">${brand ? escHtml(brand.preheader) : 'Персональный помощник в питании — Умная тарелка.'}</div>
-	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0ede7; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+<body style="margin:0; padding:0; background-color:${background}; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+	<div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:${background};">${brand ? escHtml(brand.preheader) : 'Персональный помощник в питании — Умная тарелка.'}</div>
+	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${background}; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
 		<tr>
 			<td class="em-outer" align="center" style="padding:24px 16px;">
 				<table class="em-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:560px; background-color:#ffffff; border:1px solid #dedad3;">
 					<!-- чёрная авторская полоса -->
-					<tr>
-						<td class="em-author" align="center" bgcolor="#171717" style="background-color:#171717; padding:11px 20px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:1.9px; color:#ffffff; text-transform:uppercase;">${brand ? escHtml(brand.city) : 'Юлия Воронова&nbsp;&nbsp;<span style="color:#e8400a;">●</span>&nbsp;&nbsp;Нутрициолог'}</td>
-					</tr>
+					${brand ? '' : `<tr>
+						<td class="em-author" align="center" bgcolor="#171717" style="background-color:#171717; padding:11px 20px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:1.9px; color:#ffffff; text-transform:uppercase;">Юлия Воронова&nbsp;&nbsp;<span style="color:#e8400a;">●</span>&nbsp;&nbsp;Нутрициолог</td>
+					</tr>`}
 					<!-- шапка бренда -->
 					<tr>
-						<td class="em-mast" align="center" style="padding:25px 28px 23px; border-bottom:1px solid #e5e1db;">
+						<td class="em-mast" align="center" style="padding:25px 28px 23px; border-bottom:1px solid #e5e1db;${brand ? ' background-color:#faf4eb; border-top:3px solid #c73208;' : ''}">
+							${brand ? `<img src="${escHtml(brandUrl + 'kitchen-logo.webp')}" alt="" width="60" height="60" style="display:block; margin:0 auto; border:0;">` : ''}
 							${brand ? '' : `<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>`}
 							<div class="em-brand" style="margin-top:8px; font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:29px; font-weight:700; line-height:1.05; color:#171717; letter-spacing:-0.4px;">${brandName}</div>
+							${brand ? `<div style="margin-top:7px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:11px; line-height:1.4; color:#625d57;">${escHtml(brand.city)}</div>` : ''}
 						</td>
 					</tr>
 					<!-- основной контент -->
@@ -691,6 +694,7 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru') {
     'sr-Latn': ['Potrebna vam je pomoć?', 'Pišite nam na Telegramu', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
     en: ['Need help?', 'Message us on Telegram', 'Yulia Voronova’s Kitchen', 'Belgrade', 'Open the shop']
   };
+  if (!Object.hasOwn(help, locale)) locale = 'ru';
   const [helpTitle, telegramLabel, name, city, linkText] = help[locale];
   const contacts = smallText('<strong>' + helpTitle + '</strong><br>' +
     '<a href="mailto:hello@voronova.online">hello@voronova.online</a><br>' +

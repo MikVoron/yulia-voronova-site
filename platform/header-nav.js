@@ -12,6 +12,7 @@
  *   • Ингредиенты ▾ — ингредиенты по группам (колонки).
  *   • Избранное     — cabinet.html?tab=favorites (гость → login c return).
  *   • Консультации  — единственный внешний пункт, voronova.online/#tariffs.
+ *   • Кухня в Белграде — ссылка в меню главной.
  *
  * Заполняет #sp-nav (desktop) и, если есть, #sp-drawer-nav (mobile drawer).
  *
@@ -25,6 +26,7 @@
   'use strict';
 
   var CONSULT_URL = 'https://voronova.online/#tariffs';
+  var KITCHEN_URL = '/belgrade/';
   var HOME_URL = 'index.html';
   var ALL_RECIPES_URL = 'category.html';
   var FAVORITES_TARGET = 'cabinet.html?tab=favorites';
@@ -149,7 +151,8 @@
         ingredientsPanel +
       '</div>' +
       '<a class="sp-nav-link' + (favActive ? ' active' : '') + '" data-nav="favorites" href="' + favoritesHref() + '">Избранное</a>' +
-      '<a class="sp-nav-link" href="' + CONSULT_URL + '">Консультации</a>';
+      '<a class="sp-nav-link" href="' + CONSULT_URL + '">Консультации</a>' +
+      (opts.activeNav === 'home' ? '<a class="sp-nav-link" href="' + KITCHEN_URL + '">Кухня в Белграде</a>' : '');
   }
 
   // ── Mobile drawer (#sp-drawer-nav) ─────────────────────────────────────────
@@ -193,7 +196,8 @@
         '</button>' +
         '<div class="sp-drawer-content" id="sp-drawer-ingredients" hidden>' + ingHtml + '</div>' +
       '</div>' +
-      '<a href="' + CONSULT_URL + '">Консультации</a>';
+      '<a href="' + CONSULT_URL + '">Консультации</a>' +
+      (opts.activeNav === 'home' ? '<a href="' + KITCHEN_URL + '">Кухня в Белграде</a>' : '');
   }
 
   // ── Dropdown-взаимодействия (вешаются один раз) ────────────────────────────

@@ -4,7 +4,7 @@
     "ru": {
       "city": "Белград",
       "title": "Кухня Юлии Вороновой",
-      "seoTitle": "Замороженные домашние котлеты в Белграде | Кухня Юлии Вороновой",
+      "seoTitle": "Домашние котлеты с доставкой в Белграде | Кухня Юлии Вороновой",
       "author": "Юлия Воронова",
       "bio": "семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.",
       "catalog": "Каталог",
@@ -144,7 +144,7 @@
     "sr-Latn": {
       "city": "Beograd",
       "title": "Kuhinja Julije Voronove",
-      "seoTitle": "Domaće zamrznute pljeskavice u Beogradu | Kuhinja Julije Voronove",
+      "seoTitle": "Domaće pljeskavice s dostavom u Beogradu | Kuhinja Julije Voronove",
       "author": "Julija Voronova",
       "bio": "savetnica za porodičnu ishranu i autorka recepata platforme „Umnaja tarelka“. Već nekoliko godina objavljuje recepte i prikazuje pripremu na YouTube-u, VK-u i drugim platformama.",
       "catalog": "Ponuda",
@@ -284,7 +284,7 @@
     "en": {
       "city": "Belgrade",
       "title": "Yulia Voronova’s Kitchen",
-      "seoTitle": "Homemade frozen patties in Belgrade | Yulia Voronova’s Kitchen",
+      "seoTitle": "Homemade patties with delivery in Belgrade | Yulia Voronova’s Kitchen",
       "author": "Yulia Voronova",
       "bio": "family nutritionist and SmartPlate recipe author. Yulia has been sharing recipes and showing how to prepare them on YouTube, VK and other platforms for several years.",
       "catalog": "Products",

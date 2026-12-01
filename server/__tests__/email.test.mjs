@@ -43,6 +43,30 @@ beforeEach(() => {
 });
 
 describe('email template escaping', () => {
+  it.each([
+    ['ru', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин'],
+    ['sr-Latn', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
+    ['en', 'Yulia Voronova’s Kitchen', 'Belgrade', 'Open the shop'],
+    ['unknown', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин']
+  ])('uses Kitchen branding for order emails in %s', async (locale, name, city, linkText) => {
+    await email.sendBelgradeOrderUpdate('buyer@example.test', 'Order <123>', ['Delivery <confirmed>'], 'ORDER-1', locale);
+
+    const message = sendMail.mock.calls[0][0];
+    expect(message.from.name).toBe(name);
+    expect(message.replyTo).toBe('hello@voronova.online');
+    expect(message.messageId).toBe('<belgrade-order-ORDER-1@voronova.online>');
+    expect(message.html).toContain('lang="' + (locale === 'unknown' ? 'ru' : locale) + '"');
+    expect(message.html).toContain('<title>' + name + '</title>');
+    expect(message.html).toContain('/belgrade/kitchen-logo.webp');
+    expect(message.html).toContain('/belgrade/"');
+    expect(message.html).toContain('>' + city + '</div>');
+    expect(message.html).toContain('>' + linkText + '</a>');
+    expect(message.html).toContain('Order &lt;123&gt;');
+    expect(message.html).toContain('Delivery &lt;confirmed&gt;');
+    expect(message.html).not.toContain('class="em-author"');
+    expect(message.html).not.toContain('Умная тарелка');
+  });
+
   it('sends personal photo approval, rejection reasons and partial results with safe review links', async () => {
     await email.sendReviewPhotoResult('user@example.test','Каша <script>','recipe & test',17,[{status:'approved'}],'a'.repeat(64));
     let message=sendMail.mock.calls.at(-1)[0];
