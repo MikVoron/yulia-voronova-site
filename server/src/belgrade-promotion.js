@@ -42,9 +42,13 @@ async function classifyAddress(db, identity) {
   return history.same ? 'repeat' : history.ambiguous ? null : 'first';
 }
 
+function activePromotionRates(promotion, date) {
+  return promotion?.enabled && date >= promotion.startsOn && date <= promotion.endsOn
+    ? promotion.rates : null;
+}
+
 async function applyPromotion(db, quote, identity, promotion, date, simulatedVisit) {
-  const rate = promotion.enabled && date >= promotion.startsOn && date <= promotion.endsOn
-    ? promotion.rates[quote.zoneId] : null;
+  const rate = activePromotionRates(promotion, date)?.[quote.zoneId];
   const visit = identity ? simulatedVisit ?? await classifyAddress(db, identity) : null;
   if (quote.kind !== 'quoted') return { ...quote, visit };
   if (rate && !visit) return { kind: 'manual', reason: 'promotion_address_review',
@@ -57,4 +61,4 @@ async function applyPromotion(db, quote, identity, promotion, date, simulatedVis
     promotionId: promotion.id };
 }
 
-module.exports = { columns, readPromotion, unreviewedFreeOrders, belgradeDate, addressIdentity, lockAddress, applyPromotion };
+module.exports = { columns, readPromotion, unreviewedFreeOrders, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion };

@@ -113,6 +113,7 @@
       "quoteUnavailable": "По этому адресу доставка недоступна. Выберите самовывоз.",
       "quoteChanged": "Тариф изменился. Проверьте новые условия доставки перед отправкой.",
       "deliveryZoneText": "Стоимость зависит от адреса. Проверьте её при оформлении.",
+      "deliveryPromotionText": "Условия акции зависят от адреса и от того, первый ли это заказ на него. Проверьте стоимость при оформлении.",
       "checkoutConsent": "Согласен на использование моих контактных данных для обработки заказа.",
       "checkoutSubmit": "Отправить заказ",
       "checkoutPreview": "Тестовое оформление. Используйте вымышленные контакты.",
@@ -252,6 +253,7 @@
       "quoteUnavailable": "Dostava na ovu adresu nije dostupna. Izaberite lično preuzimanje.",
       "quoteChanged": "Tarifa se promenila. Proverite nove uslove dostave pre slanja.",
       "deliveryZoneText": "Cena zavisi od adrese. Proverite je prilikom poručivanja.",
+      "deliveryPromotionText": "Uslovi akcije zavise od adrese i od toga da li je to prva porudžbina na toj adresi. Proverite cenu prilikom poručivanja.",
       "checkoutConsent": "Saglasan sam da se moji kontakt podaci koriste za obradu porudžbine.",
       "checkoutSubmit": "Pošalji porudžbinu",
       "checkoutPreview": "Probna porudžbina. Koristite izmišljene kontakt podatke.",
@@ -385,6 +387,7 @@
       "quoteUnavailable": "Delivery to this address is unavailable. Please choose pickup.",
       "quoteChanged": "The delivery rate has changed. Review the new terms before submitting.",
       "deliveryZoneText": "The fee depends on your address. Check it at checkout.",
+      "deliveryPromotionText": "The offer depends on your address and whether it’s the first order there. Check your delivery fee at checkout.",
       "checkoutConsent": "I agree to the use of my contact details to process my order.",
       "checkoutSubmit": "Submit order",
       "checkoutPreview": "Test checkout. Use fictional contact details.",
@@ -573,12 +576,19 @@
     }
   }
 
+  function formatPromotionDate(date, language) {
+    return new Intl.DateTimeFormat(language, {
+      day: 'numeric', month: 'long', timeZone: 'UTC'
+    }).format(new Date(date + 'T00:00:00Z'));
+  }
+
   function initializeCart() {
     const storageKey = 'belgrade-cart-preview-v1';
     const maxQuantity = 99;
     let freeDeliveryAt = 5000;
     let goodsDiscount = null;
     let zonedDelivery = false;
+    let freeDeliveryPromotionThrough = null;
     let addressSuggestions = false;
     let quote = null;
     let quoteInput = '';
@@ -633,6 +643,7 @@
     const suggestionList = zonedAddress?.querySelector('.belgrade-address-suggestions');
     const retryQuote = footer.querySelector('.belgrade-quote-retry');
     const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
+    const deliveryPromotion = root.querySelector('[data-delivery-promo]');
     const checkoutDelivery = footer.querySelector('.belgrade-checkout-delivery');
     const destination = checkout.querySelector('.belgrade-checkout-destination');
     const back = footer.querySelector('.belgrade-checkout-back');
@@ -890,8 +901,13 @@
       const manualQuote = useQuote && quote?.kind === 'manual';
       let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
       let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
+      if (deliveryPromotion) {
+        deliveryPromotion.hidden = !freeDeliveryPromotionThrough;
+        deliveryPromotion.textContent = freeDeliveryPromotionThrough
+          ? text.promotionAllOrders.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+      }
       if (zonedDelivery) {
-        deliveryInfo.textContent = text.deliveryZoneText;
+        deliveryInfo.textContent = freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
         const quoteMessages = {
           loading: text.quoteLoading, incomplete: text.quotePrompt, error: text.quoteError,
           manual: quote?.reason === 'promotion_address_review' ? text.promotionAddressReview : text.quoteManual,
@@ -905,10 +921,7 @@
       let promotionCopy = '';
       if (useQuote && quote?.kind === 'quoted') {
         if (quote.freeDeliveryThrough && fee === 0) {
-          const until = new Intl.DateTimeFormat(document.documentElement.lang, {
-            day: 'numeric', month: 'long', timeZone: 'UTC'
-          }).format(new Date(quote.freeDeliveryThrough + 'T00:00:00Z'));
-          promotionCopy = text.promotionAllOrders.replace('{date}', until);
+          promotionCopy = text.promotionAllOrders.replace('{date}', formatPromotionDate(quote.freeDeliveryThrough, language));
         } else if (quote.rateReason === 'promotion_first' && fee === 0) promotionCopy = text.promotionFirst;
         else if (quote.rateReason === 'promotion_repeat') promotionCopy = text.promotionRepeat.replace('{price}', formatPrice(fee));
       }
@@ -970,6 +983,7 @@
         catalogUnavailable = false;
         orderingOpen = result.orderingOpen === true;
         zonedDelivery = result.zonedDelivery === true && Boolean(zonedAddress && retryQuote);
+        freeDeliveryPromotionThrough = zonedDelivery && orderingOpen ? result.freeDeliveryPromotionThrough ?? null : null;
         addressSuggestions = zonedDelivery && result.addressSuggestions === true;
         if (Number.isInteger(result.freeDeliveryAtRsd)) freeDeliveryAt = result.freeDeliveryAtRsd;
         goodsDiscount = result.goodsDiscount ?? null;
@@ -996,6 +1010,7 @@
         if (version !== catalogueVersion) return;
         catalogUnavailable = true;
         orderingOpen = false;
+        freeDeliveryPromotionThrough = null;
         for (const product of catalogue.values()) product.orderable = false;
       }
       render();

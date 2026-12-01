@@ -3,7 +3,7 @@ const { telegramConfig, buyerLink, registerTelegramWebhook, enqueue } = require(
 const { checkoutQuote, readConfig } = require('../belgrade-delivery');
 const { findRegisteredAddress, suggestAddresses } = require('../belgrade-addresses');
 const { roadDelivery } = require('../belgrade-road-distance');
-const { readPromotion, belgradeDate, addressIdentity, lockAddress, applyPromotion } = require('../belgrade-promotion');
+const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
 
 const freeDeliveryAtRsd = 5000;
 const addressFields = {
@@ -120,7 +120,19 @@ async function belgradeShopRoutes(fastify, options) {
         FROM belgrade_shop_products WHERE published ORDER BY id`
     );
     const { rows: [status] } = await db.query('SELECT ordering_open FROM belgrade_ordering_status WHERE id');
-    return { orderingOpen: status?.ordering_open === true, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
+    const orderingOpen = status?.ordering_open === true;
+    const promotion = orderingOpen && zonedDelivery && addressImportId ? await readPromotion(db) : null;
+    const rates = activePromotionRates(promotion, belgradeDate.format(options.now?.() ?? new Date()));
+    let freeDeliveryPromotionThrough;
+    if (rates) {
+      const { settings, zones } = await readConfig(db);
+      if (settings?.enabled && zones.some(({ id, state }) =>
+        state === 'active' && (rates[id]?.first === 0 || rates[id]?.repeat === 0))) {
+        freeDeliveryPromotionThrough = promotion.endsOn;
+      }
+    }
+    return { orderingOpen, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
+      ...(freeDeliveryPromotionThrough && { freeDeliveryPromotionThrough }),
       ...(zonedDelivery && { zonedDelivery: true, addressSuggestions: Boolean(addressImportId) }) };
   });
   fastify.post('/shop/belgrade/address-suggestions', {

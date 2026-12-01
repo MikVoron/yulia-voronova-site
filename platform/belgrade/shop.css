@@ -40,12 +40,25 @@ body { margin: 0; }
 #belgrade-shop .belgrade-catalog { padding-block: 22px; }
 #belgrade-shop h2 { font-size: 36px; }
 #belgrade-shop .belgrade-catalog-heading {
-  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px 18px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px;
 }
 #belgrade-shop .belgrade-ordering-status {
   color: #795014; font-weight: 600;
 }
 #belgrade-shop .belgrade-ordering-status[data-open="true"] { color: #285638; }
+#belgrade-shop .belgrade-ordering-status[data-open="true"]::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px;
+  border-radius: 50%; background: #328048; vertical-align: .08em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #belgrade-shop .belgrade-ordering-status[data-open="true"]::before {
+    animation: belgrade-ordering-pulse 2.6s ease-out infinite;
+  }
+}
+@keyframes belgrade-ordering-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(50 128 72 / 35%); }
+  70%, 100% { box-shadow: 0 0 0 6px rgb(50 128 72 / 0%); }
+}
 #belgrade-shop .belgrade-cooking { padding-inline-start: 22px; }
 #belgrade-shop .belgrade-cooking li + li { margin-block-start: 6px; }
 #belgrade-shop .belgrade-cooking-methods { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
@@ -246,7 +259,9 @@ body { margin: 0; }
   #belgrade-shop .belgrade-languages button { width: 44px; min-height: 44px; }
   #belgrade-shop .belgrade-grid { grid-template-columns: minmax(0, 1fr); }
   #belgrade-shop h3 { min-height: 0; }
-  #belgrade-shop .belgrade-catalog-heading { flex-direction: column; align-items: flex-start; }
+  #belgrade-shop .belgrade-catalog-heading { column-gap: 12px; }
+  #belgrade-shop .belgrade-catalog-heading h2 { font-size: 28px; }
+  #belgrade-shop .belgrade-ordering-status { font-size: 13px; }
   #belgrade-shop .belgrade-card-body h3 { min-height: 0; }
 }
 #belgrade-shop .belgrade-nav { min-height: 91px; padding-block: 6px; }
@@ -318,6 +333,11 @@ body { margin: 0; }
 #belgrade-shop .reference-info > div + div { border-inline-start: 1px solid #d9cec2; }
 #belgrade-shop .reference-info > div > svg { flex: none; width: 38px; height: 38px; color: #e8400a; }
 #belgrade-shop .reference-info p { margin-top: 4px; font-size: 13px; }
+#belgrade-shop .reference-info .belgrade-delivery-promo {
+  width: fit-content; max-width: 100%; margin-block: 8px; padding: 5px 10px;
+  border: 1px solid #e2c999; border-radius: 8px; background: #fff0d2;
+  color: #704518; font-weight: 700; line-height: 1.4;
+}
 #belgrade-shop .reference-footer { background: linear-gradient(110deg,#262626,#222); color: white; }
 #belgrade-shop .reference-footer-grid { display: grid; grid-template-columns: 1.18fr .82fr 1fr auto; align-items: start; padding-block: 28px 30px; gap: clamp(14px,2.3vw,28px); font-size: 12px; line-height: 1.4; }
 #belgrade-shop .reference-footer a { text-decoration: none; }
@@ -382,6 +402,9 @@ body { margin: 0; }
   #belgrade-shop .reference-photo { margin-inline: -15px; }
 }
 @media (max-width: 360px) {
+  #belgrade-shop .belgrade-catalog-heading { column-gap: 9px; }
+  #belgrade-shop .belgrade-catalog-heading h2 { font-size: 26px; }
+  #belgrade-shop .belgrade-ordering-status[data-open="true"]::before { margin-inline-end: 6px; }
   #belgrade-shop .belgrade-cart-qty { gap: 4px; }
   #belgrade-shop .belgrade-cart-item { column-gap: 6px; }
 }
