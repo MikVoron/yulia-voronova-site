@@ -98,12 +98,12 @@ function freeRecipeCard(recipe) {
   const name = escapeHtml(recipe.name);
   const photo = imageUrl(recipe.photo);
   const id = encodeURIComponent(recipe.id);
-  const category = encodeURIComponent(recipe.cat || '');
+  const category = escapeHtml(recipe.cat || '');
   const time = String(recipe.time_label || '').trim()
     .replace(/\s*\([^)]+\)\s*$/, '').replace(/,\s*без\s+.+$/i, '').replace(/^без\s+.+$/i, '')
     .replace(/минут[ауы]?/gi, 'мин').replace(/\s+/g, ' ').trim() || `${Number(recipe.time_min) || 0} мин`;
   const difficulty = { easy: 'Легкая', medium: 'Средняя', hard: 'Сложная' }[recipe.difficulty] || recipe.difficulty || '';
-  return `<a class="approved-recipe" data-free-recipe-id="${id}" href="recipe.html?id=${id}&amp;from=${category}">
+  return `<a class="approved-recipe" data-free-recipe-id="${id}" href="recipe.html?id=${id}" data-recipe-from="${category}">
     <div class="approved-recipe-photo">${photo ? `<img src="${escapeHtml(photo)}" alt="${name}" loading="eager">` : ''}
       <div class="sp-badges"><span class="sp-bd sp-bd--free">Бесплатно</span></div></div>
     <div class="approved-recipe-details"><p class="approved-recipe-meta">${escapeHtml(time)} · ${escapeHtml(difficulty)}</p>

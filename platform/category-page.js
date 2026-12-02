@@ -687,13 +687,11 @@
     })();
 
     function goToRecipe(id) {
-        if (searchQuery) {
-            location.href = `recipe.html?id=${encodeURIComponent(id)}&from=search&q=${encodeURIComponent(searchQuery)}`;
-        } else if (isAllMode) {
-            location.href = `recipe.html?id=${encodeURIComponent(id)}&from=all`;
-        } else {
-            location.href = `recipe.html?id=${encodeURIComponent(id)}&from=${encodeURIComponent(catId)}`;
-        }
+        RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(id), {
+            from: searchQuery ? 'search' : (isAllMode ? 'all' : catId),
+            query: searchQuery,
+            returnTo: 'category.html' + location.search
+        });
     }
 
     function openLockedRecipe(id) {
@@ -1084,7 +1082,7 @@
             const list = items.map((item, i) => {
                 const safeName = escHtml(String(item.name || ''));
                 const nameHtml = item.recipeId
-                    ? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&from=plate&simple=1">${safeName}</a>`
+                    ? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&amp;simple=1" data-recipe-from="plate">${safeName}</a>`
                     : `<div class="pv1-item-name">${safeName}</div>`;
                 return `<div class="pv1-item">
                     ${item.photo

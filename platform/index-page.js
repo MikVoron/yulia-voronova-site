@@ -635,7 +635,7 @@
 				const d = RECIPES[item.id];
 				if (!d) return '';
 				const _id = encodeURIComponent(d.id);
-				const _cat = encodeURIComponent(d.cat);
+				const _cat = escHtml(String(d.cat || ''));
 				const _name = escHtml(String(d.name || ''));
 				const _photo = escHtml(String(d.photo || ''));
 				const _emoji = escHtml(String(d.emoji || '🍴'));
@@ -675,7 +675,7 @@
 					? '<div class="free-badge">Бесплатно</div>'
 					: '';
 				const accessHint = locked ? `. ${access.label}. ${access.actionLabel}` : '';
-				html = `<button class="featured-card${locked ? ' locked' : ''}" aria-label="${_name}${accessHint}" ${locked ? `data-locked-recipe-id="${_id}" data-locked-recipe-href="recipe.html?id=${_id}&from=${_cat}"` : `data-recipe-href="recipe.html?id=${_id}&from=${_cat}"`}>
+				html = `<button class="featured-card${locked ? ' locked' : ''}" aria-label="${_name}${accessHint}" data-recipe-from="${_cat}" ${locked ? `data-locked-recipe-id="${_id}" data-locked-recipe-href="recipe.html?id=${_id}"` : `data-recipe-href="recipe.html?id=${_id}"`}>
                     <div class="featured-card-photo" style="position:relative">
                         ${photoHtml}
                         <div class="card-badge-stack">
@@ -791,7 +791,7 @@
 			if (!d) return '';
 			const diff_labels = typeof DIFF_LABELS !== 'undefined' ? DIFF_LABELS : {};
 			const _id = encodeURIComponent(d.id);
-			const _cat = encodeURIComponent(d.cat || '');
+			const _cat = escHtml(String(d.cat || ''));
 			const _name = escHtml(String(d.name || ''));
 			const _photo = escHtml(String(d.photo || ''));
 			const _emoji = escHtml(String(d.emoji || '🍴'));
@@ -831,7 +831,7 @@
 				? '<div class="free-badge">Бесплатно</div>'
 				: '';
 
-			const _href = 'recipe.html?id=' + _id + '&from=' + _cat;
+			const _href = 'recipe.html?id=' + _id;
 			// Гость открывает безопасное превью; авторизованный без доступа видит paywall-подсказку.
 			const _lockAttr = locked ? ' data-locked-recipe-id="' + _id + '" data-locked-recipe-href="' + _href + '"' : '';
 			// Без префикса «Новый рецепт» (повторяет название секции «Новое»).
@@ -840,7 +840,7 @@
 
 			// Бейдж «Новинка» здесь не рисуем — повторяет название секции «Новое».
 			// На карточках рецептов в других местах (категории/featured listings) бейдж остаётся.
-			return `<article class="sp-new-card${locked ? ' locked' : ''}">
+			return `<article class="sp-new-card${locked ? ' locked' : ''}" data-recipe-from="${_cat}">
 				<a class="sp-new-card-media" href="${_href}" tabindex="-1" aria-hidden="true"${_lockAttr}>
 					${photoHtml}
 					<div class="card-badge-stack">
@@ -981,11 +981,6 @@
 				return 'category.html?q=' + encodeURIComponent(q.trim());
 			}
 
-			function searchRecipeUrl(id, q) {
-				return 'recipe.html?id=' + encodeURIComponent(id) +
-					'&from=search&q=' + encodeURIComponent(q.trim());
-			}
-
 			function render(q) {
 				const all = (typeof searchRecipes === 'function') ? searchRecipes(q) : [];
 				if (!q.trim()) { box.classList.remove('open'); box.innerHTML = ''; return; }
@@ -996,7 +991,7 @@
 				}
 				const visible = all.slice(0, DROPDOWN_LIMIT);
 				const itemsHtml = visible.map(function (d) {
-					const _href = searchRecipeUrl(d.id, q);
+					const _href = 'recipe.html?id=' + encodeURIComponent(d.id);
 					const _name = escHtml(String(d.name || ''));
 					const _photo = escHtml(String(d.photo || ''));
 					const _time = Number(d.time) || 0;
@@ -1009,7 +1004,7 @@
 					const thumb = _photo
 						? `<img class="hero-search-thumb" src="${_photo}" alt="" data-index-image-fallback="hide">`
 						: `<div class="hero-search-thumb"></div>`;
-					return `<a class="hero-search-item" href="${_href}">
+					return `<a class="hero-search-item" href="${_href}" data-recipe-from="search" data-recipe-query="${escHtml(q.trim())}">
 						${thumb}
 						<div class="hero-search-text">
 							<div class="hero-search-name">${_name}</div>
@@ -1134,13 +1129,15 @@
 		}
 
 		function spRecipeHref(d) {
-			return 'recipe.html?id=' + encodeURIComponent(d.id) + '&from=' + encodeURIComponent(d.cat || '');
+			return 'recipe.html?id=' + encodeURIComponent(d.id);
 		}
 
 		function spActionAttrs(d, locked) {
+			const context = `data-recipe-from="${escHtml(String(d.cat || ''))}"`;
+			const href = escHtml(spRecipeHref(d));
 			return locked
-				? `data-locked-recipe-id="${escHtml(String(d.id || ''))}" data-locked-recipe-href="${escHtml(spRecipeHref(d))}"`
-				: `data-recipe-href="${escHtml(spRecipeHref(d))}"`;
+				? `${context} data-locked-recipe-id="${escHtml(String(d.id || ''))}" data-locked-recipe-href="${href}"`
+				: `${context} data-recipe-href="${href}"`;
 		}
 
 		// 1) Сезонный рецепт. Источник: рецепт с isSeasonal=true.
@@ -1163,7 +1160,6 @@
 
 			const latestId = _latestRecipeId();
 			const _id = encodeURIComponent(r.id);
-			const _cat = encodeURIComponent(r.cat || '');
 			const _name = escHtml(String(r.name || ''));
 			const _photo = escHtml(String(r.photo || ''));
 			const _emoji = escHtml(String(r.emoji || '🍴'));
@@ -1408,9 +1404,10 @@
 				? Auth.recipeCardAccess(r) : { locked: false, label: '', actionLabel: 'Открыть рецепт' };
 			const locked = access.locked;
 			aside.classList.toggle('locked', locked);
+			aside.dataset.recipeFrom = r.cat || '';
 			if (locked) {
 				aside.setAttribute('aria-label', _name + '. ' + access.label + '. ' + access.actionLabel);
-				aside.href = 'recipe.html?id=' + encodeURIComponent(r.id) + '&from=' + encodeURIComponent(r.cat || '');
+				aside.href = 'recipe.html?id=' + encodeURIComponent(r.id);
 				aside.onclick = function (e) {
 					if (Auth.isGuest()) return true;
 					e.preventDefault();
@@ -1419,7 +1416,7 @@
 				};
 			} else {
 				aside.setAttribute('aria-label', _name);
-				aside.href = 'recipe.html?id=' + encodeURIComponent(r.id) + '&from=' + encodeURIComponent(r.cat || '');
+				aside.href = 'recipe.html?id=' + encodeURIComponent(r.id);
 				aside.onclick = null;
 			}
 			aside.style.display = '';
@@ -1732,7 +1729,7 @@
 					: '';
 				const safeName = escHtml(String(item.name || ''));
 			const nameHtml = item.recipeId
-					? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&from=plate&simple=1">${safeName}</a>`
+					? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&amp;simple=1" data-recipe-from="plate">${safeName}</a>`
 					: `<div class="pv1-item-name">${safeName}</div>`;
 				return `<div class="pv1-item" id="pi-${Number(i)}">
 					${item.photo
@@ -1999,7 +1996,10 @@
 				if (lockedTarget.matches('a[href]') && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
 				event.preventDefault();
 				if (Auth.isGuest()) {
-					location.href = lockedTarget.dataset.lockedRecipeHref || ('recipe.html?id=' + encodeURIComponent(lockedTarget.dataset.lockedRecipeId || ''));
+					RecipeNavigation.open(
+						lockedTarget.dataset.lockedRecipeHref || ('recipe.html?id=' + encodeURIComponent(lockedTarget.dataset.lockedRecipeId || '')),
+						{ from: lockedTarget.closest('[data-recipe-from]')?.dataset.recipeFrom }
+					);
 					return;
 				}
 				showLockedMsg(lockedTarget.dataset.lockedRecipeId || '');
@@ -2009,7 +2009,7 @@
 			if (recipeTarget) {
 				if (recipeTarget.matches('a[href]') && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
 				event.preventDefault();
-				location.href = recipeTarget.dataset.recipeHref;
+				RecipeNavigation.open(recipeTarget.dataset.recipeHref, { from: recipeTarget.dataset.recipeFrom });
 				return;
 			}
 			const categoryTarget = event.target.closest('[data-category-id]');

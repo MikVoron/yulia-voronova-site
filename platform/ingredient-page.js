@@ -533,8 +533,7 @@
     })();
 
     function goToRecipe(id) {
-        // from=ingredient:<id> — чтобы recipe.html знал, что пришли со страницы ингредиента.
-        location.href = `recipe.html?id=${encodeURIComponent(id)}&from=${encodeURIComponent('ingredient:' + ING_ID)}`;
+        RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(id), { from: 'ingredient:' + ING_ID });
     }
 
     function openLockedRecipe(id) {
@@ -1000,7 +999,7 @@ document.addEventListener('click', function (event) {
         else if (action === 'close-plate') closePlate();
         else if (action === 'open-plate-recipe') {
             closePlate();
-            location.href = 'recipe.html?id=' + encodeURIComponent(recipeId) + '&from=plate&simple=1';
+            RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(recipeId) + '&simple=1', { from: 'plate' });
         }
         else if (action === 'remove-plate-item') removeItemCat(Number(actionTarget.dataset.index));
         else if (action === 'go-home') location.href = 'index.html';

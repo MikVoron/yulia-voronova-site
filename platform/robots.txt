@@ -10,6 +10,10 @@ Allow: /
 User-agent: Twitterbot
 Allow: /
 
+User-agent: Yandex
+Allow: /
+Clean-param: from /recipe.html
+
 User-agent: *
 Allow: /
 

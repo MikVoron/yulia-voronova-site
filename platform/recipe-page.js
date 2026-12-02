@@ -165,26 +165,19 @@
 
 		const params = new URLSearchParams(location.search);
 		const recipeId = params.get('id');
-		const fromCat = params.get('from') || '';
-		const searchQ = (params.get('q') || '').trim();
+		const navigation = RecipeNavigation.context;
+		const fromCat = navigation.from || '';
+		const searchQ = (navigation.query || '').trim();
 		const simpleMode = params.get('simple') === '1';
 		const parentRecipeId = params.get('parentRecipeId') || '';
 		const sourceParam = params.get('source') || '';
 		const isAdminPreview = sourceParam === 'admin-preview';
 
-		// Build a recipe-page URL that preserves the current navigation context
-		// (search query, category, plate, simple mode). All internal recipe→recipe
-		// links go through this so back-button chains stay coherent.
+		// Keep display options and the parent recipe in the link for new tabs.
 		function recipeLink(id, opts) {
 			opts = opts || {};
 			const qs = new URLSearchParams();
 			qs.set('id', id);
-			if (fromCat === 'search' && searchQ) {
-				qs.set('from', 'search');
-				qs.set('q', searchQ);
-			} else if (fromCat) {
-				qs.set('from', fromCat);
-			}
 			if (opts.asIngredient) qs.set('asIngredient', '1');
 			if (opts.parentRecipeId) qs.set('parentRecipeId', opts.parentRecipeId);
 			if (opts.simple || simpleMode) qs.set('simple', '1');
@@ -531,24 +524,28 @@
 					if (backLabel) backLabel.textContent = 'Редактор';
 				} else if (parent) {
 					const parentUrl = recipeLink(parentRecipeId);
-					backBtn.onclick = () => location.href = parentUrl;
+					backBtn.onclick = () => RecipeNavigation.open(parentUrl);
 					if (backLabel) backLabel.textContent = parent.name;
 				} else if (fromCat === 'plate') {
 					backBtn.onclick = () => location.href = 'index.html';
 					if (backLabel) backLabel.textContent = 'Тарелка';
+				} else if (fromCat.startsWith('ingredient:') && fromCat.length > 'ingredient:'.length) {
+					backBtn.onclick = () => location.href = 'ingredient.html?id=' + encodeURIComponent(fromCat.slice('ingredient:'.length));
+					if (backLabel) backLabel.textContent = 'Ингредиент';
 				} else if (fromCat === 'search') {
 					if (searchQ) {
-						const searchUrl = 'category.html?q=' + encodeURIComponent(searchQ);
+						const searchUrl = navigation.returnTo || ('category.html?q=' + encodeURIComponent(searchQ));
 						backBtn.onclick = () => location.href = searchUrl;
 						if (backLabel) backLabel.textContent = 'Поиск';
 					} else {
 						backBtn.onclick = () => location.href = 'index.html';
 					}
 				} else if (fromCat === 'all') {
-					backBtn.onclick = () => location.href = 'category.html';
+					backBtn.onclick = () => location.href = navigation.returnTo || 'category.html';
 					if (backLabel) backLabel.textContent = 'Все рецепты';
 				} else {
-					backBtn.onclick = () => fromCat ? location.href = 'category.html?cat=' + fromCat : location.href = 'index.html';
+					backBtn.onclick = () => location.href = navigation.returnTo
+						|| (fromCat ? 'category.html?cat=' + encodeURIComponent(fromCat) : 'index.html');
 					if (cat && backLabel) backLabel.textContent = cat.name;
 				}
 			}
@@ -1970,7 +1967,13 @@
 				if (parent) {
 					parts.push('<a href="' + escHtml(recipeLink(parent.id)) + '">' + escHtml(parent.name) + '</a>');
 				} else if (fromCat === 'search' && searchQ) {
-					parts.push('<a href="category.html?q=' + encodeURIComponent(searchQ) + '">Поиск</a>');
+					const url = navigation.returnTo || ('category.html?q=' + encodeURIComponent(searchQ));
+					parts.push('<a href="' + escHtml(url) + '">Поиск</a>');
+				} else if (fromCat === 'all') {
+					parts.push('<a href="' + escHtml(navigation.returnTo || 'category.html') + '">Все рецепты</a>');
+				} else if (fromCat.startsWith('ingredient:') && fromCat.length > 'ingredient:'.length) {
+					const id = fromCat.slice('ingredient:'.length);
+					parts.push('<a href="ingredient.html?id=' + encodeURIComponent(id) + '">Ингредиент</a>');
 				} else {
 					// Real category from URL takes priority; fallback to recipe's own cat
 					// (so plate/search without query degrade gracefully).
@@ -1978,7 +1981,8 @@
 						? fromCat
 						: (r.cat && CATEGORIES[r.cat] ? r.cat : (Array.isArray(r.categories) && r.categories.find(c => CATEGORIES[c]) || ''));
 					if (catId && CATEGORIES[catId]) {
-						parts.push('<a href="category.html?cat=' + encodeURIComponent(catId) + '">' + escHtml(CATEGORIES[catId].name) + '</a>');
+						const url = navigation.returnTo || ('category.html?cat=' + encodeURIComponent(catId));
+						parts.push('<a href="' + escHtml(url) + '">' + escHtml(CATEGORIES[catId].name) + '</a>');
 					}
 				}
 				parts.push('<span class="crumb-current">' + escHtml(r.name) + '</span>');
@@ -3600,7 +3604,7 @@
                             </li>`).join('')}</ul>`
 						: '';
 					const nameHtml = item.recipeId
-						? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&from=plate&simple=1">${escHtml(String(item.name))}</a>`
+						? `<a class="pv1-item-name is-link" href="recipe.html?id=${encodeURIComponent(item.recipeId)}&amp;simple=1" data-recipe-from="plate">${escHtml(String(item.name))}</a>`
 						: `<div class="pv1-item-name">${escHtml(String(item.name))}</div>`;
 					return `<div class="pv1-item">
                         ${item.photo
@@ -4301,7 +4305,7 @@
 
 			const recipeTarget = event.target.closest('[data-recipe-href]');
 			if (recipeTarget) {
-				location.href = recipeTarget.dataset.recipeHref;
+				RecipeNavigation.open(recipeTarget.dataset.recipeHref);
 				return;
 			}
 

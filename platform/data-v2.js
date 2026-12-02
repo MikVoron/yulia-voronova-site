@@ -996,15 +996,88 @@ window.addEventListener('pageshow', function (event) {
 // Подсвечивает текущую ссылку в .sp-nav по URL текущей страницы.
 // index.html  → «Главная»
 // category.html?cat=X     → ссылка с cat=X
-// recipe.html?from=X      → ссылка с cat=X (категория, из которой пришли)
-// recipe.html без from    → опционально data-cat на <body>
+const RecipeNavigation = (() => {
+    const storageKey = 'smartplate_recipe_navigation';
+    const recipePath = new URL('recipe.html', location.href).pathname;
+    const page = new URL(location.href);
+    page.hash = '';
+    const referrer = document.referrer ? new URL(document.referrer) : null;
+
+    function remember(href, context) {
+        const target = new URL(href, page);
+        if (target.origin !== page.origin || target.pathname !== recipePath) return;
+        target.hash = '';
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify({
+                target: target.href, source: page.href, context, time: Date.now()
+            }));
+        } catch {}
+    }
+
+    function readContext() {
+        if (page.pathname !== recipePath) return {};
+        const from = page.searchParams.get('from');
+        if (from) return { from, query: page.searchParams.get('q') || '' };
+
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+            if (pending?.target === page.href && pending.source === referrer?.href
+                && Date.now() - pending.time < 60000) {
+                sessionStorage.removeItem(storageKey);
+                try {
+                    history.replaceState({ ...history.state, recipeNavigation: pending.context }, '');
+                } catch {}
+                return pending.context;
+            }
+        } catch {}
+        if (history.state?.recipeNavigation) return history.state.recipeNavigation;
+        if (referrer?.origin !== page.origin) return {};
+
+        if (referrer.pathname === new URL('category.html', page).pathname) {
+            const query = (referrer.searchParams.get('q') || '').trim();
+            return {
+                from: query ? 'search' : referrer.searchParams.get('cat') || 'all',
+                query,
+                returnTo: 'category.html' + referrer.search
+            };
+        }
+        if (referrer.pathname === new URL('ingredient.html', page).pathname) {
+            const id = referrer.searchParams.get('id');
+            if (id) return { from: 'ingredient:' + id };
+        }
+        return {};
+    }
+
+    const context = readContext();
+
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0
+            || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[href]');
+        if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+        const from = link.closest('[data-recipe-from]')?.dataset.recipeFrom;
+        if (from) remember(link.href, { from, query: link.dataset.recipeQuery || '' });
+        else if (context.from && link.href.startsWith(page.origin + recipePath + '?')) {
+            remember(link.href, context);
+        }
+    }, true);
+
+    return {
+        context,
+        open(href, nextContext = context) {
+            remember(href, nextContext);
+            location.href = href;
+        }
+    };
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
     const nav = document.querySelector('.sp-nav');
     if (!nav) return;
     const path = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const params = new URLSearchParams(location.search);
     const cat = params.get('cat');
-    const from = params.get('from');
+    const from = RecipeNavigation.context.from;
     const links = nav.querySelectorAll('a');
     let matched = null;
     links.forEach(function(a) {
@@ -1017,8 +1090,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (path === 'category.html' && cat && hCat === cat) {
             matched = a;
         } else if (path === 'recipe.html') {
-            // 1) из ?from= (нав-ссылки рецептов везде передают from)
-            // 2) fallback: data-cat на <body> если кто-то его выставит
             const targetCat = from || document.body.getAttribute('data-cat');
             if (targetCat && hCat === targetCat) matched = a;
         }

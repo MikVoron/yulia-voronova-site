@@ -1960,7 +1960,7 @@
 
 		function goToRecipe(id) {
 			const r = RECIPES[id];
-			location.href = 'recipe.html?id=' + encodeURIComponent(id) + '&from=' + encodeURIComponent(r ? r.cat : 'breakfasts');
+			RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(id), { from: r ? r.cat : 'breakfasts' });
 		}
 
 		document.addEventListener('click', function(event) {

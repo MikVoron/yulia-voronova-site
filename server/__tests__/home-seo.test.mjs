@@ -55,7 +55,7 @@ describe('server-visible home navigation', () => {
       ingredients: [], categories: [], popular: [],
       freeRecipes: [{ id: 'borscht', cat: 'soups', name: 'Борщ & фасоль', time_min: 40, difficulty: 'easy', kcal: 123 }],
     });
-    expect(html).toContain('href="recipe.html?id=borscht&amp;from=soups"');
+    expect(html).toContain('href="recipe.html?id=borscht" data-recipe-from="soups"');
     expect(html).toContain('Борщ &amp; фасоль');
     expect(html).toContain('40 мин · Легкая');
     expect(html).toContain('123 ккал / порция');
