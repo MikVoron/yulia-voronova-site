@@ -64,6 +64,9 @@ const CATEGORIES = [
 ];
 
 const mockQuery = vi.fn(async (sql, params = []) => {
+  if (/WHERE r\.id=\$1 AND r\.is_published=true/.test(sql)) {
+    return { rows: RECIPES.filter(r => r.id === params[0] && r.is_published !== false) };
+  }
   if (/SELECT r.id, r.name FROM recipes r\s+WHERE r.is_published = true/.test(sql)) {
     expect(sql).toContain("COALESCE(NULLIF(r.access_level, ''), CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'free'");
     return { rows: RECIPES.filter(r => r.is_published !== false && (r.access_level || (r.is_free ? 'free' : 'pro')) === 'free') };
@@ -270,6 +273,21 @@ describe('GET /content/news', () => {
       recipe_name: 'Блины из цельнозерновой муки',
     })]);
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('r.name AS recipe_name'), [20]);
+  });
+});
+
+describe('GET /_seo/recipe', () => {
+  it('returns 404 for missing, blank, and unknown recipe IDs', async () => {
+    for (const query of ['', '?id=%20', '?id=missing']) {
+      const res = await app.inject({ method: 'GET', url: '/_seo/recipe' + query });
+      expect(res.statusCode).toBe(404);
+    }
+  });
+
+  it('returns a rendered page with the canonical URL for a published recipe', async () => {
+    const res = await app.inject({ method: 'GET', url: '/_seo/recipe?id=free-1' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('<link rel="canonical" href="https://plate.voronova.online/recipe.html?id=free-1">');
   });
 });
 

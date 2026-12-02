@@ -133,7 +133,7 @@
                         title: copy.title,
                         description: copy.intro,
                         canonical: SmartPlateSEO.origin + '/category.html?cat=' + encodeURIComponent(catId),
-                        noindex: !getDishesForView().length,
+                        noindex: getCategoryDishes(catId).length === 0,
                         items: getDishesForView()
                     });
                 }

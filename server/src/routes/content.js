@@ -296,7 +296,6 @@ async function contentRoutes(fastify, options = {}) {
   fastify.get('/_seo/recipe', async (req, reply) => {
     const id = typeof req.query?.id === 'string' ? req.query.id.trim() : '';
     const template = await readRecipeTemplate();
-    if (!id) return reply.type('text/html; charset=utf-8').send(template);
     if (!/^[a-z0-9_-]{1,100}$/.test(id)) return reply.status(404).type('text/html; charset=utf-8').send(template);
     const result = await db.query(
       `SELECT r.id, r.cat, r.name, r.time_min, r.servings, r.is_free, r.access_level,
