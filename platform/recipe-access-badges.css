@@ -1,0 +1,135 @@
+/* Recipe access badges with a separate icon cell on the cover. */
+:is(.free-badge, .trial-badge, .locked-badge, .sp-bd--free, .sp-bd--trial, .sp-bd--pro) {
+    --access-icon-cell: 21px;
+    --access-icon-end: calc(var(--access-icon-cell) + 1px);
+    --access-cell-color: #fdf1e8;
+    --access-divider: #c9b6a9;
+    --access-icon-color: var(--accent, #e85019);
+    box-sizing: border-box;
+    min-height: 23px;
+    height: auto;
+    padding: 3px 7px 3px calc(var(--access-icon-end) + 6px);
+    gap: 5px;
+    border: 1px solid #211d1a;
+    border-radius: 0;
+    background-color: #fff;
+    background-image: linear-gradient(to right,
+        var(--access-cell-color) 0 var(--access-icon-cell),
+        var(--access-divider) var(--access-icon-cell) var(--access-icon-end),
+        transparent var(--access-icon-end));
+    color: #211d1a;
+    line-height: 1.2;
+}
+
+/* Badges inside an existing stack keep their place and anchor their own icon. */
+.card-badge-stack :is(.free-badge, .trial-badge, .locked-badge),
+:is(.sp-bd--free, .sp-bd--trial, .sp-bd--pro) {
+    position: relative;
+}
+
+:is(.trial-badge, .sp-bd--trial) {
+    --access-cell-color: #b23a14;
+    --access-divider: #913013;
+    --access-icon-color: #fff;
+    border-color: #a13a1c;
+    background-color: #fff4ed;
+    color: #74230c;
+}
+
+:is(.locked-badge, .sp-bd--pro) {
+    --access-cell-color: #51463d;
+    --access-divider: #6b5c50;
+    --access-icon-color: #fff;
+    background-color: #211d1a;
+    color: #fff;
+}
+
+/* The text names each state, so the icons are decorative. */
+:is(.trial-badge, .locked-badge, .sp-bd--trial, .sp-bd--pro) > svg {
+    display: none;
+}
+
+:is(.free-badge, .trial-badge, .locked-badge, .sp-bd--free, .sp-bd--trial, .sp-bd--pro)::before,
+:is(.trial-badge, .locked-badge, .sp-bd--trial, .sp-bd--pro)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    transform: translateY(-50%);
+    color: var(--access-icon-color);
+    pointer-events: none;
+}
+
+:is(.free-badge, .sp-bd--free)::before {
+    background: currentColor;
+    clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+
+:is(.trial-badge, .sp-bd--trial)::before {
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+
+:is(.trial-badge, .sp-bd--trial)::after {
+    left: 10px;
+    width: 3px;
+    height: 4px;
+    margin-top: -1px;
+    border-left: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+}
+
+:is(.locked-badge, .sp-bd--pro)::before {
+    left: 8px;
+    width: 6px;
+    height: 6px;
+    margin-top: -2px;
+    border: 1px solid currentColor;
+    border-radius: 3px 3px 0 0;
+}
+
+:is(.locked-badge, .sp-bd--pro)::after {
+    left: 7px;
+    width: 8px;
+    height: 6px;
+    margin-top: 2px;
+    background: currentColor;
+}
+
+:is(.locked-badge--priced, .sp-bd--priced) {
+    display: var(--access-priced-layout, inline-flex);
+    grid-template-columns: 1fr;
+    gap: var(--access-priced-gap, 5px);
+    min-height: 24px;
+    font-size: 9px;
+}
+
+:is(.locked-badge--priced, .sp-bd--priced) :is(.locked-badge__price, .sp-bd__price) {
+    grid-column: 1;
+    margin-inline-start: var(--access-price-margin, 2px);
+    padding-inline-start: var(--access-price-padding, 6px);
+    border-inline-start: var(--access-price-rule, 1px solid rgba(255, 255, 255, .48));
+}
+
+@media (max-width: 600px) {
+    :is(.locked-badge--priced, .sp-bd--priced) {
+        --access-priced-layout: grid;
+        --access-priced-gap: 1px;
+        --access-price-margin: 0;
+        --access-price-padding: 0;
+        --access-price-rule: none;
+    }
+}
+
+@container (max-width: 150px) {
+    :is(.locked-badge--priced, .sp-bd--priced) {
+        --access-priced-layout: grid;
+        --access-priced-gap: 1px;
+        --access-price-margin: 0;
+        --access-price-padding: 0;
+        --access-price-rule: none;
+    }
+}
