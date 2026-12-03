@@ -139,8 +139,7 @@
 		function updateHeroOfferPrice() {
 			if (heroPriceRequested) return;
 			heroPriceRequested = true;
-			fetch(API_BASE + '/subscription/early-bird', { credentials: 'include' })
-				.then(function (response) { return response.ok ? response.json() : null; })
+			Auth.subscriptionPricing()
 				.then(function (data) {
 					const price = Number(data && data.prices && data.prices['1']);
 					const priceEl = document.getElementById('hero-monthly-price');
@@ -190,17 +189,13 @@
 			if (accessCounts) {
 				const recipes = Object.values(RECIPES);
 				const free = recipes.filter(recipe => Auth.recipeAccessLevel(recipe) === 'free').length;
-				const trial = recipes.filter(recipe => Auth.recipeAccessLevel(recipe) === 'trial').length;
-				const pro = recipes.filter(recipe => Auth.recipeAccessLevel(recipe) === 'pro').length;
 				const totalEl = document.getElementById('hero-access-total');
 				const freeEl = document.getElementById('hero-access-free');
 				const trialEl = document.getElementById('hero-access-trial');
-				const proEl = document.getElementById('hero-access-pro');
-				if (totalEl && freeEl && trialEl && proEl) {
+				if (totalEl && freeEl && trialEl) {
 					totalEl.textContent = pluralR(count);
 					freeEl.textContent = String(free);
-					trialEl.textContent = '+' + trial;
-					proEl.textContent = String(pro);
+					trialEl.textContent = '+' + (count - free);
 				}
 				accessCounts.hidden = false;
 			}
@@ -658,7 +653,7 @@
 				}).join('');
 				const access = Auth.recipeCardAccess(d);
 				const locked = access.locked;
-				const lockLevel = locked ? access.level : null;
+				const lockLevel = access.badgeLevel;
 				const hasSubscriptionPrice = lockLevel === 'pro' && Number.isFinite(subscriptionMonthlyPrice);
 				const photoHtml = _photo
 					? `<img src="${_photo}" alt="${_name}" loading="lazy" data-fallback-emoji="${_emoji}">`
@@ -666,8 +661,8 @@
 				const lockBadgeIcon = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z"/></svg>';
 				const lockBadgeClass = (lockLevel === 'pro' ? 'locked-badge' : 'trial-badge')
 					+ (hasSubscriptionPrice ? ' locked-badge--priced' : '');
-				const lockBadge = locked
-					? '<div class="' + lockBadgeClass + '">' + lockBadgeIcon + '<span class="locked-badge__label">' + access.label + '</span>'
+				const lockBadge = lockLevel === 'pro' || lockLevel === 'trial'
+					? '<div class="' + lockBadgeClass + '">' + (locked ? lockBadgeIcon : '') + '<span class="locked-badge__label">' + access.label + '</span>'
 						+ (lockLevel === 'pro' ? '<span class="locked-badge__price" data-subscription-price' + (hasSubscriptionPrice ? '' : ' hidden') + '>' + (hasSubscriptionPrice ? subscriptionMonthlyPrice + ' ₽/мес' : '') + '</span>' : '') + '</div>'
 					: '';
 				// «Бесплатно» — показываем гостю/триалу как маркер витрины. Для пользователя с доступом не дублируем.
@@ -823,10 +818,13 @@
 
 			const access = Auth.recipeCardAccess(d);
 			const locked = access.locked;
-			const lockLevel = locked ? access.level : null;
+			const lockLevel = access.badgeLevel;
 			const lockBadgeIcon = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z"/></svg>';
 			const lockBadgeClass = lockLevel === 'pro' ? 'locked-badge' : 'trial-badge';
-			const lockBadge = locked ? '<div class="' + lockBadgeClass + '">' + lockBadgeIcon + access.label + '</div>' : '';
+			const lockBadge = lockLevel === 'pro' || lockLevel === 'trial'
+				? '<div class="' + lockBadgeClass + '">' + (locked ? lockBadgeIcon : '') + '<span class="locked-badge__label">' + access.label + '</span>'
+					+ (lockLevel === 'pro' ? subscriptionCardPriceHtml() : '') + '</div>'
+				: '';
 			const freeBadge = !locked && access.isFree && !Auth.hasFullAccess()
 				? '<div class="free-badge">Бесплатно</div>'
 				: '';
@@ -998,7 +996,7 @@
 					const _timeStr = d.timeLabel ? escHtml(d.timeLabel) : (_time + ' мин');
 					const _kcal = Number(d.kcal) || 0;
 					const access = Auth.recipeCardAccess(d);
-					const accessText = access.isFree || access.locked
+					const accessText = access.label
 						? `<span class="hero-search-access${access.isFree ? ' is-free' : ''}">· ${escHtml(access.label)}</span>`
 						: '';
 					const thumb = _photo
@@ -1097,14 +1095,14 @@
 		// бизнес-семантику, только перерисовываем визуал.
 		function spLockBadge(d) {
 			const access = Auth.recipeCardAccess(d);
-			if (access.locked) {
-				const lvl = access.level;
+			const lvl = access.badgeLevel;
+			if (lvl === 'pro' || lvl === 'trial') {
 				const lbl = escHtml(access.label || '');
 				const cls = lvl === 'pro' ? 'sp-bd--pro' : 'sp-bd--trial';
 				const lock = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>';
 				const hasSubscriptionPrice = lvl === 'pro' && Number.isFinite(subscriptionMonthlyPrice);
 				const priceHtml = lvl === 'pro' ? subscriptionCardPriceHtml() : '';
-				return { html: `<span class="sp-bd ${cls}${hasSubscriptionPrice ? ' sp-bd--priced' : ''}">${lock}${lbl}${priceHtml}</span>`, locked: true, access };
+				return { html: `<span class="sp-bd ${cls}${hasSubscriptionPrice ? ' sp-bd--priced' : ''}">${access.locked ? lock : ''}${lbl}${priceHtml}</span>`, locked: access.locked, access };
 			}
 			// «Бесплатно» — маркер витрины для гостя/триала, не для подписчика.
 			if (access.isFree && !Auth.hasFullAccess()) {

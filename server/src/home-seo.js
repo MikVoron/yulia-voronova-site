@@ -83,7 +83,7 @@ function recipeCard(recipe) {
   const name = escapeHtml(recipe.name);
   const photo = imageUrl(recipe.photo);
   const free = recipe.access_level === 'free' || recipe.is_free === true;
-  const access = free ? 'Бесплатно' : recipe.access_level === 'trial' ? 'Пробный' : 'Подписка';
+  const access = free ? 'Бесплатно' : 'Пробный';
   const difficulty = { easy: 'Легкая', medium: 'Средняя', hard: 'Сложная' }[recipe.difficulty] || '';
   return `<a class="sp-card${free ? '' : ' locked'}" href="recipe.html?id=${encodeURIComponent(recipe.id)}" aria-label="${name}. ${access}">
     <div class="sp-card-media">${photo ? `<img src="${escapeHtml(photo)}" alt="${name}" loading="lazy">` : ''}

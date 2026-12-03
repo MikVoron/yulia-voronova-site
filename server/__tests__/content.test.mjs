@@ -765,7 +765,7 @@ describe('GET /content/recipes — access_level matrix', () => {
     expect(JSON.stringify(pro)).not.toContain('pro-secret-1.webp');
   });
 
-  it('trial user: free=full, trial=full, pro=stripped', async () => {
+  it('trial user: free=full, trial=full, pro=full', async () => {
     subState = { status: 'trial', trial_ends_at: FUTURE, active_until: PAST };
     const res = await app.inject({
       method: 'GET',
@@ -776,7 +776,7 @@ describe('GET /content/recipes — access_level matrix', () => {
     const data = res.json();
     expectFull(data.find(r => r.id === 'free-1'));
     expectFull(data.find(r => r.id === 'trial-1'));
-    expectStripped(data.find(r => r.id === 'pro-1'));
+    expectFull(data.find(r => r.id === 'pro-1'));
   });
 
   it('active user: free=full, trial=full, pro=full', async () => {
@@ -844,7 +844,7 @@ describe('GET /content/recipes — access_level matrix', () => {
     expectStripped(res.json().find(r => r.id === 'paid-1'));
   });
 
-  it('legacy recipe with is_free=false and no access_level: stripped for trial (fallback to pro)', async () => {
+  it('legacy recipe with is_free=false and no access_level: full for trial', async () => {
     subState = { status: 'trial', trial_ends_at: FUTURE, active_until: PAST };
     const res = await app.inject({
       method: 'GET',
@@ -852,8 +852,7 @@ describe('GET /content/recipes — access_level matrix', () => {
       headers: { authorization: 'Bearer ' + makeToken() },
     });
     expect(res.statusCode).toBe(200);
-    // paid-1 → access_level fallback 'pro' → стрипается для trial
-    expectStripped(res.json().find(r => r.id === 'paid-1'));
+    expectFull(res.json().find(r => r.id === 'paid-1'));
   });
 });
 

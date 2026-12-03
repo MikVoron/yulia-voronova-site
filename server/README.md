@@ -50,6 +50,10 @@ IMAP_HELLO_SENT_MAILBOX=Sent
 NEW_USER_NOTIFY_ENABLED=true                 # false отключает (по умолчанию включено)
 NEW_USER_NOTIFY_TO=hello@voronova.online     # получатель уведомления
 
+# Тарифы SmartPlate
+SUBSCRIPTION_LEGACY_EMAIL=                    # подтверждённый адрес единственного аккаунта с прежней ценой продления
+SUBSCRIPTION_STANDARD_PRICES_ENABLED=false   # true включает новые цены после 31 декабря 2026 по Москве
+
 # Опциональные — Telegram-алерты и команды статуса
 TG_BOT_TOKEN=                                # токен от @BotFather, хранить только в env
 TG_CHAT_ID=                                  # личный chat_id владельца

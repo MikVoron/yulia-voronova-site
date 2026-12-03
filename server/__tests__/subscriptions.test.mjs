@@ -5,11 +5,9 @@ const require = createRequire(import.meta.url);
 const VALID_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 let duplicatePendingOnInsert = true;
-let confirmedEarlyMembers = 0;
-let earlyAccessMember = false;
-let earlyAccessUntil = null;
+let legacyActiveUntil = null;
 
-const mockQuery = vi.fn(async (sql) => {
+const mockQuery = vi.fn(async (sql, params) => {
   if (/SELECT is_blocked FROM users WHERE id/.test(sql)) {
     return { rows: [{ is_blocked: false }] };
   }
@@ -19,14 +17,8 @@ const mockQuery = vi.fn(async (sql) => {
   if (/SELECT email FROM users WHERE id=\$1/.test(sql)) {
     return { rows: [{ email: 'user@example.com' }] };
   }
-  if (/COUNT\(\*\)::int AS count FROM users WHERE early_access_member=true/.test(sql)) {
-    return { rows: [{ count: confirmedEarlyMembers }] };
-  }
-  if (/SUM\(slots_delta\)/.test(sql)) {
-    return { rows: [{ count: 0 }] };
-  }
-  if (/SELECT u\.early_access_member, s\.active_until/.test(sql)) {
-    return { rows: [{ early_access_member: earlyAccessMember, active_until: earlyAccessUntil }] };
+  if (/WHERE u\.id=\$1 AND lower\(u\.email\)=\$2/.test(sql)) {
+    return { rows: params[0] === 'legacy-user' && params[1] === 'legacy@example.test' ? [{ active_until: legacyActiveUntil }] : [] };
   }
   if (/INSERT INTO payments/.test(sql)) {
     if (!duplicatePendingOnInsert) return { rows: [] };
@@ -87,9 +79,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   duplicatePendingOnInsert = true;
-  confirmedEarlyMembers = 0;
-  earlyAccessMember = false;
-  earlyAccessUntil = null;
+  legacyActiveUntil = null;
+  vi.unstubAllEnvs();
   mockQuery.mockClear();
   mockClientQuery.mockClear();
   mockRelease.mockClear();
@@ -99,8 +90,12 @@ beforeEach(() => {
   auditLog.mockClear();
 });
 
-describe('subscription/early-bird', () => {
+describe('subscription/prices', () => {
   const jwt = require('jsonwebtoken');
+  const { getSubscriptionPrices } = require('../src/subscription-pricing');
+  const deadline = Date.parse('2027-01-01T00:00:00+03:00');
+  const decemberPrices = { 1: 190, 3: 540, 12: 1900 };
+  const standardPrices = { 1: 250, 3: 690, 12: 2500 };
 
   function makeToken(userId = 1) {
     return jwt.sign(
@@ -110,45 +105,40 @@ describe('subscription/early-bird', () => {
     );
   }
 
-  it('keeps the early price for an early member who renews in time', async () => {
-    confirmedEarlyMembers = 10;
-    earlyAccessMember = true;
-    earlyAccessUntil = '2099-06-30T10:00:00.000Z';
-
-    const res = await app.inject({
-      method: 'GET',
-      url: '/subscription/early-bird',
-      headers: { authorization: 'Bearer ' + makeToken() }
+  it('ends the December offer at Moscow midnight and waits for explicit activation of the new prices', async () => {
+    vi.stubEnv('SUBSCRIPTION_STANDARD_PRICES_ENABLED', 'false');
+    expect(await getSubscriptionPrices(null, deadline - 1)).toEqual({
+      prices: decemberPrices,
+      offerEndsAt: new Date(deadline).toISOString(),
+      plannedPrices: standardPrices
     });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({
-      eligible: true,
-      eligibility: 'renewal',
-      remaining: 0,
-      isEarlyBird: true,
-      prices: { 1: 190, 3: 540, 12: 1900 }
-    });
+    expect(await getSubscriptionPrices(null, deadline)).toEqual({ prices: decemberPrices });
+    vi.stubEnv('SUBSCRIPTION_STANDARD_PRICES_ENABLED', 'true');
+    expect(await getSubscriptionPrices(null, deadline - 1)).toHaveProperty('prices', decemberPrices);
+    expect(await getSubscriptionPrices(null, deadline)).toEqual({ prices: standardPrices });
   });
 
-  it('switches an early member to regular prices after a break longer than 7 days', async () => {
-    confirmedEarlyMembers = 18;
-    earlyAccessMember = true;
-    earlyAccessUntil = '2020-06-30T10:00:00.000Z';
+  it('preserves the price only for the configured account through the renewal grace period', async () => {
+    vi.stubEnv('SUBSCRIPTION_STANDARD_PRICES_ENABLED', 'true');
+    vi.stubEnv('SUBSCRIPTION_LEGACY_EMAIL', 'Legacy@Example.Test');
+    legacyActiveUntil = new Date(deadline - 7 * 86400000);
+    expect(await getSubscriptionPrices('another-user', deadline)).toEqual({ prices: standardPrices });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('lower(u.email)=$2'), ['another-user', 'legacy@example.test']);
+    expect(await getSubscriptionPrices('legacy-user', deadline)).toEqual({ prices: decemberPrices });
+    expect(await getSubscriptionPrices('legacy-user', deadline + 1)).toEqual({ prices: standardPrices });
+  });
 
-    const res = await app.inject({
-      method: 'GET',
-      url: '/subscription/early-bird',
-      headers: { authorization: 'Bearer ' + makeToken() }
-    });
+  it('serves prices to existing clients without exposing any capacity or renewal account', async () => {
+    vi.stubEnv('SUBSCRIPTION_STANDARD_PRICES_ENABLED', 'false');
+    const headers = { authorization: 'Bearer ' + makeToken() };
+    const current = await app.inject({ method: 'GET', url: '/subscription/prices', headers });
+    const cachedClient = await app.inject({ method: 'GET', url: '/subscription/early-bird', headers });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({
-      eligible: false,
-      eligibility: 'standard',
-      isEarlyBird: true,
-      prices: { 1: 250, 3: 690, 12: 2500 }
-    });
+    expect(current.statusCode).toBe(200);
+    expect(current.headers['cache-control']).toBe('private, no-store');
+    expect(current.json()).toMatchObject({ prices: decemberPrices });
+    expect(current.json()).not.toHaveProperty('remaining');
+    expect(cachedClient.json()).toEqual(current.json());
   });
 });
 

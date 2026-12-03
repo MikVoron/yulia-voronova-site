@@ -11,6 +11,9 @@ const recipeReturn = 'recipe.html?id=fixture&from=breakfasts';
 const oldPayment = {id:1,amount:190,status:'confirmed',created_at:'2026-09-01T12:00:00Z'};
 const pendingPayment = {id:2,amount:690,status:'pending',created_at:'2026-10-31T12:00:00Z'};
 const user = {id:'journey-fixture',email:'journey@example.test',name:'Анна',role:'user',joined:'2026-09-01'};
+const decemberPricing = {prices:{1:190,3:540,12:1900},offerEndsAt:'2026-12-31T21:00:00.000Z',plannedPrices:{1:250,3:690,12:2500}};
+const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString();
+const pastDate = '2026-11-01T00:00:00Z';
 const errors = [];
 const reports = [];
 const server = http.createServer((req,res) => {
@@ -48,12 +51,12 @@ async function run() {
       const p=url.pathname;
       const json=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
       if(url.hostname==='api.voronova.online'){
-        const sub={status:fixture.status,activeUntil:fixture.status==='active'?'2027-01-01T00:00:00Z':null,daysLeft:fixture.status==='active'?60:undefined};
+        const sub={status:fixture.status,activeUntil:fixture.activeUntil || (fixture.status==='active'?nextWeek:null),trialEndsAt:fixture.trialEndsAt,daysLeft:fixture.status==='active'?7:undefined};
         if(p==='/auth/me')return json({...user,displayName:user.name,subscription:sub});
         if(p==='/auth/send-code')return json({ok:true,metrikaGoals:{registration_started:true,verification_code_sent:true}});
         if(p==='/auth/verify')return json({user:{...user,subscription:sub},accessToken:'fixture-token',isNew:false});
         if(p==='/subscription')return json(sub);
-        if(p==='/subscription/early-bird')return json({prices:{1:250,3:690,12:2500},regularPrices:{1:250,3:690,12:2500},remaining:0,eligible:false});
+        if(p==='/subscription/prices')return json(fixture.pricing || {prices:{1:250,3:690,12:2500}});
         if(p==='/subscription/payments'){
           fixture.historyReads++;
           return fixture.failHistory ? json({error:'fixture offline'},503) : json(fixture.payments);
@@ -64,9 +67,9 @@ async function run() {
           fixture.payments=[{...pendingPayment},...fixture.payments];
           return json({ok:true});
         }
-        if(p==='/content/categories')return json([{id:'breakfasts',name:'Завтраки'}]);
+        if(p==='/content/categories')return json([{id:'breakfasts',name:'Завтраки',dishes:(fixture.recipes || []).map(recipe => recipe.id)}]);
         if(p==='/content/ingredients')return json([]);
-        if(p==='/content/recipes')return json([]);
+        if(p==='/content/recipes')return json(fixture.recipes || []);
         if(p==='/content/ratings')return json({});
         if(p==='/subscription/feedback/unread-count')return json({count:0});
         if(p==='/subscription/newsletter')return json({subscribed:true});
@@ -87,6 +90,59 @@ async function run() {
     return {context,page,fixture,open,cabinetUrl,noOverflow,confirmations};
   }
   try {
+    const freeRecipe = {id:'free-fixture',cat:'breakfasts',name:'Бесплатный завтрак',access_level:'free',is_free:true,ingredients:[{name:'Яблоко'}],steps:[{text:'Приготовьте завтрак'}]};
+    const lockedRecipe = {id:'fixture',cat:'breakfasts',name:'Закрытый завтрак',access_level:'pro',is_free:false,preview_ingredients:[{name:'Овсянка'}],preview_steps:[{text:'Подготовьте продукты'}],ingredient_count:2,step_count:2};
+    for (const width of [320, 1366]) {
+      for (const trialEndsAt of [null, pastDate]) {
+        const t = await create(width, {trialEndsAt,activeUntil:trialEndsAt ? null : pastDate,recipes:[freeRecipe,lockedRecipe],pricing:decemberPricing});
+        await t.page.goto(origin + '/platform/category.html?cat=breakfasts', {waitUntil:'networkidle'});
+        const recipeCard = t.page.locator('[data-recipe-id="fixture"].recipe-card');
+        await recipeCard.locator('.locked-badge__price').waitFor().catch(async error => {
+          const cards = await t.page.locator('#dish-list').textContent();
+          throw new Error(`${error.message}\nRendered cards: ${cards}\nPage errors: ${errors.join('; ')}`);
+        });
+        assert.equal(await recipeCard.locator('.locked-badge__price').textContent(), '190 ₽/мес');
+        assert.equal(await t.page.locator('[data-recipe-id="free-fixture"].recipe-card .free-badge').isVisible(), true);
+        assert.equal(await t.page.locator('#paywall-overlay').count(), 0);
+        await t.page.goto(origin + '/platform/' + recipeReturn, {waitUntil:'networkidle'});
+        await t.page.getByRole('link', {name: trialEndsAt ? 'Оформить подписку' : 'Продлить подписку'}).click();
+        await t.page.waitForURL('**/cabinet.html?tab=subscription**');
+        await t.page.getByText(/до 31 декабря 2026 года/).waitFor();
+        const terms = t.page.locator('.pay-terms');
+        await terms.getByText('Условия подписки').click();
+        assert.equal(await terms.getByText(/после подтверждения оплаты/).isVisible(), true);
+        assert.equal(new URL(t.page.url()).searchParams.get('return'), recipeReturn);
+        await t.page.locator('.pay-plan-card[data-months="3"]').click();
+        assert.equal(await t.page.locator('#pay-amount').inputValue(), '540');
+        await t.page.locator('[data-country="ru"]').click();
+        await t.page.locator('#pay-next-0').click();
+        const goals = await t.page.evaluate(() => window.__goals);
+        for (const goal of ['subscription_offer_view', 'subscription_period_selected', 'subscription_payment_details']) {
+          assert.equal(goals.filter(name => name === goal).length, 1);
+        }
+        await t.noOverflow();
+        reports.push({width,scenario:trialEndsAt ? 'trial ended; terms in cabinet' : 'subscription expired; terms in cabinet'});
+        await t.context.close();
+      }
+      for (const guest of [true, false]) {
+        const proRecipe = guest ? lockedRecipe : {...lockedRecipe,ingredients:[{name:'Овсянка'}],steps:[{text:'Подготовьте продукты'}]};
+        const t = await create(width, {guest,status:'trial',trialEndsAt:nextWeek,recipes:[freeRecipe,proRecipe]});
+        await t.page.goto(origin + '/platform/category.html?cat=breakfasts', {waitUntil:'networkidle'});
+        const recipeCard = t.page.locator('[data-recipe-id="fixture"].recipe-card');
+        await recipeCard.locator('.trial-badge').waitFor().catch(async error => {
+          const cards = await t.page.locator('#dish-list').textContent();
+          throw new Error(`${error.message}\nGuest: ${guest}\nRendered cards: ${cards}\nPage errors: ${errors.join('; ')}`);
+        });
+        assert.equal(await recipeCard.locator('.trial-badge').textContent(), 'Пробный');
+        assert.equal(await recipeCard.getAttribute('data-card-action'), guest ? 'locked' : 'open');
+        await t.page.goto(origin + '/platform/' + recipeReturn, {waitUntil:'networkidle'});
+        assert.equal(await t.page.locator('.recipe-preview--guest-trial').count(), guest ? 1 : 0);
+        assert.equal(await t.page.getByText('Подготовьте продукты', {exact:true}).isVisible(), true);
+        await t.noOverflow();
+        reports.push({width,scenario:guest ? 'guest can preview a non-free recipe' : 'trial can read a formerly Pro recipe'});
+        await t.context.close();
+      }
+    }
     for(const width of [390,1366]) {
       for(const ret of [recipeReturn,'index.html']) {
         const t=await create(width,{status:'active',payments:[oldPayment]});
@@ -173,8 +229,15 @@ async function run() {
       }
     }
     {
-      const t=await create(390,{guest:true});
+      const t=await create(390,{guest:true,pricing:decemberPricing});
       await t.page.goto(origin+'/platform/how-subscription-works.html',{referer:origin+'/platform/'+recipeReturn,waitUntil:'networkidle'});
+      assert.equal(await t.page.getByText('7 дней бесплатно', {exact:true}).isVisible(), true);
+      assert.equal(await t.page.getByText('Условия стартовой цены', {exact:true}).count(), 0);
+      assert.equal(await t.page.getByText(/до 31 декабря 2026 года/).isVisible(), true);
+      await t.page.getByRole('tab', {name:'Другая страна · €'}).click();
+      assert.equal(await t.page.locator('#tariff-world').isVisible(), true);
+      assert.equal(await t.page.locator('#tariff-ru').isVisible(), false);
+      await t.page.getByRole('tab', {name:'Россия · ₽'}).click();
       const link=t.page.locator('#tariff-ru .choice').nth(1);
       const target=new URL(await link.getAttribute('href'),t.page.url());
       const cabinet=new URL(target.searchParams.get('return'),t.page.url());
@@ -194,7 +257,7 @@ async function run() {
       await t.page.locator('.pay-plan-card.selected').waitFor();
       assert.equal(await t.page.locator('.pay-plan-card.selected').getAttribute('data-months'),'3');
       assert.equal(await t.page.locator('#cab-return-banner a').getAttribute('href'),recipeReturn);
-      assert.equal(await t.page.locator('#pay-amount').inputValue(),'690');
+      assert.equal(await t.page.locator('#pay-amount').inputValue(),'540');
       reports.push({width:390,scenario:'recipe tariff page; period; email-code login; context and live price preserved'});
       await t.context.close();
     }

@@ -1355,39 +1355,6 @@
         .adm-user-more[open] summary::after { transform: rotate(180deg); }
         .adm-user-more .adm-user-actions-danger { margin-top: 2px; }
 
-        .payment-early-access {
-            margin-bottom: 14px;
-            background: #fff;
-            border: 1px solid var(--border);
-        }
-
-        .payment-early-access summary {
-            padding: 14px 16px;
-            display: grid;
-            grid-template-columns: auto 1fr auto;
-            gap: 12px;
-            align-items: center;
-            cursor: pointer;
-            list-style: none;
-        }
-
-        .payment-early-access summary::-webkit-details-marker { display: none; }
-        .payment-early-access-title { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-        .payment-early-access-state { color: var(--text-2); font-size: 12px; line-height: 1.45; }
-        .payment-early-access-toggle { color: var(--accent); font-size: 11px; font-weight: 700; }
-        .payment-early-access-toggle::after { content: 'Настроить  +'; }
-        .payment-early-access[open] .payment-early-access-toggle::after { content: 'Свернуть  −'; }
-
-        .payment-early-access-form {
-            padding: 14px 16px 16px;
-            display: grid;
-            grid-template-columns: 160px minmax(220px, 1fr) auto;
-            gap: 8px;
-            border-top: 1px solid var(--border);
-            background: #fffaf6;
-        }
-
-        .payment-early-access-form .adm-modal-input { width: 100%; min-height: 40px; }
 
         .payment-filter-bar {
             margin-bottom: 10px;
@@ -1641,12 +1608,6 @@
             .adm-users-table .adm-loading::before { display: none; }
             .adm-users-table .adm-user-actions { min-width: 0; }
 
-            .payment-early-access summary { grid-template-columns: 1fr auto; }
-            .payment-early-access-state { grid-column: 1 / -1; grid-row: 2; }
-            .payment-early-access-toggle { grid-column: 2; grid-row: 1; }
-            .payment-early-access-form { grid-template-columns: 1fr 1fr; }
-            .payment-early-access-form input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
-            .payment-early-access-form .adm-btn { grid-column: 2; grid-row: 1; }
 
             .adm-payments-table { min-width: 0; }
             .adm-payments-table thead { display: none; }
@@ -1714,12 +1675,6 @@
             .user-filter-bar .adm-search { grid-column: auto; }
             .user-filter-result { width: 100%; margin-left: 0; }
             .adm-users-table td { grid-template-columns: 1fr; gap: 4px; }
-            .payment-early-access summary { grid-template-columns: 1fr; }
-            .payment-early-access-state,
-            .payment-early-access-toggle { grid-column: 1; grid-row: auto; }
-            .payment-early-access-form { grid-template-columns: 1fr; }
-            .payment-early-access-form input:nth-child(2),
-            .payment-early-access-form .adm-btn { grid-column: 1; grid-row: auto; }
             .payment-filter-btn { flex: 1 1 auto; }
             .payment-filter-result { width: 100%; margin-left: 0; }
             .adm-payments-table td { grid-template-columns: 1fr; gap: 4px; }
@@ -2133,18 +2088,6 @@
     <!-- Payments -->
     <div class="adm-section" id="sec-payments">
         <div class="adm-section-title">Платежи</div>
-        <details class="payment-early-access">
-            <summary>
-                <span class="payment-early-access-title">Ранний доступ</span>
-                <span class="payment-early-access-state" id="early-access-admin-state">Загрузка…</span>
-                <span class="payment-early-access-toggle" aria-hidden="true"></span>
-            </summary>
-            <div class="payment-early-access-form">
-                <input id="early-access-delta" class="adm-modal-input" type="number" min="-30" max="30" placeholder="Резерв: +1 / −1" aria-label="Изменение резерва мест">
-                <input id="early-access-comment" class="adm-modal-input" type="text" maxlength="500" placeholder="Причина корректировки" aria-label="Причина корректировки">
-                <button class="adm-btn" data-admin-click="a4f41ea9f9b7" type="button">Сохранить</button>
-            </div>
-        </details>
         <div class="payment-filter-bar" role="group" aria-label="Статус платежей">
             <button class="adm-btn payment-filter-btn" data-admin-click="6509a16e5375" id="pay-filter-pending" aria-pressed="false">Ожидают проверки</button>
             <button class="adm-btn payment-filter-btn" data-admin-click="25cd91e1b230" id="pay-filter-confirmed" aria-pressed="false">Подтверждённые</button>
@@ -2747,6 +2690,6 @@
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
 <script src="admin-belgrade.js?v=20261203-courier-handover"></script>
-<script src="admin.js?v=20261130-checkout-attention"></script>
+<script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

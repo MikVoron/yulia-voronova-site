@@ -3,7 +3,7 @@ const { authenticate, optionalAuthenticate } = require('../middleware');
 const { sendPaymentNotification, sendFeedback } = require('../email');
 const audit = require('../audit');
 const { normalizeDietaryPreferences } = require('../dietary');
-const { getEarlyAccessState } = require('../early-access');
+const { getSubscriptionPrices } = require('../subscription-pricing');
 
 const PAYMENT_SCREENSHOT_MAX_LENGTH = 7 * 1024 * 1024;
 const PAYMENT_SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
@@ -88,10 +88,13 @@ function normalizeFeedbackCategory(value) {
 
 async function subscriptionRoutes(fastify) {
 
-  // GET /subscription/early-bird — сколько осталось мест по спеццене
-  fastify.get('/subscription/early-bird', { preHandler: optionalAuthenticate }, async (req) => {
-    return getEarlyAccessState(req.user?.sub);
-  });
+  async function subscriptionPrices(req, reply) {
+    reply.header('Cache-Control', 'private, no-store');
+    return getSubscriptionPrices(req.user?.sub);
+  }
+  fastify.get('/subscription/prices', { preHandler: optionalAuthenticate }, subscriptionPrices);
+  // Старые версии страницы оформления всё ещё запрашивают цены по этому адресу.
+  fastify.get('/subscription/early-bird', { preHandler: optionalAuthenticate }, subscriptionPrices);
 
   // GET /subscription — статус подписки текущего пользователя
   fastify.get('/subscription', { preHandler: authenticate }, async (req) => {

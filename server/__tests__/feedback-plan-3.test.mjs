@@ -10,9 +10,9 @@ const platform = path.resolve(here, '../../platform');
 const read = file => readPlatformSource(platform, file);
 
 describe('SmartPlate feedback plan 3 contracts', () => {
-  it('links to subscription terms without an early-access counter at checkout', () => {
+  it('shows brief subscription terms without an early-access counter at checkout', () => {
     const html = read('cabinet.html');
-    expect(html).toContain('href="how-subscription-works.html">Условия подписки</a>');
+    expect(html).toMatch(/<details class="pay-terms">\s*<summary>Условия подписки<\/summary>/);
     expect(html).not.toContain('early-bird-remaining');
     expect(html).not.toContain('Ранний доступ');
     expect(html).toContain('id="pay-success" class="pay-success-card" role="status"');

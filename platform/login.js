@@ -13,10 +13,9 @@
 		var _returnUrl = _safeReturn(_rawReturn) || 'index.html';
 		var _entry = new URLSearchParams(location.search).get('entry');
 		var _isRecipeReturn = /^recipe\.html(?:[?#]|$)/.test(_returnUrl);
-		var _isProRecipeEntry = _entry === 'pro-recipe' && _isRecipeReturn;
-		var _isTrialRecipeEntry = _entry === 'trial-recipe' && _isRecipeReturn;
+		var _isProtectedRecipeEntry = _isRecipeReturn && (_entry === 'trial-recipe' || _entry === 'pro-recipe');
 		var _recipeContext = document.getElementById('lp-recipe-context');
-		if (_recipeContext) _recipeContext.hidden = !_isProRecipeEntry;
+		if (_recipeContext) _recipeContext.hidden = !_isProtectedRecipeEntry;
 		var _isAdminLogin = _returnUrl.indexOf('admin.html') !== -1 || _returnUrl.indexOf('recipe-editor.html') !== -1;
 		var _isAdminEntry = _isAdminLogin;
 		var _hasReturn = !!_safeReturn(_rawReturn);
@@ -210,7 +209,7 @@
 		}
 
 		function showRegistrationSuccess(subscription) {
-			if (subscription === undefined && (_isProRecipeEntry || _isTrialRecipeEntry)) {
+			if (subscription === undefined && _isProtectedRecipeEntry) {
 				setSuccessContent(
 					'Вы зарегистрированы',
 					'Проверяем доступ к выбранному рецепту…',
@@ -222,23 +221,11 @@
 			}
 			var isTrial = subscription && subscription.status === 'trial'
 				&& subscription.trialEndsAt && new Date(subscription.trialEndsAt) > new Date();
-			if (_isProRecipeEntry) {
-				setSuccessContent(
-					'Вы зарегистрированы',
-					isTrial
-						? 'Этот рецепт откроется по подписке. Вам доступны рецепты категории «Пробный» с доступом на 7 дней и все возможности сервиса.'
-						: 'Этот рецепт откроется по подписке. Сейчас пробный доступ не предоставлен — вы всё равно можете посмотреть каталог и вернуться к рецепту.',
-					'К рецепту →', _returnUrl,
-					isTrial ? 'Посмотреть рецепты на 7 дней' : 'Открыть каталог', 'index.html',
-					'Контекст сохранён: на странице рецепта останется понятный путь к подписке.'
-				);
-				return;
-			}
-			if (_isTrialRecipeEntry) {
+			if (_isProtectedRecipeEntry) {
 				setSuccessContent(
 					isTrial ? 'Готово — рецепт открыт' : 'Вы зарегистрированы',
 					isTrial
-						? 'Теперь доступны полный состав, точные количества, все шаги и подсказки для сбалансированной тарелки.'
+						? 'Этот рецепт и все остальные рецепты открыты на 7 дней. В рецепте доступны ингредиенты, все шаги и подсказки для тарелки.'
 						: 'Вернём вас к выбранному рецепту. Доступ к нему зависит от статуса пробного периода.',
 					'К рецепту →', _returnUrl,
 					'Как пользоваться Умной тарелкой', 'index.html?guestTour=1',

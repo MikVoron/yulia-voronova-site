@@ -12,7 +12,7 @@ const read = file => readPlatformSource(platform, file);
 describe('SmartPlate feedback plan 4 contracts', () => {
   it('keeps one shared source for recipe-card access state', () => {
     const shared = read('data-v2.js');
-    expect(shared).toMatch(/recipeCardAccess\(recipe\)[\s\S]*?this\.recipeAccessLevel\(recipe\)[\s\S]*?this\.canViewRecipe\(recipe\)[\s\S]*?this\.recipeAccessLabel\(recipe\)/);
+    expect(shared).toMatch(/recipeCardAccess\(recipe\)[\s\S]*?this\.recipeAccessLevel\(recipe\)[\s\S]*?this\.canViewRecipe\(recipe\)[\s\S]*?badgeLevel/);
     expect(shared).toMatch(/isFreeRecipe\(recipe\)[\s\S]*?this\.recipeAccessLevel\(recipe\) === 'free'/);
 
     for (const file of ['index.html', 'category.html', 'ingredient.html']) {
@@ -28,7 +28,7 @@ describe('SmartPlate feedback plan 4 contracts', () => {
     const category = read('category.html');
     const ingredient = read('ingredient.html');
 
-    expect(shared).toContain("if (level === 'free')  return 'Бесплатно';");
+    expect(shared).toContain("{ free: 'Бесплатно', trial: 'Пробный', pro: 'Подписка' }[badgeLevel]");
     expect(shared).toContain("actionLabel: locked ? 'Условия доступа' : 'Открыть рецепт'");
     expect(index).toContain('hero-search-access');
     expect(index).toContain('${access.actionLabel} →');

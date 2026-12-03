@@ -465,8 +465,7 @@ async function contentRoutes(fastify, options = {}) {
   // Stripping (ingredients, steps, note) применяется по матрице:
   //   guest        → full только для access_level='free'
   //                  закрытым рецептам добавляет безопасный тизер: 3 названия ингредиентов и 1 шаг без фото
-  //   trial        → full для 'free' и 'trial', stripped для 'pro'
-  //   active/admin → full для всех
+  //   trial/active/admin → full для всех
   // См. docs/guest-mode-mvp.md §5A.3
   fastify.get('/content/recipes', async (req) => {
     await optionalAuthenticate(req);
@@ -476,19 +475,16 @@ async function contentRoutes(fastify, options = {}) {
               r.is_free, r.access_level, r.is_seasonal,
               r.kcal, r.protein, r.fat, r.carbs, r.fiber, r.tags, r.photo, r.img_position, r.quote,
               CASE WHEN
-                $1 IN ('active', 'admin')
+                $1 IN ('trial', 'active', 'admin')
                 OR COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'free'
-                OR ($1 = 'trial' AND COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'trial')
               THEN r.ingredients ELSE NULL END AS ingredients,
               CASE WHEN
-                $1 IN ('active', 'admin')
+                $1 IN ('trial', 'active', 'admin')
                 OR COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'free'
-                OR ($1 = 'trial' AND COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'trial')
               THEN r.steps ELSE NULL END AS steps,
               CASE WHEN
-                $1 IN ('active', 'admin')
+                $1 IN ('trial', 'active', 'admin')
                 OR COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'free'
-                OR ($1 = 'trial' AND COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'trial')
               THEN r.note ELSE NULL END AS note,
               CASE WHEN
                 $1 = 'guest'

@@ -286,16 +286,24 @@ const Auth = {
                 this.setAvatar(data.avatar);
             }
             this._syncProfile(data);
+            if (allowGuest) document.body.style.visibility = 'visible';
             if (data.role !== 'admin') this._reportPlatformActivity();
             if (data.role === 'admin') { this._subStatus = 'active'; this.startAutoRefresh(); return true; }
             const sub = data.subscription;
-            if (!sub || !sub.status) { this._subStatus = 'none'; this._showPaywall('no_sub'); return false; }
+            this._hadPaidSubscription = !!sub?.activeUntil;
+            if (!sub || !sub.status) {
+                this._subStatus = 'none';
+                if (!allowGuest) this._showPaywall('no_sub');
+                return false;
+            }
             this._subStatus = sub.status;
             const now = new Date();
             if (sub.status === 'trial' && new Date(sub.trialEndsAt) > now) { this.startAutoRefresh(); return true; }
             if (sub.status === 'active' && new Date(sub.activeUntil) > now) { this.startAutoRefresh(); return true; }
-            const isExpiredTrial = sub.status === 'expired' && !!sub.trialEndsAt && !sub.activeUntil && !sub.trialNotGranted;
-            this._showPaywall(sub.trialNotGranted ? 'trial_not_granted' : (isExpiredTrial ? 'trial_ended' : sub.status)); return false;
+            this._subStatus = 'expired';
+            const isExpiredTrial = !!sub.trialEndsAt && !sub.activeUntil && !sub.trialNotGranted;
+            if (!allowGuest) this._showPaywall(sub.trialNotGranted ? 'trial_not_granted' : (isExpiredTrial ? 'trial_ended' : 'expired'));
+            return false;
         } catch {
             // Fail-close: на сетевой ошибке не давать доступ. localStorage-роль
             // не источник истины — реальный admin переавторизуется и пройдёт.
@@ -319,18 +327,10 @@ const Auth = {
     canViewRecipe(recipe) {
         const level = this.recipeAccessLevel(recipe);
         if (level === 'free') return true;
-        if (level === 'trial') return this.isTrial() || this.hasFullAccess();
-        if (level === 'pro')   return this.hasFullAccess();
+        if (level === 'trial' || level === 'pro') return this.isTrial() || this.hasFullAccess();
         return false;
     },
     // Бейдж для карточки. Возвращает строку или '' если уровень не нужно показывать.
-    recipeAccessLabel(recipe) {
-        const level = this.recipeAccessLevel(recipe);
-        if (level === 'free')  return 'Бесплатно';
-        if (level === 'trial') return 'Пробный';
-        if (level === 'pro')   return 'Подписка';
-        return '';
-    },
     isFreeRecipe(recipe) {
         return this.recipeAccessLevel(recipe) === 'free';
     },
@@ -339,11 +339,12 @@ const Auth = {
     recipeCardAccess(recipe) {
         const level = this.recipeAccessLevel(recipe);
         const locked = !this.canViewRecipe(recipe);
-        const label = this.recipeAccessLabel(recipe);
+        const badgeLevel = this.hasFullAccess() ? null : level === 'free' ? 'free' : this.isGuest() || this.isTrial() ? 'trial' : 'pro';
         return {
             level,
             locked,
-            label,
+            badgeLevel,
+            label: { free: 'Бесплатно', trial: 'Пробный', pro: 'Подписка' }[badgeLevel] || '',
             isFree: level === 'free',
             actionLabel: locked ? 'Условия доступа' : 'Открыть рецепт',
         };
@@ -356,61 +357,24 @@ const Auth = {
         const level = this.recipeAccessLevel(recipe);
         const ret = this._currentReturnUrl();
         if (this.isGuest()) {
-            const isSubscriptionRecipe = level === 'pro';
             return {
-                title: isSubscriptionRecipe
-                    ? 'Откройте полный рецепт'
-                    : 'Откройте полный рецепт',
-                eyebrow: isSubscriptionRecipe ? 'РЕЦЕПТ ПО ПОДПИСКЕ' : 'РЕЦЕПТ С ДОСТУПОМ НА 7 ДНЕЙ',
-                description: isSubscriptionRecipe
-                    ? 'Этот рецепт откроется по подписке. В ней — все ингредиенты, шаги приготовления, список покупок и конструктор тарелки.'
-                    : 'После регистрации откроются ингредиенты, пошаговое приготовление и возможности Умной тарелки.',
-                price: isSubscriptionRecipe ? '190 ₽/мес' : '',
-                priceNote: isSubscriptionRecipe ? 'доступ ко всей базе' : '',
-                btn: isSubscriptionRecipe ? 'Открыть доступ к рецепту' : 'Открыть рецепт бесплатно',
-                href: this._loginUrlForRecipe(level),
-                noteLines: isSubscriptionRecipe
-                    ? [
-                        'После регистрации — 7 дней бесплатно к пробным рецептам. Карту привязывать не нужно.',
-                    ]
-                    : [
-                        '7 дней доступа бесплатно.',
-                        'Карту привязывать не нужно.',
-                    ],
-                trialTitle: '',
-                trialText: isSubscriptionRecipe
-                    ? 'После регистрации — 7 дней бесплатного доступа к пробным рецептам и возможностям сервиса. Все основные шаги приготовления сопровождаются фотографиями, а в некоторых рецептах есть видео процесса. Карту привязывать не нужно.'
-                    : '',
-                trialTextMobile: isSubscriptionRecipe
-                    ? '7 дней бесплатно: все основные шаги с фотографиями, а в некоторых рецептах — видео приготовления. Карту привязывать не нужно.'
-                    : '',
-                trialBtn: isSubscriptionRecipe ? 'Попробовать бесплатно' : '',
-                trialHref: isSubscriptionRecipe ? this._loginUrlForRecipe(level) : '',
-                tariffsHref: 'how-subscription-works.html',
-            };
-        }
-        if (this.isTrial() && level === 'pro') {
-            return {
-                eyebrow: 'РЕЦЕПТ ПО ПОДПИСКЕ',
                 title: 'Откройте полный рецепт',
-                description: 'В подписке — все ингредиенты, шаги приготовления, список покупок и конструктор тарелки.',
-                price: '190 ₽/мес',
-                priceNote: 'доступ ко всей базе',
-                btn: 'Оформить подписку',
-                href: 'cabinet.html?tab=subscription' + (ret ? '&return=' + encodeURIComponent(ret) : ''),
-                tariffsHref: 'how-subscription-works.html',
+                eyebrow: 'РЕЦЕПТ С ДОСТУПОМ НА 7 ДНЕЙ',
+                description: 'После регистрации на 7 дней откроется весь каталог, список покупок и конструктор тарелки.',
+                btn: 'Открыть рецепт бесплатно',
+                href: this._loginUrlForRecipe(level),
+                noteLines: ['Карту привязывать не нужно.'],
+                tariffsHref: 'how-subscription-works.html#plans',
             };
         }
-        // expired / no_sub / error — продлить
         return {
             eyebrow: 'РЕЦЕПТ ПО ПОДПИСКЕ',
             title: 'Откройте полный рецепт',
             description: 'По подписке откроются полный список ингредиентов, пошаговое приготовление, замены продуктов, список покупок и добавление блюда в свою тарелку.',
-            price: '190 ₽/мес',
+            showPrice: true,
             priceNote: 'доступ ко всей базе',
-            btn: 'Продлить подписку',
-            href: 'cabinet.html?tab=subscription' + (ret ? '&return=' + encodeURIComponent(ret) : ''),
-            tariffsHref: 'how-subscription-works.html',
+            btn: this._hadPaidSubscription ? 'Продлить подписку' : 'Оформить подписку',
+            href: 'cabinet.html?tab=subscription&checkout=1' + (ret ? '&return=' + encodeURIComponent(ret) : ''),
         };
     },
     _showPaywall(reason) {
@@ -452,9 +416,9 @@ const Auth = {
                 ? 'К сожалению, Ваша подписка завершилась. Надеюсь, «Умная тарелка» уже стала вашим помощником на кухне. Продлите подписку, чтобы продолжить пользоваться всеми рецептами, списком покупок и конструктором тарелки. Буду рада, если останетесь!'
                 : 'Оформите подписку, чтобы открыть рецепты, списки покупок и конструктор тарелки. После оплаты вы вернётесь на эту страницу.';
             var ret = this._currentReturnUrl();
-            var subHref = 'cabinet.html?tab=subscription' + (ret ? '&return=' + encodeURIComponent(ret) : '');
+            var subHref = 'cabinet.html?tab=subscription&checkout=1' + (ret ? '&return=' + encodeURIComponent(ret) : '');
             actionHtml = '<a class="paywall-btn" href="' + subHref + '">' + (isExpired ? 'Продлить подписку' : 'Оформить подписку') + '</a>';
-            offerHtml = '<div class="paywall-price"><strong id="paywall-monthly-price">190 ₽/мес</strong><span>доступ ко всей базе</span></div>';
+            offerHtml = '<div class="paywall-price" id="paywall-price" style="display:none"><strong id="paywall-monthly-price"></strong><span>доступ ко всей базе</span></div>';
         }
         var policyLink = '<a href="personal-data-processing-policy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a>';
         var offerLink = '<a href="https://voronova.online/public-offer.html" target="_blank" rel="noopener">Оферта</a>';
@@ -468,19 +432,21 @@ const Auth = {
             + offerHtml
             + '<div class="paywall-actions">' + actionHtml
             + '<button class="paywall-btn paywall-btn-secondary" type="button" data-shared-action="switch-account">Войти в другой аккаунт</button></div>'
-            + (isNetworkError ? '' : '<a class="paywall-tariffs" href="how-subscription-works.html">Посмотреть тарифы</a>')
+            + (isNetworkError || isExpired || isTrialEnded ? '' : '<a class="paywall-tariffs" href="how-subscription-works.html">Посмотреть тарифы</a>')
             + legalHtml
             + '</div>';
         document.body.appendChild(overlay);
         const primaryAction = overlay.querySelector('.paywall-btn');
         if (primaryAction) primaryAction.focus();
         if (!isNetworkError) {
-            fetch(API_BASE + '/subscription/early-bird', { credentials: 'include' })
-                .then(function(response) { return response.ok ? response.json() : null; })
+            this.subscriptionPricing()
                 .then(function(data) {
                     const price = Number(data && data.prices && data.prices['1']);
                     const priceEl = document.getElementById('paywall-monthly-price');
-                    if (priceEl && Number.isFinite(price) && price > 0) priceEl.textContent = Math.round(price) + ' ₽/мес';
+                    if (priceEl && Number.isFinite(price) && price > 0) {
+                        priceEl.textContent = Math.round(price) + ' ₽/мес';
+                        priceEl.parentElement.style.display = '';
+                    }
                 })
                 .catch(function() {});
         }
@@ -649,6 +615,12 @@ const Auth = {
         this._refreshTimer = setInterval(() => {
             if (this.isLoggedIn()) this.refreshToken();
         }, 3 * 60 * 1000); // каждые 3 мин
+    },
+    async subscriptionPricing() {
+        if (this.isLoggedIn() && !this.getToken()) await this.refreshToken();
+        const response = await this.api('/subscription/prices');
+        if (!response.ok) throw new Error('Не удалось загрузить цены подписки');
+        return response.json();
     },
     async api(path, options = {}) {
         // Plain objects are JSON payloads; pre-stringified bodies keep working.

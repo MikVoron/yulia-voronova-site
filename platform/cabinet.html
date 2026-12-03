@@ -417,7 +417,9 @@
 		.pay-country-grid--compact .pay-country-price,
 		.pay-country-grid--compact .pay-country-note { display: none; }
 		.pay-country-grid--compact .pay-country-card.selected::after { top: 12px; right: 12px; }
-		.pay-terms-link { display: inline-block; margin-top: 8px; color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+		.pay-terms { margin-top: 8px; }
+		.pay-terms summary { width: fit-content; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; }
+		.pay-terms p { margin: 8px 0 0; max-width: 56ch; }
 		.pay-plan-card.featured {
 			border-color: var(--text); background: #fff;
 		}
@@ -1961,8 +1963,12 @@
 						<div class="pay-wizard-step" id="pay-step-0">
 							<p class="pay-country-intro">Выберите период и страну оплаты. Сумма перевода будет видна до перехода к реквизитам.</p>
 							<p class="pay-country-intro" id="pay-price-status" role="status">Загружаем цены…</p>
+							<p class="pay-country-intro" id="pay-december-offer" hidden></p>
 							<div class="pay-plan-grid" id="pay-plan-grid"></div>
-							<a class="pay-terms-link" href="how-subscription-works.html">Условия подписки</a>
+							<details class="pay-terms">
+								<summary>Условия подписки</summary>
+								<p class="pay-country-intro">Все периоды дают полный доступ. Он открывается после подтверждения оплаты. Продлить подписку можно вручную.</p>
+							</details>
 							<p class="pay-country-intro" style="margin-top:20px">Страна оплаты</p>
 							<div class="pay-country-grid pay-country-grid--compact" role="radiogroup" aria-label="Страна оплаты">
 								<button class="pay-country-card" data-cabinet-action="select-payment-country" data-country="ru" type="button" role="radio" aria-checked="false">
@@ -2335,11 +2341,11 @@
 
 <script src="google-analytics.js?v=20260809"></script>
 <script src="metrika.js?v=20260809"></script>
-<script src="data-v2.js?v=20261202-recipe-navigation"></script>
+<script src="data-v2.js?v=20261203-december-subscription"></script>
 <script src="ingredients.js?v=20261007-pumpkin"></script>
 <script src="header-nav.js?v=20261203-kitchen-nav"></script>
 	<script src="review-badges.js?v=20261120-badge-notice"></script>
-	<script src="cabinet.js?v=20261202-recipe-navigation"></script>
+	<script src="cabinet.js?v=20261203-december-subscription"></script>
 	<script src="review-like-settings.js?v=20261108-likes"></script>
 	<script src="review-reply-settings.js?v=20261115-reply-notifications"></script>
 	<script src="jivo-chat-modal.js?v=20261030-jivo"></script>

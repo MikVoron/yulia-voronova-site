@@ -689,7 +689,7 @@
 				const pillClass = badge === 'active' ? '' : (badge === 'trial' ? ' trial' : ' expired');
 				let label = SUB_LABELS[badge] || 'Нет подписки';
 				if (data.trialNotGranted) label = 'Пробный период не активирован';
-				else if (badge === 'expired' && data.trialEndsAt) label = 'Пробный период завершён';
+				else if (badge === 'expired' && data.trialEndsAt && !data.activeUntil) label = 'Пробный период завершён';
 				let untilStr = '';
 				if (data.activeUntil) {
 					untilStr = new Date(data.activeUntil).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -705,19 +705,16 @@
 					: untilStr
 					? '<div class="sub-active-until">Доступ к рецептам и&nbsp;сайдбару БЖУ — до&nbsp;<b>' + escHtml(untilStr) + '</b></div>'
 					: '';
-				const planText = badge === 'active' ? 'Тариф «Месяц»' : '';
-				const planHtml = planText ? '<span class="sub-plan">' + escHtml(planText) + '</span>' : '';
 				const pricePreviewHtml = badge === 'active' ? '' : subscriptionPricePreviewHtml();
 				const activeSummaryHtml = badge === 'active' && untilStr
 					? '<div class="sub-active-until">Активна до <b>' + escHtml(untilStr) + '</b></div>'
-						+ planHtml
 						+ headlineHtml
 					: '';
 				const defaultSummaryHtml = activeSummaryHtml || (
-					'<div class="sub-status-row"><span class="status-pill' + pillClass + '">' + escHtml(label) + '</span>' + planHtml + '</div>'
+					'<div class="sub-status-row"><span class="status-pill' + pillClass + '">' + escHtml(label) + '</span></div>'
 					+ headlineHtml + untilHtml + pricePreviewHtml
 				);
-				const ctaText = badge === 'active' ? 'Продлить подписку' : 'Оформить подписку';
+				const ctaText = badge === 'active' || data.activeUntil ? 'Продлить подписку' : 'Оформить подписку';
 				const actionsHtml = '<div class="sub-actions-col">'
 					+ '<button type="button" id="sub-renew-btn" class="btn btn-orange sub-action-btn" '
 					+ 'data-cta-default="' + escHtml(ctaText) + '" data-cabinet-action="toggle-pay-section">'
@@ -805,6 +802,7 @@
 		var _selectedPaymentCountry = null;
 
 		function goPayStep(step) {
+			if (step === 1) trackSubscriptionStep('subscription_payment_details');
 			// Update step indicators
 			document.querySelectorAll('.pay-step').forEach(function(el) {
 				var s = parseInt(el.dataset.step);
@@ -824,6 +822,7 @@
 		}
 
 		function selectPlan(months, amount, el) {
+			trackSubscriptionStep('subscription_period_selected');
 			_selectedPlan = { months: months, amount: amount };
 			document.getElementById('pay-amount').value = amount;
 			document.getElementById('pay-transfer-amount').textContent = amount + ' ₽';
@@ -1253,6 +1252,7 @@
 				details.style.animation = 'fadeUp .3s ease both';
 				document.querySelector('.pay-steps').style.display = 'flex';
 				resetPayWizard();
+				if (_currentPrices) trackSubscriptionStep('subscription_offer_view');
 				if (btn) { btn.textContent = 'Скрыть'; btn.className = 'btn btn-ghost'; btn.style.width = '100%'; }
 				if (cardBtn) cardBtn.textContent = 'Скрыть';
 				setTimeout(function () {
@@ -1269,6 +1269,13 @@
 		}
 
 		var _currentPrices = null;
+		const _subscriptionSteps = new Set();
+		function trackSubscriptionStep(step) {
+			if (_subscriptionSteps.has(step)) return;
+			_subscriptionSteps.add(step);
+			window.SmartPlateMetrika?.goal(step);
+			window.SmartPlateGoogleAnalytics?.event(step);
+		}
 
 		function pluralMonths(n) {
 			var abs = Math.abs(n) % 100;
@@ -1282,14 +1289,19 @@
 		async function loadSubscriptionPrices() {
 			const status = document.getElementById('pay-price-status');
 			try {
-				const response = await Auth.api('/subscription/early-bird');
-				if (!response.ok) throw new Error();
-				const { prices } = await response.json();
+				const { prices, offerEndsAt, plannedPrices } = await Auth.subscriptionPricing();
 				if (![1, 3, 12].every(months => Number.isInteger(prices?.[months]) && prices[months] > 0)) throw new Error();
 				_currentPrices = prices;
 				status.hidden = true;
 				renderPlanCards();
 				updateSubscriptionPricePreview();
+				const offer = document.getElementById('pay-december-offer');
+				if (offerEndsAt && plannedPrices) {
+					const planned = [1, 3, 12].map(months => plannedPrices[months].toLocaleString('ru-RU')).join(' / ');
+					offer.textContent = 'Цены в рублях действуют по акции до 31 декабря 2026 года включительно. С 1 января планируем обновить тарифы до ' + planned + ' ₽ за 1, 3 и 12 месяцев.';
+					offer.hidden = false;
+				}
+				if (document.getElementById('pay-details').style.display !== 'none') trackSubscriptionStep('subscription_offer_view');
 			} catch (error) {
 				status.textContent = 'Не удалось загрузить цены подписки. Обновите страницу и попробуйте ещё раз.';
 			}
@@ -1300,9 +1312,10 @@
 			var isActive = await loadSubscription();
 			await loadSubscriptionPrices();
 			_renderReturnBanner();
-			var hasSelectedPeriod = [1, 3, 12].includes(Number(new URLSearchParams(location.search).get('months')));
+			var params = new URLSearchParams(location.search);
+			var hasSelectedPeriod = [1, 3, 12].includes(Number(params.get('months')));
 			// Open an explicit purchase in context without navigating away from the cabinet.
-			if ((!isActive && _getCabReturn()) || hasSelectedPeriod) {
+			if ((!isActive && _getCabReturn()) || hasSelectedPeriod || params.get('checkout') === '1') {
 				if (document.getElementById('pay-details').style.display === 'none') togglePaySection();
 			}
 		});

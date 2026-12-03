@@ -83,11 +83,8 @@ async function getUserTier(userId) {
 // access_level: 'free' | 'trial' | 'pro'  (см. docs/guest-mode-mvp.md §5A.3)
 function userCanSeeRecipe(userTier, accessLevel) {
   if (accessLevel === 'free') return true;
-  if (accessLevel === 'trial') {
+  if (accessLevel === 'trial' || accessLevel === 'pro') {
     return userTier === 'trial' || userTier === 'active' || userTier === 'admin';
-  }
-  if (accessLevel === 'pro') {
-    return userTier === 'active' || userTier === 'admin';
   }
   return false;  // неизвестный уровень — закрыто
 }

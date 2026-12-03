@@ -602,20 +602,12 @@
 			const tagsHtml = Array.isArray(r.tags) && r.tags.length
 				? '<div class="rp-tags">' + r.tags.map(t => '<span class="rp-tag">' + escHtml(tagLabels[t] || t) + '</span>').join('') + '</div>'
 				: '';
-			const trialTextHtml = function(data) {
-				if (!data.trialText) return '';
-				if (!data.trialTextMobile || data.trialTextMobile === data.trialText) {
-					return '<p>' + escHtml(data.trialText) + '</p>';
-				}
-				return '<p class="rp-cta-trial-text rp-cta-trial-text--desktop">' + escHtml(data.trialText) + '</p>'
-					+ '<p class="rp-cta-trial-text rp-cta-trial-text--mobile">' + escHtml(data.trialTextMobile) + '</p>';
-			};
-			const previewAccessLevel = Auth.recipeAccessLevel(r);
 			const isGuestDetailedPreview = Auth.isGuest()
-				&& (previewAccessLevel === 'trial' || previewAccessLevel === 'pro')
 				&& Array.isArray(r.previewIngredients)
 				&& r.previewIngredients.length;
-			const isSubscriptionPreview = previewAccessLevel === 'pro';
+			const tariffsHtml = cta.tariffsHref
+				? '<a class="rp-cta-tariffs" href="' + escHtml(cta.tariffsHref) + '">Посмотреть тарифы</a>'
+				: '';
 
 			if (isGuestDetailedPreview) {
 				const ingredientParts = function(raw) {
@@ -657,39 +649,16 @@
 					: '';
 				const stepsText = stepTotal + ' ' + wordForm(stepTotal, 'шаг', 'шага', 'шагов');
 				const description = quote ? '<p class="rp-preview-description">' + escHtml(quote) + '</p>' : '';
-				const offerCopy = isSubscriptionPreview
-					? (cta.description || 'По подписке откроются полный состав, все шаги, замены продуктов, список покупок и добавление блюда в тарелку.')
-					: 'После регистрации станут доступны все ингредиенты, ' + (stepTotal === 1 ? 'весь ' : 'все ')
+				const offerCopy = 'После регистрации станут доступны все ингредиенты, ' + (stepTotal === 1 ? 'весь ' : 'все ')
 						+ stepsText + ', замены продуктов, список покупок и добавление блюда в тарелку.';
-				const detailedPriceHtml = isSubscriptionPreview && cta.price
-					? '<div class="rp-cta-price"><strong data-recipe-subscription-price>' + escHtml(cta.price) + '</strong>'
-						+ (cta.priceNote ? '<span>' + escHtml(cta.priceNote) + '</span>' : '') + '</div>'
-					: '';
-				const detailedTrialHtml = isSubscriptionPreview && cta.trialTitle
-					? '<div class="rp-cta-trial"><strong>' + escHtml(cta.trialTitle) + '</strong>'
-						+ trialTextHtml(cta)
-						+ (cta.trialBtn ? '<a href="' + escHtml(cta.trialHref || cta.href) + '">' + escHtml(cta.trialBtn) + '</a>' : '')
-						+ '</div>'
-					: '';
-				const detailedTrialNotesHtml = isSubscriptionPreview
-					? ''
-					: '<strong class="rp-preview-trial">7 дней доступа бесплатно</strong>'
+				const detailedTrialNotesHtml = '<strong class="rp-preview-trial">7 дней доступа бесплатно</strong>'
 						+ '<span class="rp-preview-no-card">Карту привязывать не нужно</span>'
 						+ '<a class="rp-preview-login" href="' + escHtml(cta.href) + '">Уже есть аккаунт? Войти</a>';
-				const detailedSubscriptionNoteHtml = isSubscriptionPreview && cta.noteLines && cta.noteLines.length
-					? '<p class="rp-cta-subscription-note">' + escHtml(cta.noteLines[0]) + '</p>'
-					: '';
-				const detailedUnlocksHtml = isSubscriptionPreview
-					? ''
-					: '<div class="rp-preview-unlocks"><p>Полный состав и точные количества</p><p>Все шаги приготовления</p><p>Баланс блюда и список покупок</p></div>';
-				const detailedTariffsHtml = isSubscriptionPreview && cta.tariffsHref
-					? '<a class="rp-cta-tariffs" href="' + escHtml(cta.tariffsHref) + '">Посмотреть тарифы</a>'
-					: '';
 
 				document.getElementById('page-content').innerHTML =
-					'<div class="recipe-preview recipe-preview--guest-trial' + (isSubscriptionPreview ? ' recipe-preview--guest-pro' : '') + '">'
+					'<div class="recipe-preview recipe-preview--guest-trial">'
 						+ '<article class="rp-preview-main">'
-							+ '<div class="rp-preview-kicker">' + (isSubscriptionPreview ? 'Рецепт по подписке' : 'Рецепт с доступом на 7 дней') + '</div>'
+							+ '<div class="rp-preview-kicker">Рецепт с доступом на 7 дней</div>'
 							+ '<h1 class="rp-title">' + escHtml(r.name) + '</h1>'
 							+ description
 							+ photoBlock
@@ -707,43 +676,19 @@
 								+ lockedStepsHtml + '</section>'
 						+ '</article>'
 						+ '<aside class="rp-preview-offer"><div class="rp-preview-offer-inner">'
-							+ '<div class="rp-cta-eyebrow">' + escHtml(isSubscriptionPreview ? (cta.eyebrow || 'Рецепт по подписке') : 'Продолжить приготовление') + '</div>'
+							+ '<div class="rp-cta-eyebrow">Продолжить приготовление</div>'
 							+ '<div class="rp-cta-title">' + escHtml(cta.title) + '</div>'
-							+ detailedPriceHtml
 							+ '<p class="rp-cta-copy">' + escHtml(offerCopy + videoCopy) + '</p>'
-							+ detailedUnlocksHtml
+							+ '<div class="rp-preview-unlocks"><p>Полный состав и точные количества</p><p>Все шаги приготовления</p><p>Баланс блюда и список покупок</p></div>'
 							+ '<a class="rp-cta-btn" href="' + escHtml(cta.href) + '" data-recipe-action="track-registration-cta">' + escHtml(cta.btn) + '</a>'
-							+ detailedSubscriptionNoteHtml
 							+ detailedTrialNotesHtml
-							+ detailedTrialHtml
-							+ detailedTariffsHtml
+							+ tariffsHtml
 						+ '</div></aside>'
 					+ '</div>';
-				if (isSubscriptionPreview && cta.price && typeof Auth.api === 'function') {
-					Auth.api('/subscription/early-bird').then(function(data) {
-						const price = Number(data && data.prices && data.prices['1']);
-						const priceEl = document.querySelector('[data-recipe-subscription-price]');
-						if (priceEl && Number.isFinite(price) && price > 0) priceEl.textContent = Math.round(price) + ' ₽/мес';
-					}).catch(function() {});
-				}
 				return;
 			}
-			const priceHtml = cta.price
-				? '<div class="rp-cta-price"><strong data-recipe-subscription-price>' + escHtml(cta.price) + '</strong>'
-					+ (cta.priceNote ? '<span>' + escHtml(cta.priceNote) + '</span>' : '') + '</div>'
-				: '';
-			const trialHtml = cta.trialTitle
-				? '<div class="rp-cta-trial">'
-					+ '<strong>' + escHtml(cta.trialTitle) + '</strong>'
-					+ trialTextHtml(cta)
-					+ (cta.trialBtn ? '<a href="' + escHtml(cta.trialHref || cta.href) + '">' + escHtml(cta.trialBtn) + '</a>' : '')
-					+ '</div>'
-				: '';
-			const notesHtml = !cta.trialTitle && cta.noteLines && cta.noteLines.length
+			const notesHtml = cta.noteLines && cta.noteLines.length
 				? '<div class="rp-cta-note">' + cta.noteLines.map(function(line) { return '<p>' + escHtml(line) + '</p>'; }).join('') + '</div>'
-				: '';
-			const tariffsHtml = cta.tariffsHref
-				? '<a class="rp-cta-tariffs" href="' + escHtml(cta.tariffsHref) + '">Посмотреть тарифы</a>'
 				: '';
 			const ctaCopy = ((cta.description || '') + videoCopy).trim();
 
@@ -768,19 +713,26 @@
 						(cta.eyebrow ? '<div class="rp-cta-eyebrow">' + escHtml(cta.eyebrow) + '</div>' : '') +
 						'<div class="rp-cta-title">' + escHtml(cta.title) + '</div>' +
 						(ctaCopy ? '<p class="rp-cta-copy">' + escHtml(ctaCopy) + '</p>' : '') +
-						priceHtml +
 						'<a class="rp-cta-btn" href="' + escHtml(cta.href) + '">' + escHtml(cta.btn) + '</a>' +
-						trialHtml +
 						notesHtml +
 						tariffsHtml +
 					'</div>' +
 				'</div>';
 
-			if (cta.price && typeof Auth.api === 'function') {
-				Auth.api('/subscription/early-bird').then(function(data) {
+			if (cta.showPrice) {
+				const action = document.querySelector('.recipe-preview .rp-cta-btn');
+				Auth.subscriptionPricing().then(function(data) {
 					const price = Number(data && data.prices && data.prices['1']);
-					const priceEl = document.querySelector('[data-recipe-subscription-price]');
-					if (priceEl && Number.isFinite(price) && price > 0) priceEl.textContent = Math.round(price) + ' ₽/мес';
+					if (!action?.isConnected || !Number.isInteger(price) || price <= 0) return;
+					const offer = document.createElement('div');
+					offer.className = 'rp-cta-price';
+					const priceLabel = document.createElement('strong');
+					priceLabel.setAttribute('data-recipe-subscription-price', '');
+					priceLabel.textContent = price + ' ₽/мес';
+					const detail = document.createElement('span');
+					detail.textContent = cta.priceNote;
+					offer.append(priceLabel, detail);
+					action.before(offer);
 				}).catch(function() {});
 			}
 		}
@@ -2014,11 +1966,8 @@
 				if (_asIngredient || !Auth.isGuest() || !Auth.isFreeRecipe(r)) return '';
 				const catalogRecipes = Object.values(RECIPES);
 				const freeRecipeCount = catalogRecipes.filter(recipe => Auth.isFreeRecipe(recipe)).length;
-				const trialRecipeCount = catalogRecipes.filter(recipe =>
-					Auth.recipeAccessLevel(recipe) === 'trial'
-				).length;
+				const trialRecipeCount = catalogRecipes.length - freeRecipeCount;
 				if (!trialRecipeCount) return '';
-				const proRecipeCount = catalogRecipes.filter(recipe => Auth.recipeAccessLevel(recipe) === 'pro').length;
 				const recipeCountLabel = count => {
 					const lastTwoDigits = count % 100;
 					const lastDigit = count % 10;
@@ -2036,7 +1985,7 @@
 							<li><strong>${recipeCountLabel(freeRecipeCount)}</strong><span>Бесплатно без регистрации</span></li>
 							<li><strong>+${recipeCountLabel(trialRecipeCount)}</strong><span>На 7 дней после регистрации</span></li>
 						</ul>
-						<p class="rp-cta-copy">В пробный период — ${recipeCountLabel(freeRecipeCount + trialRecipeCount)}.${proRecipeCount ? ` Ещё ${recipeCountLabel(proRecipeCount)} — по подписке.` : ''}</p>
+						<p class="rp-cta-copy">После регистрации на 7 дней откроется весь каталог.</p>
 						<a class="rp-cta-btn" href="${escHtml(Auth._loginUrl())}" data-recipe-action="track-registration-cta">Получить доступ на 7 дней</a>
 						<a class="rp-cta-tariffs" href="category.html">Посмотреть весь каталог →</a>
 						<div class="rp-cta-note"><p>Регистрация по email. После пробного периода подписка — только по вашему желанию.</p></div>
@@ -2311,14 +2260,11 @@
 
 		function renderLockedAddon(item, key, linked) {
 			const cta = linked ? Auth.recipePaywallCta(linked) : null;
-			const isPro = linked && Auth.recipeAccessLevel(linked) === 'pro';
 			const label = !linked ? 'Рецепт недоступен'
-				: isPro ? 'По платной подписке'
-					: Auth.isGuest() ? 'После регистрации' : 'По подписке';
+				: Auth.isGuest() ? 'После регистрации' : 'По подписке';
 			const description = !linked ? 'Этот рецепт сейчас недоступен. Выберите другую добавку.'
-				: Auth.isGuest() && !isPro ? 'Зарегистрируйтесь, чтобы открыть пробный рецепт и добавить его в тарелку.'
-					: Auth.isTrial() ? 'Этот рецепт доступен по платной подписке. В пробный период выбирайте бесплатные и пробные рецепты.'
-						: 'Оформите подписку, чтобы открыть рецепт и добавить его в тарелку. Сейчас можно выбрать доступные добавки.';
+				: Auth.isGuest() ? 'Зарегистрируйтесь, чтобы открыть рецепт на 7 дней и добавить его в тарелку.'
+					: 'Оформите подписку, чтобы открыть рецепт и добавить его в тарелку. Сейчас можно выбрать доступные добавки.';
 			const open = _openAddonAccessKey === key;
 			return `<div class="bal-item bal-item-locked" id="ai-${key}">
 				<button class="bal-item-locked-trigger" id="addon-access-trigger-${key}" type="button" data-recipe-action="toggle-addon-access" data-addon-key="${key}" aria-expanded="${open}" aria-controls="addon-access-${key}">

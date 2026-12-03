@@ -121,6 +121,24 @@ describe('admin payment hardening', () => {
       [paymentId, null]
     );
   });
+
+  it('confirms an existing 540 ₽ payment, extends from the granted date and does not grant old pricing', async () => {
+    const paymentId = 'afbd9441-106c-4706-b646-10cf9c845b50';
+    const activeUntil = new Date(Date.now() + 86400000);
+    mockClientQuery.mockImplementationOnce(async () => ({ rows: [] }))
+      .mockResolvedValueOnce({ rows: [{ user_id: 'customer', amount: '540.00' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'customer' }] })
+      .mockResolvedValueOnce({ rows: [{ status: 'active', active_until: activeUntil }] });
+
+    const res = await app.inject({ method: 'POST', url: '/admin/payments/' + paymentId + '/confirm', payload: { months: 3 } });
+
+    expect(res.statusCode).toBe(200);
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE subscriptions SET status='active', active_until="),
+      ['customer', new Date(activeUntil.getTime() + 90 * 86400000)]
+    );
+    expect(mockClientQuery.mock.calls.some(([sql]) => sql.includes('early_access'))).toBe(false);
+  });
 });
 
 describe('admin list hardening', () => {
