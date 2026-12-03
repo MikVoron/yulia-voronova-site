@@ -255,13 +255,36 @@ body { margin: 0; }
 #belgrade-shop .belgrade-receipt-amount {
   grid-column: 1 / -1; border-top: 1px solid var(--shop-border); padding-top: 10px; font-weight: 700;
 }
-#belgrade-shop .belgrade-telegram-connect:not([hidden]) {
+#belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):not([hidden]) {
   display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 10px;
-  min-height: 44px; min-width: 0; padding: 8px 16px; border-radius: 6px;
-  background: var(--shop-accent); color: #fff; font-weight: 700; text-align: center; text-decoration: none;
+  min-height: 44px; min-width: 0; padding: 8px 16px; border-width: 1px; border-style: solid; border-radius: 6px;
+  font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer;
 }
-#belgrade-shop .belgrade-telegram-connect:hover { background: #a72a06; color: #fff; text-decoration: none; }
-#belgrade-shop .belgrade-telegram-connect:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
+#belgrade-shop .belgrade-order-primary { background: var(--shop-accent); color: #fff; border-color: transparent; }
+#belgrade-shop .belgrade-order-primary:hover { background: #a72a06; }
+#belgrade-shop .belgrade-order-secondary { color: var(--shop-ink); background: var(--shop-paper); border-color: var(--shop-border); }
+#belgrade-shop .belgrade-order-secondary:hover { border-color: var(--shop-accent); }
+#belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
+#belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):disabled { cursor: wait; opacity: .65; }
+#belgrade-shop .belgrade-receipt-links { display: flex; flex-wrap: wrap; gap: 8px; }
+#belgrade-shop :is(.belgrade-copy-fallback, .belgrade-contact-channel select) {
+  width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--shop-border);
+  border-radius: 6px; font: inherit; color: var(--shop-ink); background: var(--shop-paper);
+}
+#belgrade-shop .belgrade-order-page .belgrade-wrap { max-width: 640px; }
+#belgrade-shop .belgrade-order-page .belgrade-nav { justify-content: flex-start; }
+#belgrade-shop .belgrade-order-page main { padding-block: clamp(24px, 6vw, 48px); }
+#belgrade-shop .belgrade-order-page h1 { font-size: clamp(32px, 6vw, 44px); }
+#belgrade-shop .belgrade-order-page h2 { font: 700 17px/1.4 Montserrat, system-ui, sans-serif; }
+#belgrade-shop .belgrade-order-page section:not([hidden]) { display: grid; gap: 14px; margin-block: 18px; }
+#belgrade-shop .belgrade-order-summary, #belgrade-shop .belgrade-order-offer {
+  padding: clamp(14px, 4vw, 22px); border: 1px solid var(--shop-border); border-radius: 8px; background: var(--shop-tint);
+}
+#belgrade-shop .belgrade-order-page dl { display: grid; gap: 10px; margin: 0; }
+#belgrade-shop .belgrade-order-page dl > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+#belgrade-shop .belgrade-order-page dl > [hidden] { display: none; }
+#belgrade-shop .belgrade-order-page dd { margin: 0; font-weight: 700; }
+#belgrade-shop .belgrade-order-page .belgrade-order-feedback:not(:empty) { margin-top: 12px; }
 @media (min-width: 768px) {
   #belgrade-shop .belgrade-cart-heading h2 { font-size: 34px; }
   #belgrade-shop .belgrade-cart-step:not([hidden]) { gap: 12px; }

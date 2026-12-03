@@ -8,15 +8,16 @@ async function productsAllowFulfillment(client, id, fulfillment) {
   return rows.every(product => product[method]);
 }
 
-async function respondToSchedule(client, id, version, chatId, accept) {
-  const { rows: [offer] } = await client.query(`SELECT s.state, s.proposed_by, s.delivery_fee_rsd, s.record_delivery_agreement,
+async function respondToSchedule(client, { id: telegramOrderId = null, chatId = null, trackingToken = null, version, accept }) {
+  const { rows: [offer] } = await client.query(`SELECT o.id, s.state, s.proposed_by, s.delivery_fee_rsd, s.record_delivery_agreement,
       s.fulfillment_date::text, s.fulfillment_time::text, s.fulfillment_time_end::text,
       o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key,
       ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
-    WHERE o.id=$1 AND s.order_version=$2 AND o.telegram_chat_id=$3 FOR UPDATE OF o, s`, [id, version, chatId]);
+    WHERE s.order_version=$2 AND ((o.id=$1 AND o.telegram_chat_id=$3) OR o.tracking_token=$4)
+    FOR UPDATE OF o, s`, [telegramOrderId, version, chatId, trackingToken]);
   if (!offer || offer.status === 'cancelled') return { outcome: 'unavailable', locale: offer?.locale };
-  const { locale } = offer;
+  const { id, locale } = offer;
   if (offer.state !== 'pending') return { outcome: offer.state, locale };
   if (offer.status !== 'pending_confirmation' || offer.version !== version || !offer.upcoming) {
     return { outcome: 'unavailable', locale };
@@ -46,7 +47,7 @@ async function respondToSchedule(client, id, version, chatId, accept) {
       s.fulfillment_date, s.fulfillment_time, s.fulfillment_time_end, $3
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
     WHERE o.id=$1 AND s.order_version=$2`, [id, version, 'schedule_' + outcome]);
-  return { outcome, locale, confirmed: accept };
+  return { outcome, locale, id, confirmed: accept };
 }
 
 module.exports = { productsAllowFulfillment, respondToSchedule };

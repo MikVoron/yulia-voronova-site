@@ -4,6 +4,8 @@ const { checkoutQuote, readConfig } = require('../belgrade-delivery');
 const { findRegisteredAddress, suggestAddresses } = require('../belgrade-addresses');
 const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
+const { respondToSchedule } = require('../belgrade-schedule');
+const { trackingTokenSchema, trackingPath, contactLinks } = require('../belgrade-order-tracking');
 
 const freeDeliveryAtRsd = 5000;
 const addressFields = {
@@ -36,6 +38,7 @@ const orderSchema = {
     name: { type: 'string', minLength: 1, maxLength: 100 },
     email: { type: 'string', minLength: 3, maxLength: 254 },
     phone: { type: 'string', minLength: 6, maxLength: 30 },
+    contactChannel: { enum: ['phone', 'whatsapp', 'viber'] },
     fulfillment: { enum: ['pickup', 'delivery'] },
     address: detailsField,
     deliveryAddress: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
@@ -51,6 +54,7 @@ function normalizeOrder(body) {
   const name = body.name.trim();
   const email = body.email.trim();
   const phone = body.phone.trim().replace(/[\s().-]/g, '');
+  const contactChannel = body.contactChannel ?? 'phone';
   const deliveryAddress = fulfillment === 'delivery' && body.deliveryAddress
     ? Object.fromEntries(['area', 'street', 'house', 'apartment', 'entrance', 'floor', 'comment']
       .map(key => [key, body.deliveryAddress[key]?.trim() ?? ''])) : null;
@@ -64,11 +68,13 @@ function normalizeOrder(body) {
     .sort((a, b) => a.id.localeCompare(b.id));
 
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !/^\+?\d{7,15}$/.test(phone) || (fulfillment === 'delivery' && !address) ||
+      !/^\+?\d{7,15}$/.test(phone) || (contactChannel !== 'phone' && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
+      (fulfillment === 'delivery' && !address) ||
       (deliveryAddress && (!deliveryAddress.area || !deliveryAddress.street || !deliveryAddress.house || !body.deliveryQuoteKey)) ||
       new Set(items.map(item => item.id)).size !== items.length) return null;
 
   return { locale, name, email, phone, fulfillment, address, items, expectedSubtotalRsd: body.expectedSubtotalRsd,
+    ...(contactChannel !== 'phone' && { contactChannel }),
     ...(deliveryAddress && { deliveryAddress, deliveryQuoteKey: body.deliveryQuoteKey }) };
 }
 
@@ -83,6 +89,7 @@ function receipt(order, requestId, config) {
     goodsDiscountRsd: order.goods_discount_rsd,
     deliveryFeeRsd,
     totalRsd: deliveryFeeRsd === null ? null : subtotalRsd + deliveryFeeRsd,
+    trackingPath: trackingPath(order.tracking_token),
     telegramLink: buyerLink(order, requestId, config)
   };
 }
@@ -98,6 +105,7 @@ async function belgradeShopRoutes(fastify, options) {
     throw new Error('Invalid Belgrade address catalog version');
   }
   const config = options.telegramConfig ?? telegramConfig();
+  const contacts = options.contactLinks ?? contactLinks();
   registerTelegramWebhook(fastify, { db, config });
 
   async function calculateDelivery(database, address, subtotal, reserve = false) {
@@ -132,8 +140,67 @@ async function belgradeShopRoutes(fastify, options) {
       }
     }
     return { orderingOpen, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
+      contactChannels: Object.keys(contacts),
       ...(freeDeliveryPromotionThrough && { freeDeliveryPromotionThrough }),
       ...(zonedDelivery && { zonedDelivery: true, addressSuggestions: Boolean(addressImportId) }) };
+  });
+
+  fastify.post('/shop/belgrade/order-status', {
+    bodyLimit: 1024,
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['token'],
+      properties: { token: trackingTokenSchema } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { rows: [order] } = await db.query(`SELECT o.id, o.request_id, o.public_code, o.locale, o.status,
+      o.fulfillment, o.subtotal_rsd, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
+      o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
+      left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
+      (SELECT jsonb_build_object('version', s.order_version, 'date', s.fulfillment_date,
+        'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
+        'deliveryFeeRsd', s.delivery_fee_rsd)
+        FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version
+          AND s.state='pending' AND o.status='pending_confirmation'
+          AND ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now()) AS schedule_offer,
+      o.status='pending_confirmation' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
+        WHERE s.order_id=o.id AND s.order_version=o.version-1 AND s.state='declined') AS waiting_for_new_time
+      FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token]);
+    if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+    const deliveryFeeRsd = order.schedule_offer?.deliveryFeeRsd ??
+      (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
+    return { orderNumber: order.public_code, locale: order.locale, status: order.status,
+      fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
+      deliveryFeeRsd, scheduleOffer: order.schedule_offer, waitingForNewTime: order.waiting_for_new_time,
+      fulfillmentDate: order.fulfillment_date,
+      fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
+      telegramLink: buyerLink(order, order.request_id, config), contacts };
+  });
+
+  fastify.post('/shop/belgrade/order-status/schedule', {
+    bodyLimit: 1024,
+    config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['token', 'version', 'accept'],
+      properties: { token: trackingTokenSchema, version: { type: 'integer', minimum: 1, maximum: 2147483647 },
+        accept: { type: 'boolean' } } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { token, version, accept } = request.body;
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await respondToSchedule(client, { trackingToken: token, version, accept });
+      if (result.confirmed) await enqueue(client, result.id, ['email', 'buyer_telegram']);
+      await client.query('COMMIT');
+      if (result.outcome !== (accept ? 'accepted' : 'declined')) {
+        return reply.code(409).send({ error: 'SCHEDULE_UNAVAILABLE' });
+      }
+      return { outcome: result.outcome };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   });
   fastify.post('/shop/belgrade/address-suggestions', {
     bodyLimit: 2048,
@@ -180,7 +247,7 @@ async function belgradeShopRoutes(fastify, options) {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
       const existing = await client.query(
         `SELECT id, public_code, request_hash, fulfillment, status, subtotal_rsd, delivery_fee_rsd, created_at,
-          goods_discount_rsd, telegram_chat_id, telegram_linked_at FROM belgrade_shop_orders WHERE request_id = $1`,
+          goods_discount_rsd, telegram_chat_id, telegram_linked_at, tracking_token FROM belgrade_shop_orders WHERE request_id = $1`,
         [requestId]
       );
       if (existing.rows.length) {
@@ -189,6 +256,10 @@ async function belgradeShopRoutes(fastify, options) {
           return reply.code(409).send({ error: 'REQUEST_ALREADY_USED' });
         }
         return receipt(existing.rows[0], requestId, config);
+      }
+      if (order.contactChannel && !contacts[order.contactChannel]) {
+        await client.query('ROLLBACK');
+        return reply.code(400).send({ error: 'CONTACT_CHANNEL_UNAVAILABLE' });
       }
 
       // Resolve the route before locking products. The expected subtotal is verified below.
@@ -246,12 +317,12 @@ async function belgradeShopRoutes(fastify, options) {
         const result = await client.query(
           `INSERT INTO belgrade_shop_orders
             (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
-              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
            ON CONFLICT (public_code) DO NOTHING
-           RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, created_at`,
+           RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, created_at, tracking_token`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
-            order.address, subtotal - discount, deliveryFee, discount]
+            order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone']
         );
         [saved] = result.rows;
       }

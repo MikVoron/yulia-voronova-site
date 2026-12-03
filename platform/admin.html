@@ -1931,6 +1931,8 @@
                     <strong data-order-name></strong>
                     <a data-order-phone></a>
                     <a data-order-email></a>
+                    <span data-order-contact-channel hidden></span>
+                    <a data-order-whatsapp target="_blank" rel="noopener noreferrer" hidden>Написать в WhatsApp</a>
                     <a data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Написать в Telegram</a>
                     <span data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
                 </p>
@@ -1938,6 +1940,11 @@
                 <p data-order-total></p>
                 <p data-order-delivery-offer hidden></p>
                 <p data-order-schedule-offer hidden></p>
+                <div class="belgrade-admin-actions" data-order-tracking hidden>
+                    <button class="adm-btn" type="button" data-order-copy>Скопировать ссылку для покупателя</button>
+                    <label hidden>Ссылка для покупателя<input type="url" data-order-link readonly></label>
+                    <span data-order-copy-status role="status"></span>
+                </div>
                 <ul data-order-items></ul>
                 <div class="belgrade-admin-actions" data-courier-controls hidden>
                     <button class="adm-btn" type="button" data-courier-invite>Ссылка для курьера</button>
@@ -1965,7 +1972,7 @@
                     <label>До (если интервал)<input name="fulfillmentTimeEnd" type="time"></label>
                     <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
                     <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
-                    <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время в Telegram</button>
+                    <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время</button>
                     <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
                     <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
                     <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
@@ -2689,7 +2696,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261203-courier-handover"></script>
+<script src="admin-belgrade.js?v=20261203-order-tracking"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

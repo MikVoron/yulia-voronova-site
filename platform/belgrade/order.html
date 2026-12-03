@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Мой заказ · Voronova Kitchen</title>
+  <link rel="stylesheet" href="shop.css?v=20261203-order-tracking">
+  <script src="order.js?v=20261203-order-time" defer></script>
+</head>
+<body id="belgrade-shop">
+  <div class="belgrade-order-page">
+    <header class="belgrade-header">
+      <nav class="belgrade-wrap belgrade-nav">
+        <a class="belgrade-heading" href="/belgrade/">
+          <img class="belgrade-shop-logo" src="kitchen-logo.webp" alt="" width="52" height="52">
+          <span class="belgrade-brand">Voronova <span>Kitchen</span></span>
+        </a>
+      </nav>
+    </header>
+    <main class="belgrade-wrap" data-endpoint="https://api.voronova.online/shop/belgrade/order-status">
+      <h1 data-text="title">Мой заказ</h1>
+      <p class="belgrade-order-feedback" role="status"></p>
+      <button class="belgrade-order-secondary" type="button" data-retry hidden>Обновить</button>
+      <noscript>Для просмотра заказа включите JavaScript. <a href="/belgrade/">Вернуться в каталог</a></noscript>
+      <section class="belgrade-order-offer" aria-labelledby="order-offer-title" hidden>
+        <h2 id="order-offer-title">Время и дата доставки</h2>
+        <strong data-offer-time></strong>
+        <div class="belgrade-receipt-links">
+          <button class="belgrade-order-primary" type="button" data-reply="yes" data-text="accept">Подтвердить</button>
+          <button class="belgrade-order-secondary" type="button" data-reply="no" data-text="decline">Предложить другое</button>
+        </div>
+      </section>
+      <section class="belgrade-order-summary" aria-labelledby="order-reference" hidden>
+        <h2 id="order-reference"></h2>
+        <dl>
+          <div><dt data-text="status">Статус</dt><dd data-status></dd></div>
+          <div><dt data-text="fulfillment">Получение</dt><dd data-fulfillment></dd></div>
+          <div data-scheduled hidden><dt data-text="time">Время по Белграду</dt><dd data-time></dd></div>
+          <div data-fee-row hidden><dt data-text="delivery">Доставка</dt><dd data-fee></dd></div>
+          <div data-total-row><dt data-text="total">Итого</dt><dd data-total></dd></div>
+        </dl>
+        <div class="belgrade-receipt-links">
+          <button type="button" class="belgrade-order-secondary" data-copy-order data-text="copy">Скопировать ссылку</button>
+          <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
+        </div>
+        <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
+      </section>
+      <section class="belgrade-order-help" aria-labelledby="order-help-title" hidden>
+        <h2 id="order-help-title" data-text="help">Вопрос по заказу?</h2>
+        <div class="belgrade-receipt-links">
+          <a class="belgrade-order-secondary" data-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
+          <a class="belgrade-order-secondary" data-viber target="_blank" rel="noopener noreferrer" hidden>Viber</a>
+          <a class="belgrade-order-secondary" href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener noreferrer">Telegram</a>
+          <a class="belgrade-order-secondary" data-email href="mailto:hello@voronova.online" data-text="email">Почта</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

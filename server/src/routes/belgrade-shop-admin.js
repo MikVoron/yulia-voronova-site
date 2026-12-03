@@ -1,10 +1,11 @@
 const { requireAdmin } = require('../middleware');
-const { enqueue, telegramConfig } = require('../belgrade-notifications');
+const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
+const { trackingUrl } = require('../belgrade-order-tracking');
 
 const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
 const statuses = ['pending_confirmation', 'confirmed', 'completed', 'cancelled'];
@@ -163,15 +164,13 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { status, before, order } = request.query;
-    const result = await db.query(`SELECT ${orderColumns},
+    const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
       (SELECT jsonb_build_object(
         'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
           OR ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') <= now()) THEN 'expired'
-          WHEN s.state='pending' AND n.state IN ('failed', 'uncertain', 'skipped') THEN n.state ELSE s.state END,
-        'sent', n.state='sent')
-        FROM belgrade_shop_schedule_offers s LEFT JOIN belgrade_shop_notifications n
-          ON n.order_id=s.order_id AND n.order_version=s.order_version AND n.channel='buyer_telegram'
+          ELSE s.state END)
+        FROM belgrade_shop_schedule_offers s
         WHERE s.order_id=o.id ORDER BY s.order_version DESC LIMIT 1) AS "scheduleOffer",
       EXISTS (SELECT 1 FROM belgrade_shop_couriers c WHERE c.order_id=o.id AND c.courier_chat_id IS NOT NULL) AS "courierAssigned",
       (SELECT c.handover_reported_at FROM belgrade_shop_couriers c WHERE c.order_id=o.id) AS "courierReportedAt"
@@ -187,8 +186,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const byOrder = new Map(orders.map(order => [order.orderNumber, []]));
     for (const line of lines.rows) byOrder.get(line.orderNumber).push(line);
     return {
-      orders: orders.map(order => ({ ...order, needsDeliveryFee: needsDeliveryFee(order),
-        canOfferSchedule: config.buyerEnabled && order.telegramLinked, canInviteCourier: config.buyerEnabled,
+      orders: orders.map(({ trackingToken, ...order }) => ({ ...order, needsDeliveryFee: needsDeliveryFee(order),
+        trackingUrl: trackingUrl(trackingToken), canInviteCourier: config.buyerEnabled,
         items: byOrder.get(order.orderNumber) })),
       next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
     };
@@ -308,10 +307,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       }
       if (!['pending_confirmation', 'confirmed'].includes(order.status) ||
           (action === 'complete' && order.status !== 'confirmed')) return await reject(409, 'INVALID_STATUS');
-      if (action === 'offer_schedule') {
-        if (order.status !== 'pending_confirmation') return await reject(409, 'INVALID_STATUS');
-        if (!config.buyerEnabled || !order.telegramLinked) return await reject(409, 'SCHEDULE_TELEGRAM_REQUIRED');
-      }
+      if (action === 'offer_schedule' && order.status !== 'pending_confirmation') return await reject(409, 'INVALID_STATUS');
       if (['confirm', 'complete', 'offer_schedule'].includes(action) &&
           !await productsAllowFulfillment(client, id, order.fulfillment)) {
         return await reject(409, 'PRODUCT_FULFILLMENT_UNAVAILABLE');
@@ -347,9 +343,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         await client.query(`INSERT INTO belgrade_shop_schedule_offers
           (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd, record_delivery_agreement)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement]);
-        await client.query(`INSERT INTO belgrade_shop_notifications
-          (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
-          VALUES ($1,$2,'buyer_telegram','pending_confirmation',$3,$4,$5,$6,'schedule_offer')`, [id, updated.version, fee, date, time, timeEnd]);
+        await enqueueScheduleOffer(client, id, config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email']);
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version };
       }

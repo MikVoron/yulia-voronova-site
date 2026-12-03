@@ -13,6 +13,8 @@ const { createAdminRouteGuard } = require('../src/admin-route-guard');
 const { buyerLink, createDispatcher, registerTelegramWebhook } = require('../src/belgrade-notifications');
 const { closeCourierTracking } = require('../src/belgrade-courier');
 const registerAdmin = require('../src/routes/belgrade-shop-admin');
+const registerShop = require('../src/routes/belgrade-shop');
+const { contactLinks } = require('../src/belgrade-order-tracking');
 
 const pg = new PGlite();
 const query = (sql, params) => pg.query(sql, params);
@@ -23,7 +25,7 @@ const send = vi.fn(async () => ({ message_id: 100 }));
 const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
 const ordersPath = '/admin/shop/belgrade/orders';
 const webhookPath = '/shop/belgrade/telegram/webhook';
-let adminHeaders, app, updateId = 0;
+let adminHeaders, app, buyerApp, updateId = 0;
 
 beforeAll(async () => {
   await pg.exec('CREATE ROLE smartplate');
@@ -43,6 +45,9 @@ beforeAll(async () => {
   await app.register(registerAdmin, { database: db, telegramConfig: config });
   registerTelegramWebhook(app, { db, config, send });
   await app.ready();
+  buyerApp = Fastify();
+  await buyerApp.register(registerShop, { database: db, enabled: true, telegramConfig: config, contactLinks: contactLinks({}) });
+  await buyerApp.ready();
 });
 
 beforeEach(async () => {
@@ -52,6 +57,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await app?.close();
+  await buyerApp?.close();
   await pg.close();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -71,6 +77,64 @@ function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
 
+it('returns the same private link on checkout retry and saves the preferred chat', async () => {
+  const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE published AND orderable AND pickup_allowed LIMIT 1');
+  const payload = { requestId: randomUUID(), locale: 'ru', name: 'Customer', email: 'buyer@example.com',
+    phone: '+381600000000', fulfillment: 'pickup', contactConsent: true, contactChannel: 'viber',
+    expectedSubtotalRsd: product.unit_price_rsd, items: [{ id: product.id, quantity: 1 }] };
+  const submit = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload });
+  const created = await submit();
+  expect(created.statusCode).toBe(201);
+  const { orderNumber, trackingPath } = created.json();
+  const token = trackingPath.split('#')[1];
+  expect(token).not.toBe(payload.requestId);
+  expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath });
+  const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
+  expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/380631666403', viber: 'https://viber.me/380631666403' } });
+  const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
+  expect(listed.json().orders[0]).toMatchObject({
+    publicCode: orderNumber, contactChannel: 'viber', trackingUrl: 'https://plate.voronova.online' + trackingPath
+  });
+});
+
+it('lets a guest view and confirm a proposed time without linking a Telegram account', async () => {
+  const guest = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null });
+  const view = token => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
+  const respond = (version, accept) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
+    payload: { token: guest.tracking_token, version, accept } });
+  const propose = version => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action: 'offer_schedule', version,
+      fulfillmentDate: '2099-06-15', fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' } });
+
+  const receipt = await view(guest.tracking_token);
+  expect(receipt.statusCode).toBe(200);
+  expect(receipt.headers['cache-control']).toBe('private, no-store');
+  expect(receipt.json()).toMatchObject({ orderNumber: guest.public_code, totalRsd: 400, scheduleOffer: null });
+  for (const key of ['name', 'email', 'phone', 'address', 'trackingToken', 'requestId']) expect(receipt.json()).not.toHaveProperty(key);
+  expect((await view(randomUUID())).statusCode).toBe(404);
+
+  const first = await propose(1);
+  expect(first.statusCode).toBe(200);
+  const version = first.json().version;
+  expect((await view(guest.tracking_token)).json().scheduleOffer).toMatchObject({ version, start: '12:00', end: '14:00' });
+  const sendEmail = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email'], sendEmail, sendTelegram: send });
+  await dispatch();
+  expect(sendEmail.mock.calls[0]?.[5]).toMatch(new RegExp('/belgrade/order.html#' + guest.tracking_token + '$'));
+
+  expect((await respond(version, false)).json()).toEqual({ outcome: 'declined' });
+  expect((await view(guest.tracking_token)).json()).toMatchObject({ waitingForNewTime: true, scheduleOffer: null });
+  expect((await respond(version, true)).statusCode).toBe(409);
+  const second = await propose(version + 1);
+  expect(second.statusCode).toBe(200);
+  const currentVersion = second.json().version;
+  expect((await respond(currentVersion, true)).json()).toEqual({ outcome: 'accepted' });
+  expect((await respond(currentVersion, true)).json()).toEqual({ outcome: 'accepted' });
+  expect((await view(guest.tracking_token)).json()).toMatchObject({
+    status: 'confirmed', fulfillmentDate: '2099-06-15', fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00', scheduleOffer: null
+  });
+});
+
 function hook(payload, secret = config.secret) {
   return app.inject({ method: 'POST', url: webhookPath, headers: { 'x-telegram-bot-api-secret-token': secret },
     payload: { update_id: ++updateId, ...payload } });
@@ -79,6 +143,21 @@ function hook(payload, secret = config.secret) {
 const chat = id => ({ type: 'private', id });
 const incoming = (id, data) => ({ chat: chat(id), from: { id }, ...data });
 const join = (id, link) => hook({ message: incoming(id, { text: '/start ' + new URL(link).searchParams.get('start') }) });
+
+it('sends the current time offer when the buyer connects Telegram after the offer', async () => {
+  const guest = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null });
+  const proposed = await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,
+    payload: { action: 'offer_schedule', version: guest.version, fulfillmentDate: '2099-06-15',
+      fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' } });
+  expect(proposed.statusCode).toBe(200);
+  expect((await join(301, buyerLink(guest, guest.request_id, config))).statusCode).toBe(200);
+  const { rows } = await query('SELECT channel, event_kind FROM belgrade_shop_notifications ' +
+    'WHERE order_id=$1 AND order_version=$2 ORDER BY channel', [guest.id, proposed.json().version]);
+  expect(rows).toEqual([
+    { channel: 'buyer_telegram', event_kind: 'schedule_offer' },
+    { channel: 'email', event_kind: 'schedule_offer' }
+  ]);
+});
 const button = (id, action, orderId, fromId = id) => hook({ callback_query: {
   id: 'click', from: { id: fromId }, message: { chat: chat(id) }, data: 'bgcourier:' + action + ':' + orderId
 } });

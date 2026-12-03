@@ -688,7 +688,7 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
   return send(to, subject, wrapService(body), { messageId: '<review-reply-' + notificationId + '@voronova.online>' });
 }
 
-function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru') {
+function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl) {
   const help = {
     ru: ['Нужна помощь?', 'Написать в Telegram', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин'],
     'sr-Latn': ['Potrebna vam je pomoć?', 'Pišite nam na Telegramu', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
@@ -700,7 +700,9 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru') {
     '<a href="mailto:hello@voronova.online">hello@voronova.online</a><br>' +
     '<a href="tel:+380631666403">+380 63 1666 403</a><br>' +
     '<a href="https://t.me/+380631666403">' + telegramLabel + '</a>');
-  const body = heading(escHtml(subject)) + lines.map(line => paragraph(escHtml(line))).join('') + contacts;
+  const orderLabel = { ru: 'Мой заказ', 'sr-Latn': 'Moja porudžbina', en: 'My order' }[locale];
+  const orderLink = orderUrl ? paragraph('<a href="' + escHtml(orderUrl) + '">' + orderLabel + '</a>') : '';
+  const body = heading(escHtml(subject)) + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
   return send(to, subject, wrap(body, null, false, false, '', { name, city, linkText, locale, preheader: lines[0] ?? subject }), {
     from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
     replyTo: 'hello@voronova.online', messageId: '<belgrade-order-' + id + '@voronova.online>'

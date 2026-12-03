@@ -127,7 +127,13 @@
       "checkoutSavedTitle": "Заказ получен",
       "checkoutOrderNumber": "Ваш заказ № {number}",
       "checkoutSaved": "Ваш заказ ожидает подтверждения.",
-      "checkoutTelegram": "Отслеживать заказ в Telegram",
+      "checkoutTelegram": "Уведомления в Telegram",
+      "checkoutMyOrder": "Мой заказ",
+      "checkoutCopyOrder": "Скопировать ссылку",
+      "checkoutOrderCopied": "Ссылка скопирована.",
+      "checkoutContactChannel": "Как с вами связаться?",
+      "checkoutContactPhone": "Позвонить",
+      "checkoutInternationalPhone": "Введите номер с кодом страны, начиная с +.",
       "stockAvailable": "В наличии",
       "stockLastPack": "Осталась 1 упаковка",
       "stockPacks": { "one": "упаковка", "few": "упаковки", "other": "упаковок" },
@@ -289,7 +295,13 @@
       "checkoutSavedTitle": "Porudžbina je primljena",
       "checkoutOrderNumber": "Vaša porudžbina br. {number}",
       "checkoutSaved": "Vaša porudžbina čeka potvrdu.",
-      "checkoutTelegram": "Primajte status porudžbine na Telegramu",
+      "checkoutTelegram": "Obaveštenja na Telegramu",
+      "checkoutMyOrder": "Moja porudžbina",
+      "checkoutCopyOrder": "Kopiraj link",
+      "checkoutOrderCopied": "Link je kopiran.",
+      "checkoutContactChannel": "Kako da vas kontaktiramo?",
+      "checkoutContactPhone": "Telefonski poziv",
+      "checkoutInternationalPhone": "Unesite broj sa pozivnim brojem zemlje, počevši znakom +.",
       "stockAvailable": "Na stanju",
       "stockLastPack": "Preostalo je 1 pakovanje",
       "stockPacks": { "one": "pakovanje", "few": "pakovanja", "other": "pakovanja" },
@@ -445,7 +457,13 @@
       "checkoutSavedTitle": "Order received",
       "checkoutOrderNumber": "Your order #{number}",
       "checkoutSaved": "Your order is awaiting confirmation.",
-      "checkoutTelegram": "Get order updates on Telegram",
+      "checkoutTelegram": "Telegram updates",
+      "checkoutMyOrder": "My order",
+      "checkoutCopyOrder": "Copy link",
+      "checkoutOrderCopied": "Link copied.",
+      "checkoutContactChannel": "How should we contact you?",
+      "checkoutContactPhone": "Phone call",
+      "checkoutInternationalPhone": "Enter a phone number with its country code, starting with +.",
       "productDraft": "Draft · Made to order after publication",
       "fulfillmentUnavailable": "These items have no delivery or pickup option in common. Order them separately.",
       "pickupOnlyCart": "Only pickup is available for this cart.",
@@ -721,6 +739,11 @@
     const receiptNumber = confirmation.querySelector('.belgrade-receipt-number');
     const receiptAmount = confirmation.querySelector('.belgrade-receipt-amount');
     const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
+    const orderLink = confirmation.querySelector('.belgrade-my-order');
+    const copyOrder = confirmation.querySelector('.belgrade-copy-order');
+    const copyFeedback = confirmation.querySelector('.belgrade-copy-feedback');
+    const copyFallback = confirmation.querySelector('.belgrade-copy-fallback');
+    const contactChannel = checkout.elements.contactChannel;
     const quantities = new Map();
     const addressFields = ['area', 'street', 'house'].map(part => ({
       part, input: checkout.elements['delivery' + part[0].toUpperCase() + part.slice(1)]
@@ -1036,6 +1059,12 @@
       confirmation.hidden = !successfulOrder;
       cartTitle.textContent = successfulOrder ? text.checkoutSavedTitle : text.cart;
       const link = successfulOrder?.telegramLink ?? '';
+      const trackingPath = successfulOrder?.trackingPath ?? '';
+      orderLink.hidden = copyOrder.hidden = !/^\/belgrade\/order\.html#[0-9a-f-]{36}$/.test(trackingPath);
+      if (orderLink.hidden) {
+        orderLink.removeAttribute('href');
+        copyFeedback.hidden = copyFallback.hidden = true;
+      } else orderLink.href = trackingPath;
       telegramLink.hidden = !/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(link);
       if (telegramLink.hidden) telegramLink.removeAttribute('href');
       else telegramLink.href = link;
@@ -1067,6 +1096,12 @@
         zonedDelivery = result.zonedDelivery === true && Boolean(zonedAddress && retryQuote);
         freeDeliveryPromotionThrough = zonedDelivery && orderingOpen ? result.freeDeliveryPromotionThrough ?? null : null;
         addressSuggestions = zonedDelivery && result.addressSuggestions === true;
+        const channels = Array.isArray(result.contactChannels) ? result.contactChannels : [];
+        for (const option of [...contactChannel.options].slice(1)) {
+          option.disabled = option.hidden = !channels.includes(option.value);
+        }
+        if (contactChannel.selectedOptions[0]?.disabled) contactChannel.value = 'phone';
+        contactChannel.closest('label').hidden = ![...contactChannel.options].slice(1).some(option => !option.disabled);
         if (Number.isInteger(result.freeDeliveryAtRsd)) freeDeliveryAt = result.freeDeliveryAtRsd;
         goodsDiscount = result.goodsDiscount ?? null;
         const byId = new Map(result.products.map(product => [product.id, product]));
@@ -1134,6 +1169,18 @@
     dialog.addEventListener('close', clearSuggestions);
     retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
     checkout.addEventListener('change', render);
+    copyOrder.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(orderLink.href);
+        copyFeedback.textContent = copy[document.documentElement.lang].checkoutOrderCopied;
+        copyFeedback.hidden = false;
+      } catch {
+        copyFallback.hidden = false;
+        copyFallback.value = orderLink.href;
+        copyFallback.setAttribute('aria-label', copyOrder.textContent);
+        copyFallback.select();
+      }
+    });
     back.addEventListener('click', () => showStep(step - 1));
     next.addEventListener('click', advance);
     checkout.addEventListener('submit', async event => {
@@ -1142,6 +1189,13 @@
       if (step !== 3) return;
       if (submitting || !orderingOpen || !quantities.size || submit.disabled) return;
       if (![...stepPanels[2].querySelectorAll('input')].every(field => field.reportValidity())) return;
+      const phone = checkout.elements.phone;
+      if (contactChannel.value !== 'phone' && !/^\+[1-9]\d{6,14}$/.test(phone.value.replace(/[\s().-]/g, ''))) {
+        phone.setCustomValidity(copy[document.documentElement.lang].checkoutInternationalPhone);
+        phone.reportValidity();
+        phone.setCustomValidity('');
+        return;
+      }
       const fields = new FormData(checkout);
       const useQuote = zonedDelivery && fields.get('fulfillment') === 'delivery';
       const order = {
@@ -1151,6 +1205,7 @@
         name: fields.get('name'),
         email: fields.get('email'),
         phone: fields.get('phone'),
+        ...(contactChannel.value !== 'phone' && { contactChannel: contactChannel.value }),
         fulfillment: fields.get('fulfillment'),
         address: fields.get('address') ?? undefined,
         ...(useQuote && { deliveryAddress: addressData(), deliveryQuoteKey: quote?.key }),

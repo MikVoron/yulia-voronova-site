@@ -241,6 +241,34 @@
         email.href = 'mailto:' + encodeURIComponent(order.email).replace('%40', '@') +
             '?subject=' + encodeURIComponent('Заказ №' + reference);
         email.textContent = 'Написать: ' + order.email;
+        const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber' }[order.contactChannel];
+        if (preferredContact) {
+            const contact = article.querySelector('[data-order-contact-channel]');
+            contact.textContent = 'Предпочитает ' + preferredContact;
+            contact.hidden = false;
+        }
+        if (order.trackingUrl) {
+            const tracking = article.querySelector('[data-order-tracking]');
+            const field = tracking.querySelector('[data-order-link]');
+            tracking.hidden = false;
+            tracking.querySelector('[data-order-copy]').addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(order.trackingUrl);
+                    tracking.querySelector('[data-order-copy-status]').textContent = 'Ссылка скопирована.';
+                } catch {
+                    field.parentElement.hidden = false;
+                    field.value = order.trackingUrl;
+                    field.select();
+                }
+            });
+        }
+        if (order.contactChannel === 'whatsapp' && /^\+[1-9]\d{6,14}$/.test(order.phone)) {
+            const whatsapp = article.querySelector('[data-order-whatsapp]');
+            const label = { ru: 'Заказ №', 'sr-Latn': 'Porudžbina br. ', en: 'Order #' }[order.locale] ?? 'Заказ №';
+            const message = [label + reference, order.trackingUrl].filter(Boolean).join('\n');
+            whatsapp.href = 'https://wa.me/' + order.phone.slice(1) + '?text=' + encodeURIComponent(message);
+            whatsapp.hidden = false;
+        }
         if (order.telegramLinked) {
             if (/^[A-Za-z0-9_]{5,32}$/.test(order.telegramUsername ?? '')) {
                 const telegram = article.querySelector('[data-order-telegram]');
@@ -268,15 +296,12 @@
                 ' · итог ' + formatPrice(order.subtotalRsd + order.deliveryOfferRsd);
         }
         if (order.scheduleOffer && order.status === 'pending_confirmation') {
-            const { state, sent, date, start, end } = order.scheduleOffer;
+            const { state, date, start, end } = order.scheduleOffer;
             const offer = article.querySelector('[data-order-schedule-offer]');
             const status = {
-                pending: sent ? 'Покупателю предложено время в Telegram' : 'Предложение времени в очереди Telegram',
+                pending: 'Ожидает ответа покупателя',
                 declined: 'Покупатель просит другое время',
-                expired: 'Предыдущее предложение больше не действует',
-                failed: 'Telegram не доставил предложение',
-                uncertain: 'Доставка предложения в Telegram не подтверждена',
-                skipped: 'Предложение в Telegram не отправлено'
+                expired: 'Предыдущее предложение больше не действует'
             }[state];
             if (status) {
                 offer.hidden = false;
@@ -335,7 +360,7 @@
         }
         form.querySelector('[value="complete"]').hidden = order.status !== 'confirmed';
         form.querySelector('[value="offer_schedule"]').hidden =
-            order.status !== 'pending_confirmation' || !order.canOfferSchedule || (manual && !hasOffer);
+            order.status !== 'pending_confirmation' || (manual && !hasOffer);
         confirm.textContent = order.status === 'confirmed'
             ? 'Сохранить условия' : 'Подтвердить вручную';
         form.addEventListener('submit', async event => {
@@ -372,7 +397,7 @@
             try {
                 const saved = await api(endpoint + '/' + encodeURIComponent(order.orderNumber), { method: 'PUT', body });
                 if (!saved) throw new Error('SESSION_REQUIRED');
-                const notice = action === 'offer_schedule' ? 'Предложение времени добавлено в очередь Telegram.' :
+                const notice = action === 'offer_schedule' ? 'Предложение времени доступно по ссылке на заказ.' :
                     action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
                     'Заказ №' + reference + ' обновлён.';
                 await loadPage(false, notice);

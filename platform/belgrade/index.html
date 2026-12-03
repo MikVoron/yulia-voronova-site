@@ -46,8 +46,8 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261203-address-popup">
-  <script src="shop.js?v=20261203-address-popup" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261203-order-tracking">
+  <script src="shop.js?v=20261203-order-tracking" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -490,6 +490,13 @@
             <label><span data-copy="checkoutName">Имя</span><input name="name" autocomplete="name" maxlength="100" required></label>
             <label><span data-copy="checkoutEmail">Email</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
             <label><span data-copy="checkoutPhone">Телефон</span><input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label>
+            <label class="belgrade-contact-channel" hidden><span data-copy="checkoutContactChannel">Как с вами связаться?</span>
+              <select name="contactChannel">
+                <option value="phone" data-copy="checkoutContactPhone">Позвонить</option>
+                <option value="whatsapp" hidden>WhatsApp</option>
+                <option value="viber" hidden>Viber</option>
+              </select>
+            </label>
             <label class="belgrade-checkout-consent"><input name="contactConsent" type="checkbox" required><span data-copy="checkoutConsent">Согласен на использование моих контактных данных для обработки заказа.</span></label>
           </section>
         </form>
@@ -502,9 +509,15 @@
             </div>
             <p class="belgrade-receipt-amount"></p>
           </div>
-          <a class="belgrade-telegram-connect" target="_blank" rel="noopener noreferrer" hidden>
+          <a class="belgrade-order-primary belgrade-my-order" hidden><span data-copy="checkoutMyOrder">Мой заказ</span><span aria-hidden="true">→</span></a>
+          <div class="belgrade-receipt-links">
+            <button type="button" class="belgrade-order-secondary belgrade-copy-order" data-copy="checkoutCopyOrder" hidden>Скопировать ссылку</button>
+            <a class="belgrade-order-secondary belgrade-telegram-connect" target="_blank" rel="noopener noreferrer" hidden>
             <span data-copy="checkoutTelegram">Отслеживать заказ в Telegram</span><span aria-hidden="true">↗</span>
-          </a>
+            </a>
+          </div>
+          <p class="belgrade-copy-feedback" role="status" hidden></p>
+          <input class="belgrade-copy-fallback" type="url" readonly aria-label="Ссылка на заказ" hidden>
         </section>
       </div>
       <footer class="belgrade-cart-footer" hidden>

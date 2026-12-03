@@ -1,5 +1,6 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule } = require('./belgrade-schedule');
+const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 
 const copy = {
@@ -97,6 +98,18 @@ async function enqueue(client, orderId, channels) {
     ON CONFLICT DO NOTHING`, [orderId, channels]);
 }
 
+async function enqueueScheduleOffer(client, orderId, channels) {
+  const result = await client.query(`INSERT INTO belgrade_shop_notifications
+      (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
+    SELECT o.id, o.version, channel, o.status, s.delivery_fee_rsd, s.fulfillment_date, s.fulfillment_time, s.fulfillment_time_end, 'schedule_offer'
+    FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND s.order_version=o.version
+    CROSS JOIN unnest($2::text[]) AS channel
+    WHERE o.id=$1 AND o.status='pending_confirmation' AND s.state='pending'
+      AND ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now()
+    ON CONFLICT DO NOTHING`, [orderId, channels]);
+  return result.rowCount > 0;
+}
+
 function signature(orderId, requestId, secret) {
   return createHmac('sha256', secret).update('belgrade-order:' + orderId + ':' + requestId).digest('base64url');
 }
@@ -150,7 +163,9 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
       if (order && equalSecret(supplied, signature(order.id, order.request_id, config.secret))) {
         await client.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = $2, telegram_username = $3,
           telegram_linked_at = now() WHERE id = $1`, [order.id, chatId, username]);
-        await enqueue(client, order.id, ['buyer_telegram']);
+        if (!await enqueueScheduleOffer(client, order.id, ['buyer_telegram'])) {
+          await enqueue(client, order.id, ['buyer_telegram']);
+        }
       }
       await client.query('COMMIT');
       return { ok: true };
@@ -175,7 +190,7 @@ async function scheduleCallback(db, callback) {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      result = await respondToSchedule(client, id, version, String(chat.id), action === 'yes');
+      result = await respondToSchedule(client, { id, version, chatId: String(chat.id), accept: action === 'yes' });
       if (result.confirmed) await enqueue(client, id, ['email', 'buyer_telegram']);
       await client.query('COMMIT');
     } catch (error) {
@@ -274,6 +289,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         o.version AS current_version, o.status AS current_status,
         ((n.fulfillment_date + n.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming,
         o.public_code, o.email, o.locale, o.fulfillment, o.subtotal_rsd, o.delivery_fee_source, o.telegram_chat_id::text,
+        o.tracking_token,
         o.delivery_address, o.delivery_zone_name, o.delivery_visit,
         (SELECT jsonb_agg(jsonb_build_object('names', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
           FROM belgrade_shop_order_lines l WHERE l.order_id=o.id AND l.product_names IS NOT NULL) AS product_lines`, [channels, lease]);
@@ -282,8 +298,13 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
       let state = 'sent';
       try {
         if (row.channel === 'email') {
-          const { title, lines } = customerMessage(row);
-          await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version, row.locale);
+          if (row.event_kind === 'schedule_offer' && (row.current_version !== row.order_version ||
+              row.current_status !== 'pending_confirmation' || !row.upcoming)) {
+            state = 'skipped';
+          } else {
+            const { title, lines } = customerMessage(row);
+            await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version, row.locale, trackingUrl(row.tracking_token));
+          }
         } else if (row.channel === 'admin_courier_telegram') {
           await sendTelegram(adminChat, [
             'Заказ №' + row.public_code,
@@ -316,7 +337,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
             const { title, lines } = customerMessage(row);
             const text = copy[row.locale];
             const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
-            await sendTelegram(row.telegram_chat_id, [title, ...lines].join('\n'), { inline_keyboard: [[
+            await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token)].join('\n'), { inline_keyboard: [[
               { text: text.scheduleYes, callback_data: callbackData('yes') },
               { text: text.scheduleNo, callback_data: callbackData('no') }
             ]] });
@@ -324,7 +345,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         } else if (row.telegram_chat_id) {
           const { title, lines } = customerMessage(row);
           const closing = row.event_kind === 'delivery_offer' ? copy[row.locale].offerContact : copy[row.locale].telegramClosing[row.order_status];
-          await sendTelegram(row.telegram_chat_id, [title, ...lines, '', closing].join('\n'));
+          await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token), '', closing].join('\n'));
         } else state = 'skipped';
       } catch (error) {
         state = deliveryFailure(error);
@@ -369,4 +390,5 @@ function startBelgradeNotifications(app) {
   void tick();
 }
 
-module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, createDispatcher, startBelgradeNotifications, telegramSend };
+module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleOffer,
+  createDispatcher, startBelgradeNotifications, telegramSend };
