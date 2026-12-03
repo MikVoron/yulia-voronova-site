@@ -48,7 +48,7 @@
         pickers.set(root,state);
         root.innerHTML='<div class="review-photo-picker"><button type="button" class="review-photo-button" data-photo-action="choose">Добавить фото блюда</button>'
             +'<input class="review-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple hidden>'
-            +'<p class="review-photo-hint">До 3 фото. Размер уменьшим автоматически. После проверки фото будут видны другим пользователям.</p>'
+            +'<p class="review-photo-hint">'+esc(root.dataset.photoHint || 'До 3 фото. Размер уменьшим автоматически. После проверки фото будут видны другим пользователям.')+'</p>'
             +'<div class="review-photo-selected"></div><p class="review-photo-status" role="status" aria-live="polite"></p>'
             +(root.dataset.standalone ? '<button type="button" class="review-photo-button review-photo-send" data-photo-action="send" hidden>Отправить фото</button>' : '')+'</div>';
         return state;
@@ -195,7 +195,7 @@
                 status.textContent='Готовим фото…';
                 state.items.push({file,requestId:crypto.randomUUID(),...await prepare(file)});
             }
-            status.textContent='Фото готовы. Нажмите «Отправить».';
+            status.textContent='Фото готовы к отправке.';
         } catch(error) { status.textContent=error.message; }
         finally { state.preparing=false; redrawPicker(root); }
     });
@@ -209,7 +209,7 @@
             const state=picker(pickerRoot);
             if (!state.busy && !state.items[Number(button.dataset.index)]?.attempted) {
                 state.items.splice(Number(button.dataset.index),1); state.failed=false;
-                pickerRoot.querySelector('.review-photo-status').textContent=state.items.length ? 'Фото готовы. Нажмите «Отправить».' : '';
+                pickerRoot.querySelector('.review-photo-status').textContent=state.items.length ? 'Фото готовы к отправке.' : '';
             }
             redrawPicker(pickerRoot); return;
         }

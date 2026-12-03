@@ -2209,16 +2209,20 @@
 							${Auth.isLoggedIn() ? `
 							<div class="review-form">
 								<button class="review-form-modal-close" type="button" data-recipe-action="close-review-form" aria-label="Закрыть">×</button>
-								<h3 class="review-form-modal-title">Оставить отзыв</h3>
-                                <div class="review-form-stars" id="review-form-stars">
-									${[1, 2, 3, 4, 5].map(i => `<button class="star review-star" type="button" data-recipe-action="set-review-stars" data-n="${i}" aria-label="Оценка ${i} из 5" aria-pressed="false">★</button>`).join('')}
+								<h3 class="review-form-title" id="review-form-title">Оставить отзыв</h3>
+								<div>
+									<div class="review-form-label" id="review-rating-label">Оцените рецепт</div>
+									<div class="review-form-stars" id="review-form-stars" role="group" aria-labelledby="review-rating-label">
+										${[1, 2, 3, 4, 5].map(i => `<button class="review-star" type="button" data-recipe-action="set-review-stars" data-n="${i}" aria-label="Оценка ${i} из 5" aria-pressed="false">☆</button>`).join('')}
+									</div>
 								</div>
-                                <textarea id="review-text" class="review-textarea" placeholder="Ваш отзыв может помочь другим пользователям сделать выбор." maxlength="1000" rows="3"></textarea>
-                                <div data-review-photo-picker></div>
-                                <div style="display:flex;align-items:center;justify-content:space-between">
-                                    <span class="review-char-count" id="review-char-count">0 / 1000</span>
-                                    <button class="recipe-review-submit" id="review-submit-btn" type="button" data-recipe-action="submit-review">Отправить</button>
-                                </div>
+								<div>
+									<label class="review-form-label" for="review-text">Ваш отзыв <span>(по желанию)</span></label>
+									<textarea id="review-text" class="review-textarea" placeholder="Как получилось блюдо? Что вам понравилось?" maxlength="1000" rows="3"></textarea>
+									<div class="review-char-count" id="review-char-count">0 / 1000</div>
+								</div>
+								<div data-review-photo-picker data-photo-hint="До 3 фото. Они появятся после проверки."></div>
+								<button class="recipe-review-submit" id="review-submit-btn" type="button" data-recipe-action="submit-review">Отправить отзыв</button>
                             </div>` : `<div style="font-size:13px;color:var(--text-3);margin-bottom:12px"><a href="${Auth._loginUrl()}" style="color:var(--accent);text-decoration:underline">Войдите</a>, чтобы оставить отзыв</div>`}
 						</div>
 					</section>
@@ -2229,6 +2233,11 @@
                     ${sidebarHtml}
                 </div>
             </div>`;
+
+			if (Auth.isLoggedIn()) {
+				// Save a clean form before the photo picker or submission changes it.
+				_reviewFormMarkup = document.getElementById('review-form-wrap').innerHTML;
+			}
 
 			// Place sidebar in correct container for current viewport
 			placeSidebarForViewport();
@@ -3753,6 +3762,7 @@
 			wrap.classList.add('is-modal');
 			wrap.setAttribute('role', 'dialog');
 			wrap.setAttribute('aria-modal', 'true');
+			wrap.setAttribute('aria-labelledby', 'review-form-title');
 			document.body.style.overflow = 'hidden';
 			const field = document.getElementById('review-text');
 			if (field) requestAnimationFrame(() => field.focus());
@@ -3764,6 +3774,7 @@
 			wrap.classList.remove('is-modal');
 			wrap.removeAttribute('role');
 			wrap.removeAttribute('aria-modal');
+			wrap.removeAttribute('aria-labelledby');
 			document.body.style.overflow = '';
 			const trigger = document.getElementById('review-action-btn');
 			if (trigger) trigger.focus({ preventScroll: true });
@@ -3999,9 +4010,11 @@
 
 		function setReviewStars(n) {
 			_reviewStars = n;
-			document.querySelectorAll('.review-star').forEach((s, i) => {
-				s.classList.toggle('filled', i < n);
-				s.setAttribute('aria-pressed', String(i < n));
+			document.querySelectorAll('.review-star').forEach((star, index) => {
+				const filled = index < n;
+				star.classList.toggle('filled', filled);
+				star.textContent = filled ? '★' : '☆';
+				star.setAttribute('aria-pressed', String(index + 1 === n));
 			});
 		}
 
@@ -4026,9 +4039,6 @@
 				const reviewActionLabel = document.getElementById('review-action-label');
 				if (reviewActionLabel) reviewActionLabel.textContent = Auth.isLoggedIn() && !hasOwnReview ? 'Оставить отзыв' : 'Отзывы';
 				const formWrap = document.getElementById('review-form-wrap');
-				if (formWrap && _reviewFormMarkup === null && formWrap.querySelector('.review-form')) {
-					_reviewFormMarkup = formWrap.innerHTML;
-				}
 				if (formWrap && hasOwnReview) {
 					closeReviewForm();
 					formWrap.innerHTML = '<div style="font-size:13px;color:var(--text-3);padding:12px 16px;text-align:center">Ваш отзыв опубликован. Вы можете дополнить его в обсуждении.<br><button type="button" class="discussion-button" data-recipe-action="edit-own-review">Редактировать отзыв и оценку</button></div>';
@@ -4116,8 +4126,8 @@
             document.getElementById('review-text').value = _ownReview.text || '';
             document.getElementById('review-char-count').textContent = (_ownReview.text || '').length + ' / 1000';
             setReviewStars(_ownReview.stars);
-            wrap.querySelector('.review-form-modal-title').textContent = 'Редактировать отзыв';
-            document.getElementById('review-submit-btn').textContent = 'Сохранить';
+            wrap.querySelector('.review-form-title').textContent = 'Редактировать отзыв';
+            document.getElementById('review-submit-btn').textContent = 'Сохранить отзыв';
             window.ReviewPhotos?.ready.then(() => ReviewPhotos.configurePicker(wrap.querySelector('[data-review-photo-picker]'), _ownReview.id));
             scrollToReviewForm();
         }
@@ -4130,6 +4140,7 @@
 
 			const btn = document.getElementById('review-submit-btn');
 			if (btn?.disabled) return;
+			const submitLabel = btn?.textContent;
 			const photoPicker = document.querySelector('#review-form-wrap [data-review-photo-picker]');
 			if (btn) { btn.disabled = true; btn.textContent = '...'; }
 			if (textEl) textEl.readOnly = true;
@@ -4154,18 +4165,14 @@
 				showToast(photoCount ? 'Отзыв сохранён. Фото на проверке' : 'Отзыв сохранён!');
 				closeReviewForm();
 				if (textEl) textEl.value = '';
-				_reviewStars = 0;
-				document.querySelectorAll('.review-star').forEach(s => {
-					s.classList.remove('filled');
-					s.setAttribute('aria-pressed', 'false');
-				});
+				setReviewStars(0);
 				const countEl = document.getElementById('review-char-count');
 				if (countEl) countEl.textContent = '0 / 1000';
 				loadReviews();
 			} catch (e) {
 				showToast(photoPicker?._savedReview ? 'Повторите загрузку фото' : (e.message || 'Ошибка сети. Повторите отправку.'));
 			} finally {
-				if (btn) { btn.disabled = false; btn.textContent = 'Отправить'; }
+				if (btn) { btn.disabled = false; btn.textContent = submitLabel; }
 				if (textEl) textEl.readOnly = false;
 				document.querySelectorAll('.review-star').forEach(star => { star.disabled = false; });
 			}

@@ -1122,11 +1122,76 @@
 		.bal-group.is-guided { background: #fff4eb !important; box-shadow: inset 3px 0 0 var(--accent); }
 		.bal-group.is-guided .bal-group-head { background: #fff4eb !important; box-shadow: inset 3px 0 0 var(--accent); }
 
+		.review-form {
+			--review-border: #cdc1bc;
+			--review-muted: #665f5b;
+			--review-accent: #c4360a;
+			gap: 14px;
+			padding: clamp(14px, 4vw, 24px);
+			border: 1px solid #ebd6ca;
+			border-radius: 10px;
+			background: #fff8f4;
+			color: var(--text);
+			font-size: 14px;
+			line-height: 1.4;
+		}
+		.review-form-title { margin: 0; font: 700 24px/1.15 var(--serif); }
+		.review-form-label { font-weight: 650; }
+		.review-form-label span { color: var(--review-muted); font-size: 13px; font-weight: 400; }
+		.review-form .review-form-stars { gap: 0; }
+		.review-form .review-star {
+			flex: 0 1 44px;
+			min-width: 0;
+			height: 44px;
+			color: var(--review-muted);
+			font-size: 28px;
+			line-height: 1;
+		}
+		.review-form .review-star.filled,
+		.review-form .review-star:hover { color: var(--review-accent); }
+		.review-form .review-star:focus-visible { outline-offset: -2px; }
+		.review-form .review-textarea {
+			display: block;
+			box-sizing: border-box;
+			min-height: 90px;
+			margin: 6px 0 4px;
+			border-color: var(--review-border);
+			border-radius: 6px;
+			background: #fff;
+			font-size: 16px;
+			line-height: 1.4;
+		}
+		.review-form .review-textarea::placeholder { color: var(--review-muted); opacity: 1; }
+		.review-form .review-textarea:focus { border-color: var(--review-accent); }
+		.review-form .review-char-count { color: var(--review-muted); font-size: 12px; text-align: right; }
+		.review-form .review-photo-picker { margin-top: 0; }
+		.review-form .review-photo-button { border-color: var(--review-border); background: #fff; font-size: 14px; }
+		.review-form .review-photo-button:hover { border-color: var(--review-accent); }
+		.review-form .review-photo-hint { margin: 5px 0 0; color: var(--review-muted); font-size: 12px; }
+		.review-form .recipe-review-submit {
+			align-self: flex-start;
+			min-height: 44px;
+			padding: 8px 14px;
+			border-color: var(--review-accent);
+			border-radius: 6px;
+			background: var(--review-accent);
+			font-size: 14px;
+			font-weight: 650;
+			letter-spacing: normal;
+			text-transform: none;
+		}
+		.review-form .recipe-review-submit:hover { background: #a72e08; border-color: #a72e08; }
+		.review-form .recipe-review-submit:focus-visible { outline: 2px solid var(--review-accent); outline-offset: 2px; }
+		@media (max-width: 480px) {
+			.reviews-section { padding-inline: 10px; }
+			.recipe-main:has(.review-form) { padding-bottom: 72px; }
+			.review-form .recipe-review-submit { width: 100%; }
+		}
 		.review-form-wrap.is-modal { position: fixed; inset: 0; z-index: 10020; display: grid; place-items: center; padding: 20px; background: rgba(17,17,17,.62); }
-		.review-form-wrap.is-modal .review-form { position: relative; width: min(520px,100%); max-height: calc(100vh - 40px); overflow: auto; padding: 28px; background: #fff; box-shadow: 0 24px 70px rgba(0,0,0,.3); }
-		.review-form-modal-title, .review-form-modal-close { display: none; }
-		.review-form-wrap.is-modal .review-form-modal-title { display: block; margin: 0 40px 18px 0; font-family: var(--serif); font-size: 24px; line-height: 1.15; }
-		.review-form-wrap.is-modal .review-form-modal-close { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; background: transparent; font-size: 26px; line-height: 1; cursor: pointer; }
+		.review-form-wrap.is-modal .review-form { position: relative; width: min(520px,100%); max-height: calc(100vh - 40px); overflow: auto; margin: 0; box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+		.review-form-modal-close { display: none; }
+		.review-form-wrap.is-modal .review-form-title { padding-right: 36px; }
+		.review-form-wrap.is-modal .review-form-modal-close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; font-size: 26px; line-height: 1; cursor: pointer; }
 		.bal-group-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1; color: var(--text-3); flex-shrink: 0; transform: translateY(-1px); }
 		.bal-group.done .bal-group-num { color: var(--accent); }
 		.bal-group-label { flex: 1 1 auto; font-size: 13px !important; font-weight: 600 !important; color: var(--text) !important; line-height: 1 !important; }
@@ -1504,10 +1569,10 @@
 <script src="ingredients.js?v=20261007-pumpkin"></script>
 <script src="header-nav.js?v=20260714-category-nav"></script>
 <script src="recipe-views.js?v=20261007"></script>
-    <script src="review-photos.js?v=20261108"></script>
+    <script src="review-photos.js?v=20261203-review-form"></script>
 	<script src="review-discussions.js?v=20261117-unified-replies"></script>
 	<script src="review-badges.js?v=20261120-badge-notice"></script>
-	<script src="recipe-page.js?v=20261202-recipe-navigation"></script>
+	<script src="recipe-page.js?v=20261203-review-form"></script>
 	<script src="jivo-chat-modal.js?v=20261030-jivo"></script>
 </body>
 
