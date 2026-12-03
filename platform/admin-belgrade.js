@@ -294,6 +294,7 @@
         }
 
         renderAddressHistory(article, order);
+        renderCourierControls(article, order);
         const form = article.querySelector('[data-order-actions]') ?? article.querySelector('form');
         if (!['pending_confirmation', 'confirmed'].includes(order.status)) {
             form.remove();
@@ -386,6 +387,59 @@
 
     function formatSchedule(date, start, end) {
         return date + ' ' + start + (end ? '–' + end : '');
+    }
+
+    function renderCourierControls(article, order) {
+        const controls = article.querySelector('[data-courier-controls]');
+        if (!controls) return;
+        const button = controls.querySelector('[data-courier-invite]');
+        const input = controls.querySelector('[data-courier-link]');
+        const status = controls.querySelector('[data-courier-status]');
+        if (order.courierReportedAt) {
+            controls.hidden = false;
+            button.hidden = true;
+            status.textContent = 'Курьер сообщил о вручении · ' + createdAt.format(new Date(order.courierReportedAt));
+            return;
+        }
+        if (!order.canInviteCourier || order.fulfillment !== 'delivery' || order.status !== 'confirmed') return;
+        controls.hidden = false;
+        if (!order.telegramLinked) {
+            status.textContent = 'Покупатель не подключил Telegram. Курьер сможет отметить вручение.';
+        }
+        let assigned = order.courierAssigned === true;
+        button.textContent = assigned ? 'Заменить курьера' : 'Ссылка для курьера';
+        button.addEventListener('click', async () => {
+            if (assigned && !window.confirm('Заменить курьера для этого заказа? Предыдущий потеряет доступ.')) return;
+            button.disabled = true;
+            try {
+                const { link } = await api(endpoint + '/' + encodeURIComponent(order.orderNumber) + '/courier-invite', {
+                    method: 'POST', body: { replace: assigned }
+                });
+                input.value = link;
+                input.parentElement.hidden = false;
+                assigned = false;
+                button.textContent = 'Создать новую ссылку';
+                try {
+                    await navigator.clipboard.writeText(link);
+                    status.textContent = 'Ссылка скопирована. Отправьте её курьеру в личном сообщении.';
+                } catch {
+                    input.focus();
+                    input.select();
+                    status.textContent = 'Скопируйте ссылку и отправьте её курьеру в личном сообщении.';
+                }
+            } catch (error) {
+                if (error.message === 'COURIER_ALREADY_ASSIGNED') {
+                    assigned = true;
+                    button.textContent = 'Заменить курьера';
+                    status.textContent = 'Курьер уже подключился к заказу.';
+                    input.parentElement.hidden = true;
+                } else {
+                    status.textContent = 'Не удалось создать ссылку. Обновите список заказов и проверьте статус.';
+                }
+            } finally {
+                button.disabled = false;
+            }
+        });
     }
 
     function renderAddressHistory(article, order) {

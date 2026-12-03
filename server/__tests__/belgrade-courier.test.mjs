@@ -1,0 +1,244 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const Fastify = require('fastify');
+const { PGlite } = require('@electric-sql/pglite');
+const { requireAdmin } = require('../src/middleware');
+const { generateAccessToken } = require('../src/auth');
+const identityDb = require('../src/db');
+const { createAdminRouteGuard } = require('../src/admin-route-guard');
+const { buyerLink, createDispatcher, registerTelegramWebhook } = require('../src/belgrade-notifications');
+const { closeCourierTracking } = require('../src/belgrade-courier');
+const registerAdmin = require('../src/routes/belgrade-shop-admin');
+
+const pg = new PGlite();
+const query = (sql, params) => pg.query(sql, params);
+const db = { query, pool: { connect: async () => ({ query, release() {} }) } };
+const config = { buyerEnabled: true, adminEnabled: true, adminChat: '-501',
+  secret: 'local-test-webhook-secret-only-for-validation', username: 'TestKitchenBot' };
+const send = vi.fn(async () => ({ message_id: 100 }));
+const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
+const ordersPath = '/admin/shop/belgrade/orders';
+const webhookPath = '/shop/belgrade/telegram/webhook';
+let adminHeaders, app, updateId = 0;
+
+beforeAll(async () => {
+  await pg.exec('CREATE ROLE smartplate');
+  const dir = new URL('../migrations/', import.meta.url);
+  for (const filename of readdirSync(dir).filter(name => /^0[456]\d_belgrade_/.test(name)).sort()) {
+    await pg.exec(readFileSync(new URL(filename, dir), 'utf8'));
+  }
+  await pg.exec(readFileSync(new URL('061_belgrade_courier_tracking.sql', dir), 'utf8'));
+  await pg.exec(readFileSync(new URL('062_belgrade_courier_handover.sql', dir), 'utf8'));
+  vi.stubEnv('JWT_SECRET', 'isolated-courier-jwt-secret-only-for-validation');
+  vi.spyOn(identityDb, 'query').mockImplementation(async (sql, [id]) => ({ rows: [
+    sql.includes('is_blocked') ? { is_blocked: false } : { role: id === admin.id ? 'admin' : 'user' }
+  ] }));
+  adminHeaders = { authorization: 'Bearer ' + generateAccessToken(admin) };
+  app = Fastify();
+  app.addHook('onRoute', createAdminRouteGuard(requireAdmin));
+  await app.register(registerAdmin, { database: db, telegramConfig: config });
+  registerTelegramWebhook(app, { db, config, send });
+  await app.ready();
+});
+
+beforeEach(async () => {
+  send.mockReset().mockResolvedValue({ message_id: 100 });
+  await pg.exec('TRUNCATE belgrade_shop_orders CASCADE');
+});
+
+afterAll(async () => {
+  await app?.close();
+  await pg.close();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+async function order({ status = 'confirmed', fulfillment = 'delivery', chat = 301, locale = 'ru' } = {}) {
+  const { rows } = await query(`INSERT INTO belgrade_shop_orders
+    (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
+      subtotal_rsd, delivery_fee_rsd, status, telegram_chat_id)
+    VALUES ($1,'fixture',$2,'Customer','buyer@example.com','000',$3,$4,400,$5,$6,$7) RETURNING *`,
+  [randomUUID(), locale, fulfillment, fulfillment === 'delivery' ? 'Delivery address' : null,
+    fulfillment === 'delivery' ? 200 : 0, status, chat]);
+  return rows[0];
+}
+
+function issue(id, { replace = false, headers = adminHeaders } = {}) {
+  return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
+}
+
+function hook(payload, secret = config.secret) {
+  return app.inject({ method: 'POST', url: webhookPath, headers: { 'x-telegram-bot-api-secret-token': secret },
+    payload: { update_id: ++updateId, ...payload } });
+}
+
+const chat = id => ({ type: 'private', id });
+const incoming = (id, data) => ({ chat: chat(id), from: { id }, ...data });
+const join = (id, link) => hook({ message: incoming(id, { text: '/start ' + new URL(link).searchParams.get('start') }) });
+const button = (id, action, orderId, fromId = id) => hook({ callback_query: {
+  id: 'click', from: { id: fromId }, message: { chat: chat(id) }, data: 'bgcourier:' + action + ':' + orderId
+} });
+
+function point(id, { edited = false, messageId = 10, period = 900, latitude = 44.8, update, day } = {}) {
+  return hook({
+    ...(update !== undefined && { update_id: update }),
+    [edited ? 'edited_message' : 'message']: incoming(id, {
+      message_id: messageId, date: day ?? Math.floor(Date.now() / 1000),
+      location: { latitude, longitude: 20.4, ...(period > 0 && { live_period: period }) }
+    })
+  });
+}
+
+async function assign(row, courier = 401) {
+  const invitation = await issue(row.id);
+  expect(invitation.statusCode).toBe(200);
+  const reply = await join(courier, invitation.json().link);
+  expect(reply.json().reply_markup.inline_keyboard[0][0].text).toBe('Буду через 15 минут');
+  return invitation.json().link;
+}
+
+it('binds the private link to its first courier and scopes localized arrival updates', async () => {
+  const row = await order({ locale: 'sr-Latn' });
+  expect((await issue(row.id, { headers: {} })).statusCode).toBe(401);
+  const user = generateAccessToken({ id: randomUUID(), email: 'test@example.com', role: 'user' });
+  expect((await issue(row.id, { headers: { authorization: 'Bearer ' + user } })).statusCode).toBe(403);
+  expect((await issue((await order({ status: 'pending_confirmation' })).id)).statusCode).toBe(409);
+  expect((await issue((await order({ fulfillment: 'pickup' })).id)).statusCode).toBe(409);
+  expect((await hook({}, 'wrong')).statusCode).toBe(401);
+  const link = await assign(row);
+  expect((await join(402, link)).json().reply_markup).toBeUndefined();
+  await button(402, 'eta', row.id);
+  await button(401, 'eta', row.id, 402);
+  expect(send).not.toHaveBeenCalled();
+
+  await button(401, 'eta', row.id);
+  await button(401, 'eta', row.id);
+  expect(send).toHaveBeenCalledExactlyOnceWith('sendMessage', {
+    chat_id: '301', text: 'Porudžbina br. ' + row.public_code + '\nKurir je u blizini i stiže za oko 15 minuta.'
+  });
+  expect((await issue(row.id)).json().error).toBe('COURIER_ALREADY_ASSIGNED');
+  expect((await app.inject({ url: ordersPath + '?order=' + row.id, headers: adminHeaders })).json().orders[0].courierAssigned).toBe(true);
+});
+
+it('relays only fresh live locations to the selected order and stops after completion', async () => {
+  const row = await order(), other = await order({ chat: 302 });
+  await assign(row);
+  await assign(other);
+  const olderUpdate = updateId;
+  expect((await button(401, 'track', row.id)).json().show_alert).toBe(true);
+  expect((await button(401, 'track', other.id)).json().text).toContain('другого заказа');
+  await point(402);
+  await point(401, { update: olderUpdate });
+  await point(401, { period: 0 });
+  expect(send).not.toHaveBeenCalled();
+  await point(401);
+  expect(send).toHaveBeenCalledExactlyOnceWith('sendLocation', {
+    chat_id: '301', latitude: 44.8, longitude: 20.4, live_period: expect.any(Number), protect_content: true
+  });
+  await point(401, { edited: true, messageId: 20 });
+  await point(401, { edited: true, latitude: 44.82 });
+  await point(401, { edited: true, latitude: 44.81, update: updateId - 1 });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith('editMessageLiveLocation', {
+    chat_id: '301', message_id: 100, latitude: 44.82, longitude: 20.4
+  });
+  const completed = await app.inject({ method: 'PUT', url: ordersPath + '/' + row.id, headers: adminHeaders,
+    payload: { action: 'complete', version: 1 } });
+  expect(completed.json().status).toBe('completed');
+  await closeCourierTracking(db, send);
+  await point(401, { edited: true, latitude: 44.83 });
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(send).toHaveBeenLastCalledWith('stopMessageLiveLocation', { chat_id: '301', message_id: 100 });
+  expect((await button(401, 'track', other.id)).json().show_alert).toBe(true);
+});
+
+it('stops on courier or buyer request and invalidates buttons after reassignment', async () => {
+  const row = await order();
+  const firstLink = await assign(row);
+  await button(401, 'track', row.id);
+  await point(401);
+  await point(401, { edited: true, period: 0 });
+  expect(send).toHaveBeenLastCalledWith('stopMessageLiveLocation', { chat_id: '301', message_id: 100 });
+
+  await button(401, 'track', row.id);
+  await point(401, { messageId: 11 });
+  const secondLink = (await issue(row.id, { replace: true })).json().link;
+  expect((await join(401, firstLink)).json().reply_markup).toBeUndefined();
+  await button(401, 'eta', row.id);
+  expect(send).toHaveBeenCalledTimes(3);
+  await closeCourierTracking(db, send);
+  expect(send).toHaveBeenCalledTimes(4);
+  await join(403, secondLink);
+  await button(403, 'track', row.id);
+  await point(403);
+  await hook({ message: incoming(301, { text: '/stop' }) });
+  await point(403, { edited: true });
+  expect(send).toHaveBeenCalledTimes(6);
+  expect(send).toHaveBeenLastCalledWith('stopMessageLiveLocation', { chat_id: '301', message_id: 100 });
+});
+
+it('preserves buyer onboarding and retries closing a map after a Telegram outage', async () => {
+  const row = await order({ chat: null });
+  const start = new URL(buyerLink(row, row.request_id, config)).searchParams.get('start');
+  await hook({ message: incoming(301, { text: '/start ' + start }) });
+  expect((await query('SELECT telegram_chat_id FROM belgrade_shop_orders WHERE id=$1', [row.id])).rows[0].telegram_chat_id).toBe(301);
+  await assign(row);
+  await button(401, 'track', row.id);
+  await point(401);
+  send.mockRejectedValueOnce(new Error('Network unavailable'));
+  await button(401, 'stop', row.id);
+  await point(401, { edited: true, latitude: 44.87 });
+  await closeCourierTracking(db, send);
+  expect(send.mock.calls.map(([method]) => method)).toEqual([
+    'sendLocation', 'stopMessageLiveLocation', 'stopMessageLiveLocation'
+  ]);
+});
+
+it('records one handover, stops the map, and leaves closing the order to the admin', async () => {
+  const row = await order();
+  const link = await assign(row);
+  const reply = await join(401, link);
+  expect(reply.json().reply_markup.inline_keyboard.at(-1)[0].text).toBe('Заказ вручён');
+  await button(401, 'track', row.id);
+  await point(401);
+  await button(402, 'delivered', row.id);
+  expect((await query('SELECT handover_reported_at FROM belgrade_shop_couriers WHERE order_id=$1', [row.id]))
+    .rows[0].handover_reported_at).toBeNull();
+  expect((await button(401, 'delivered', row.id)).json().text).toContain('Вручение отмечено');
+  expect((await button(401, 'delivered', row.id)).json().text).toContain('уже отмечено');
+  expect((await button(401, 'track', row.id)).json().text).toContain('уже отмечено');
+  await point(401, { edited: true, latitude: 44.82 });
+  expect(send).toHaveBeenCalledTimes(1);
+  await closeCourierTracking(db, send);
+  expect(send).toHaveBeenLastCalledWith('stopMessageLiveLocation', { chat_id: '301', message_id: 100 });
+
+  const sendTelegram = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['admin_courier_telegram'], sendTelegram,
+    adminChat: config.adminChat });
+  await dispatch();
+  await dispatch();
+  expect(sendTelegram).toHaveBeenCalledExactlyOnceWith(config.adminChat, expect.stringContaining(
+    'Заказ №' + row.public_code + '\nКурьер сообщил, что заказ вручён.'));
+  expect(sendTelegram.mock.calls[0][1]).toContain('tab=belgrade-orders&order=' + row.id);
+
+  const result = await app.inject({ url: ordersPath + '?order=' + row.id, headers: adminHeaders });
+  expect(result.json().orders[0]).toMatchObject({ status: 'confirmed', courierReportedAt: expect.any(String) });
+  expect((await issue(row.id, { replace: true })).statusCode).toBe(409);
+  const completed = await app.inject({ method: 'PUT', url: ordersPath + '/' + row.id, headers: adminHeaders,
+    payload: { action: 'complete', version: 1 } });
+  expect(completed.json().status).toBe('completed');
+});
+
+it('accepts a handover even if the buyer has no Telegram chat', async () => {
+  const row = await order({ chat: null });
+  await assign(row);
+  expect((await button(401, 'eta', row.id)).json().text).toContain('не подключил');
+  expect((await button(401, 'delivered', row.id)).json().text).toContain('Вручение отмечено');
+  const { rows } = await query('SELECT channel FROM belgrade_shop_notifications WHERE order_id=$1', [row.id]);
+  expect(rows).toEqual([{ channel: 'admin_courier_telegram' }]);
+  expect(send).not.toHaveBeenCalled();
+});

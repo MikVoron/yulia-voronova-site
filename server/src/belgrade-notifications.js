@@ -1,7 +1,7 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule } = require('./belgrade-schedule');
+const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 
-const telegramChannels = ['admin_telegram', 'buyer_telegram'];
 const copy = {
   ru: {
     title: 'Заказ №', pending_confirmation: 'Ваш заказ получен и ожидает подтверждения.',
@@ -115,12 +115,17 @@ function buyerLink(order, requestId, config = telegramConfig()) {
   return 'https://t.me/' + config.username + '?start=' + start;
 }
 
-function registerTelegramWebhook(fastify, { db, config }) {
+function registerTelegramWebhook(fastify, { db, config, send = (method, body) => telegramRequest(config.token, method, body) }) {
+  const enqueueHandover = config.adminEnabled
+    ? (client, id) => enqueue(client, id, ['admin_courier_telegram'])
+    : undefined;
   fastify.post('/shop/belgrade/telegram/webhook', { bodyLimit: 64 * 1024 }, async (request, reply) => {
     if (!config.buyerEnabled) return reply.code(404).send();
     if (!equalSecret(request.headers['x-telegram-bot-api-secret-token'], config.secret)) {
       return reply.code(401).send();
     }
+    const courierResult = await handleCourierUpdate(db, request.body, send, enqueueHandover);
+    if (courierResult) return courierResult;
     if (request.body?.callback_query) return scheduleCallback(db, request.body.callback_query);
     const message = request.body?.message;
     if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.chat.id) || message.chat.id <= 0 ||
@@ -224,17 +229,25 @@ function deliveryFailure(error) {
   return 'uncertain';
 }
 
-async function telegramSend(token, chatId, text, replyMarkup) {
-  const response = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+async function telegramRequest(token, method, body) {
+  const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
     method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true }, reply_markup: replyMarkup })
+    body: JSON.stringify(body)
   });
   const data = await response.json();
   if (!response.ok || !data.ok) {
     const error = new Error('Telegram delivery failed');
     error.telegramStatus = data.error_code ?? response.status;
+    error.telegramUnchanged = error.telegramStatus === 400 && /^Bad Request: message is not modified\b/i.test(data.description ?? '');
     throw error;
   }
+  return data.result;
+}
+
+async function telegramSend(token, chatId, text, replyMarkup) {
+  await telegramRequest(token, 'sendMessage', {
+    chat_id: chatId, text, link_preview_options: { is_disabled: true }, reply_markup: replyMarkup
+  });
 }
 
 function createDispatcher({ database, channels, sendEmail, sendTelegram, adminChat, log = console }) {
@@ -271,6 +284,12 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         if (row.channel === 'email') {
           const { title, lines } = customerMessage(row);
           await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version, row.locale);
+        } else if (row.channel === 'admin_courier_telegram') {
+          await sendTelegram(adminChat, [
+            'Заказ №' + row.public_code,
+            'Курьер сообщил, что заказ вручён. Откройте заказ и отметьте его выданным.',
+            'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id
+          ].join('\n'));
         } else if (row.event_kind === 'schedule_accepted' || row.event_kind === 'schedule_declined') {
           const status = row.event_kind === 'schedule_accepted' ? 'Покупатель подтвердил время' : 'Покупатель просит другое время';
           await sendTelegram(adminChat, ['Заказ №' + row.public_code, status + ' · ' + scheduleWindow(row),
@@ -323,10 +342,13 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
 function startBelgradeNotifications(app) {
   if (process.env.BELGRADE_NOTIFICATIONS_ENABLED !== 'true') return;
   const config = telegramConfig();
-  const channels = telegramChannels.filter(channel => channel === 'admin_telegram' ? config.adminEnabled : config.buyerEnabled);
+  const database = require('./db');
+  const channels = [];
+  if (config.adminEnabled) channels.push('admin_telegram', 'admin_courier_telegram');
+  if (config.buyerEnabled) channels.push('buyer_telegram');
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) channels.push('email');
   const dispatch = createDispatcher({
-    database: require('./db'), channels, log: app.log, adminChat: config.adminChat,
+    database, channels, log: app.log, adminChat: config.adminChat,
     sendEmail: require('./email').sendBelgradeOrderUpdate,
     sendTelegram: (chat, text, replyMarkup) => telegramSend(config.token, chat, text, replyMarkup)
   });
@@ -334,9 +356,13 @@ function startBelgradeNotifications(app) {
   async function tick() {
     if (running) return;
     running = true;
-    try { await dispatch(); }
-    catch { app.log.warn('Belgrade notification worker unavailable'); }
-    finally { running = false; }
+    try {
+      const jobs = [dispatch()];
+      if (config.buyerEnabled) jobs.push(closeCourierTracking(database, (method, body) => telegramRequest(config.token, method, body)));
+      const [notifications, tracking] = await Promise.allSettled(jobs);
+      if (notifications.status === 'rejected') app.log.warn('Belgrade notification worker unavailable');
+      if (tracking?.status === 'rejected') app.log.warn('Belgrade courier tracking cleanup unavailable');
+    } finally { running = false; }
   }
   const timer = setInterval(tick, 15000);
   timer.unref();

@@ -1,5 +1,6 @@
 const { requireAdmin } = require('../middleware');
 const { enqueue, telegramConfig } = require('../belgrade-notifications');
+const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
@@ -171,7 +172,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         'sent', n.state='sent')
         FROM belgrade_shop_schedule_offers s LEFT JOIN belgrade_shop_notifications n
           ON n.order_id=s.order_id AND n.order_version=s.order_version AND n.channel='buyer_telegram'
-        WHERE s.order_id=o.id ORDER BY s.order_version DESC LIMIT 1) AS "scheduleOffer"
+        WHERE s.order_id=o.id ORDER BY s.order_version DESC LIMIT 1) AS "scheduleOffer",
+      EXISTS (SELECT 1 FROM belgrade_shop_couriers c WHERE c.order_id=o.id AND c.courier_chat_id IS NOT NULL) AS "courierAssigned",
+      (SELECT c.handover_reported_at FROM belgrade_shop_couriers c WHERE c.order_id=o.id) AS "courierReportedAt"
       FROM belgrade_shop_orders o
       WHERE ($1::text IS NULL OR status = $1) AND ($2::bigint IS NULL OR id < $2)
         AND ($3::bigint IS NULL OR id = $3)
@@ -185,9 +188,22 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     for (const line of lines.rows) byOrder.get(line.orderNumber).push(line);
     return {
       orders: orders.map(order => ({ ...order, needsDeliveryFee: needsDeliveryFee(order),
-        canOfferSchedule: config.buyerEnabled && order.telegramLinked, items: byOrder.get(order.orderNumber) })),
+        canOfferSchedule: config.buyerEnabled && order.telegramLinked, canInviteCourier: config.buyerEnabled,
+        items: byOrder.get(order.orderNumber) })),
       next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
     };
+  });
+
+  fastify.post(path + '/:id/courier-invite', {
+    preHandler: requireAdmin,
+    bodyLimit: 1024,
+    schema: { params: objectSchema({ id: idSchema }), body: objectSchema({ replace: booleanField }) }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    if (!config.buyerEnabled) return reply.code(409).send({ error: 'COURIER_UNAVAILABLE' });
+    const result = await issueCourierInvite(db, request.params.id, config.username, request.body.replace);
+    if (result.error) return reply.code(result.error === 'ORDER_NOT_FOUND' ? 404 : 409).send(result);
+    return result;
   });
 
   fastify.get(path + '/:id/address-history', {
