@@ -7,7 +7,7 @@
  * (справочник ingredients.js).
  *
  * Состав: Главная | Рецепты ▾ | Ингредиенты ▾ | Избранное | Консультации.
- *   • Главная         — index.html.
+ *   • Главная         — /.
  *   • Рецепты ▾     — «Все рецепты» + все категории (2 колонки).
  *   • Ингредиенты ▾ — ингредиенты по группам (колонки).
  *   • Избранное     — cabinet.html?tab=favorites (гость → login c return).
@@ -27,7 +27,7 @@
 
   var CONSULT_URL = 'https://voronova.online/#tariffs';
   var KITCHEN_URL = '/belgrade/';
-  var HOME_URL = 'index.html';
+  var HOME_URL = '/';
   var ALL_RECIPES_URL = 'category.html';
   var FAVORITES_TARGET = 'cabinet.html?tab=favorites';
   var RECIPE_GROUPS = [

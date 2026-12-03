@@ -51,9 +51,7 @@ server {
         include /etc/nginx/snippets/smartplate-api-proxy.conf;
     }
     location = /index.html {
-        limit_except GET { deny all; }
-        rewrite ^ /_seo/home break;
-        include /etc/nginx/snippets/smartplate-api-proxy.conf;
+        return 301 https://plate.voronova.online/$is_args$args;
     }
 
     # Keep the public recipe URL unchanged while supplying canonical metadata,

@@ -68,7 +68,7 @@
                 '<div><h1 class="cat-hero-name">Ингредиент не найден</h1>' +
                 '<div class="cat-hero-desc">Проверьте ссылку или вернитесь в меню «Ингредиенты».</div></div></div>';
             if (crumbs) crumbs.innerHTML =
-                '<a href="index.html">Главная</a><span class="crumb-sep">›</span>' +
+                '<a href="/">Главная</a><span class="crumb-sep">›</span>' +
                 '<span class="crumb-current">Ингредиент</span>';
             renderUnknownIngredientList();
             return;
@@ -93,7 +93,7 @@
             '<div><h1 class="cat-hero-name">' + escHtml(copy.heading) + '</h1></div></div>' +
             '<p class="collection-intro">' + escHtml(copy.intro) + '</p>';
         if (crumbs) crumbs.innerHTML =
-            '<a href="index.html">Главная</a><span class="crumb-sep">›</span>' +
+            '<a href="/">Главная</a><span class="crumb-sep">›</span>' +
             '<span class="crumb-current">' + escHtml(String(ING.name)) + '</span>';
     }
     renderIngredientHero();
@@ -1001,7 +1001,7 @@ document.addEventListener('click', function (event) {
             RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(recipeId) + '&simple=1', { from: 'plate' });
         }
         else if (action === 'remove-plate-item') removeItemCat(Number(actionTarget.dataset.index));
-        else if (action === 'go-home') location.href = 'index.html';
+        else if (action === 'go-home') location.href = '/';
         else if (action === 'toggle-plate-shop-mode') toggleIngredientPlateShopMode();
         else if (action === 'toggle-plate-shop-item') toggleIngredientPlateShopItem(Number(actionTarget.dataset.index));
         else if (action === 'copy-plate-shopping-list') copyIngredientPlateShoppingList();

@@ -527,7 +527,7 @@
 					backBtn.onclick = () => RecipeNavigation.open(parentUrl);
 					if (backLabel) backLabel.textContent = parent.name;
 				} else if (fromCat === 'plate') {
-					backBtn.onclick = () => location.href = 'index.html';
+					backBtn.onclick = () => location.href = '/';
 					if (backLabel) backLabel.textContent = 'Тарелка';
 				} else if (fromCat.startsWith('ingredient:') && fromCat.length > 'ingredient:'.length) {
 					backBtn.onclick = () => location.href = 'ingredient.html?id=' + encodeURIComponent(fromCat.slice('ingredient:'.length));
@@ -538,14 +538,14 @@
 						backBtn.onclick = () => location.href = searchUrl;
 						if (backLabel) backLabel.textContent = 'Поиск';
 					} else {
-						backBtn.onclick = () => location.href = 'index.html';
+						backBtn.onclick = () => location.href = '/';
 					}
 				} else if (fromCat === 'all') {
 					backBtn.onclick = () => location.href = navigation.returnTo || 'category.html';
 					if (backLabel) backLabel.textContent = 'Все рецепты';
 				} else {
 					backBtn.onclick = () => location.href = navigation.returnTo
-						|| (fromCat ? 'category.html?cat=' + encodeURIComponent(fromCat) : 'index.html');
+						|| (fromCat ? 'category.html?cat=' + encodeURIComponent(fromCat) : '/');
 					if (cat && backLabel) backLabel.textContent = cat.name;
 				}
 			}
@@ -1914,7 +1914,7 @@
 			// `mid` is derived from URL context (parent → search → fromCat → r.cat),
 			// not hardcoded. Falls back to single-level when no category is known.
 			const crumbsHtml = (() => {
-				const parts = ['<a href="index.html">Главная</a>'];
+				const parts = ['<a href="/">Главная</a>'];
 				const parent = (parentRecipeId && parentRecipeId !== r.id && RECIPES[parentRecipeId]) ? RECIPES[parentRecipeId] : null;
 				if (parent) {
 					parts.push('<a href="' + escHtml(recipeLink(parent.id)) + '">' + escHtml(parent.name) + '</a>');
@@ -1957,7 +1957,7 @@
 					</div>
 					<div class="recipe-guest-helper-actions">
 						<button class="recipe-guest-helper-btn" type="button" data-recipe-action="scroll-to-balance">Перейти к балансу</button>
-						<a class="recipe-guest-helper-back" href="index.html?guestTour=1">Все возможности платформы →</a>
+						<a class="recipe-guest-helper-back" href="/?guestTour=1">Все возможности платформы →</a>
 					</div>
 				</section>`
 				: '';
@@ -4247,7 +4247,7 @@
 				else if (action === 'remove-video-vote') removeVideoVote();
 				else if (action === 'submit-video-vote') submitVideoVote();
 				else if (action === 'close-plate') closePlate();
-				else if (action === 'go-home') location.href = 'index.html';
+				else if (action === 'go-home') location.href = '/';
 				else if (action === 'toggle-plate-shop-mode') toggleRecipePlateShopMode();
 				else if (action === 'toggle-plate-shop-item') toggleRecipePlateShopItem(index);
 				else if (action === 'copy-plate-shopping-list') copyRecipePlateShoppingList();

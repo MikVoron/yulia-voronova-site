@@ -33,7 +33,7 @@
                 '<div class="cat-hero-ava">🔍</div>' +
                 '<div><h1 class="cat-hero-name">Поиск</h1></div></div>';
             if (crumbs) crumbs.innerHTML =
-                '<a href="index.html">Главная</a>' +
+                '<a href="/">Главная</a>' +
                 '<span class="crumb-sep">›</span>' +
                 '<span class="crumb-current">Поиск</span>';
             return;
@@ -50,7 +50,7 @@
                 '<div><h1 class="cat-hero-name">' + escHtml(allCopy.heading) + '</h1></div></div>' +
                 '<p class="collection-intro">' + escHtml(allCopy.intro) + '</p>';
             if (crumbs) crumbs.innerHTML =
-                '<a href="index.html">Главная</a>' +
+                '<a href="/">Главная</a>' +
                 '<span class="crumb-sep">›</span>' +
                 '<span class="crumb-current">' + escHtml(allCopy.heading) + '</span>';
             return;
@@ -70,7 +70,7 @@
             '<div><h1 class="cat-hero-name">' + escHtml(copy.heading) + '</h1></div></div>' +
             '<p class="collection-intro">' + escHtml(copy.intro) + '</p>';
         if (crumbs) crumbs.innerHTML =
-            '<a href="index.html">Главная</a>' +
+            '<a href="/">Главная</a>' +
             '<span class="crumb-sep">›</span>' +
             '<span class="crumb-current">' + fb.name + '</span>';
     })();
@@ -103,7 +103,7 @@
                 '<div class="cat-hero-desc">Всего найдено: ' + pluralR(total) + '</div></div></div>';
             var crumbsEl = document.getElementById('cat-crumbs');
             if (crumbsEl) {
-                crumbsEl.innerHTML = '<a href="index.html">Главная</a>' +
+                crumbsEl.innerHTML = '<a href="/">Главная</a>' +
                     '<span class="crumb-sep">›</span>' +
                     '<span class="crumb-current">Поиск</span>';
             }
@@ -138,7 +138,7 @@
                 }
                 var crumbsEl = document.getElementById('cat-crumbs');
                 if (crumbsEl) {
-                    crumbsEl.innerHTML = '<a href="index.html">Главная</a>' +
+                    crumbsEl.innerHTML = '<a href="/">Главная</a>' +
                         '<span class="crumb-sep">›</span>' +
                         '<span class="crumb-current">' + escHtml(String(cat.name)) + '</span>';
                 }
@@ -477,7 +477,7 @@
         } else if (action === 'close-plate') {
             closePlate();
         } else if (action === 'go-home') {
-            location.href = 'index.html';
+            location.href = '/';
         } else if (action === 'toggle-plate-shop-mode') {
             toggleCategoryPlateShopMode();
         } else if (action === 'toggle-plate-shop-item') {
