@@ -1167,6 +1167,23 @@
 		.review-form .review-photo-picker { margin-top: 0; }
 		.review-form .review-photo-button { border-color: var(--review-border); background: #fff; font-size: 14px; }
 		.review-form .review-photo-button:hover { border-color: var(--review-accent); }
+		.review-form .review-photo-button[data-photo-action="choose"] {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			padding: 8px 12px;
+			border-color: var(--review-accent);
+			color: #a52c0b;
+			font-weight: 650;
+		}
+		.review-form .review-photo-button[data-photo-action="choose"]::before {
+			content: "+";
+			content: "+" / "";
+			font-size: 20px;
+			line-height: 1;
+		}
+		.review-form .review-photo-button[data-photo-action="choose"]:hover:not(:disabled) { background: #fff4ed; }
 		.review-form .review-photo-hint { margin: 5px 0 0; color: var(--review-muted); font-size: 12px; }
 		.review-form .recipe-review-submit {
 			align-self: flex-start;
