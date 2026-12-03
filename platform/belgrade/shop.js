@@ -128,7 +128,8 @@
       "checkoutOrderNumber": "Ваш заказ № {number}",
       "checkoutSaved": "Ваш заказ ожидает подтверждения.",
       "checkoutTelegram": "Уведомления в Telegram",
-      "checkoutConnectTelegram": "Подключить Telegram",
+      "checkoutFollowTelegram": "Следить за заказом в Telegram",
+      "checkoutFollowTelegramMobile": "Следить за заказом",
       "checkoutMyOrder": "Мой заказ",
       "checkoutCopyOrder": "Скопировать ссылку",
       "checkoutOrderCopied": "Ссылка скопирована.",
@@ -297,7 +298,8 @@
       "checkoutOrderNumber": "Vaša porudžbina br. {number}",
       "checkoutSaved": "Vaša porudžbina čeka potvrdu.",
       "checkoutTelegram": "Obaveštenja na Telegramu",
-      "checkoutConnectTelegram": "Poveži Telegram",
+      "checkoutFollowTelegram": "Prati porudžbinu na Telegramu",
+      "checkoutFollowTelegramMobile": "Prati porudžbinu",
       "checkoutMyOrder": "Moja porudžbina",
       "checkoutCopyOrder": "Kopiraj link",
       "checkoutOrderCopied": "Link je kopiran.",
@@ -460,7 +462,8 @@
       "checkoutOrderNumber": "Your order #{number}",
       "checkoutSaved": "Your order is awaiting confirmation.",
       "checkoutTelegram": "Telegram updates",
-      "checkoutConnectTelegram": "Connect Telegram",
+      "checkoutFollowTelegram": "Track your order on Telegram",
+      "checkoutFollowTelegramMobile": "Track your order",
       "checkoutMyOrder": "My order",
       "checkoutCopyOrder": "Copy link",
       "checkoutOrderCopied": "Link copied.",
@@ -743,6 +746,7 @@
     const receiptAmount = confirmation.querySelector('.belgrade-receipt-amount');
     const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
     const telegramLabel = telegramLink.querySelector('.belgrade-telegram-label');
+    const telegramMobileLabel = telegramLink.querySelector('.belgrade-telegram-label-mobile');
     const orderLink = confirmation.querySelector('.belgrade-my-order');
     const receiptLinks = confirmation.querySelector('.belgrade-receipt-links');
     const copyOrder = confirmation.querySelector('.belgrade-copy-order');
@@ -1082,7 +1086,9 @@
       }
       primaryLink.classList.replace('belgrade-order-secondary', 'belgrade-order-primary');
       secondaryLink.classList.replace('belgrade-order-primary', 'belgrade-order-secondary');
-      telegramLabel.textContent = preferTelegram ? text.checkoutConnectTelegram : text.checkoutTelegram;
+      telegramLabel.textContent = preferTelegram ? text.checkoutFollowTelegram : text.checkoutTelegram;
+      telegramLink.setAttribute('aria-label', telegramLabel.textContent);
+      telegramMobileLabel.textContent = text.checkoutFollowTelegramMobile;
       if (successfulOrder) {
         receiptNumber.textContent = text.checkoutOrderNumber.replace('{number}', successfulOrder.orderNumber);
         receiptAmount.textContent = successfulOrder.totalRsd === null
