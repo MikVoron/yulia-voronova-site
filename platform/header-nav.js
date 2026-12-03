@@ -11,8 +11,8 @@
  *   • Рецепты ▾     — «Все рецепты» + все категории (2 колонки).
  *   • Ингредиенты ▾ — ингредиенты по группам (колонки).
  *   • Избранное     — cabinet.html?tab=favorites (гость → login c return).
- *   • Консультации  — единственный внешний пункт, voronova.online/#tariffs.
- *   • Кухня в Белграде — ссылка в меню главной.
+ *   • Консультации  — внешний пункт, voronova.online/#tariffs.
+ *   • Кухня в Белграде — /belgrade/.
  *
  * Заполняет #sp-nav (desktop) и, если есть, #sp-drawer-nav (mobile drawer).
  *
@@ -152,7 +152,7 @@
       '</div>' +
       '<a class="sp-nav-link' + (favActive ? ' active' : '') + '" data-nav="favorites" href="' + favoritesHref() + '">Избранное</a>' +
       '<a class="sp-nav-link" href="' + CONSULT_URL + '">Консультации</a>' +
-      (opts.activeNav === 'home' ? '<a class="sp-nav-link" href="' + KITCHEN_URL + '">Кухня в Белграде</a>' : '');
+      '<a class="sp-nav-link" href="' + KITCHEN_URL + '">Кухня в Белграде</a>';
   }
 
   // ── Mobile drawer (#sp-drawer-nav) ─────────────────────────────────────────
@@ -197,7 +197,7 @@
         '<div class="sp-drawer-content" id="sp-drawer-ingredients" hidden>' + ingHtml + '</div>' +
       '</div>' +
       '<a href="' + CONSULT_URL + '">Консультации</a>' +
-      (opts.activeNav === 'home' ? '<a href="' + KITCHEN_URL + '">Кухня в Белграде</a>' : '');
+      '<a href="' + KITCHEN_URL + '">Кухня в Белграде</a>';
   }
 
   // ── Dropdown-взаимодействия (вешаются один раз) ────────────────────────────
