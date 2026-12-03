@@ -46,8 +46,8 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261201-catalog-diet">
-  <script src="shop.js?v=20261201-catalog-diet" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261203-cart-icon">
+  <script src="shop.js?v=20261203-custom-orders" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -385,6 +385,10 @@
       <p data-copy="faqFulfillmentAnswer">Упаковки в наличии и позиции под заказ отмечены в каталоге. Если оформить предзаказ до 14:00, он обычно готов на следующий день после подтверждения. Доставляем по Белграду. Бесплатный самовывоз — на Сараевской улице. Номер дома и время выдачи сообщим после подтверждения заказа.</p>
     </details>
     <details>
+      <summary data-copy="faqCustomOrderQuestion">Можно ли заказать блюдо, которого нет в каталоге?</summary>
+      <p><span data-copy="faqCustomOrderIntro">Кухня пока работает в тестовом режиме, и в каталоге представлена только часть блюд. По предварительному согласованию можем приготовить блюдо</span> <a href="https://plate.voronova.online/" target="_blank" rel="noopener" data-copy="faqCustomOrderRecipes">по рецепту «Умной тарелки»</a><span data-copy="faqCustomOrderDetails">, в том числе без заморозки. Чтобы обсудить индивидуальный заказ,</span> <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener" data-copy="faqCustomOrderContact">напишите Юле в Telegram</a>.</p>
+    </details>
+    <details>
       <summary data-copy="faqContactQuestion">Куда написать, если остались вопросы?</summary>
       <p><span data-copy="faqContactIntro">Если что-то непонятно в приготовлении или есть другой вопрос,</span> <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener" data-copy="faqContactLink">напишите в Telegram</a><span data-copy="faqContactAnswer"> — Юля ответит лично.</span></p>
     </details>
@@ -399,8 +403,7 @@
       <nav class="reference-footer-nav">
         <a href="#belgrade-catalog" data-copy="catalog">Каталог</a>
         <a href="#belgrade-fulfillment" data-copy="fulfillment">Доставка и самовывоз</a>
-        <a href="#belgrade-how-to-order" data-copy="howToOrder">Как заказать</a>
-        <a href="#belgrade-faq" data-copy="faqTitle">Частые вопросы</a>
+        <a href="https://plate.voronova.online/" target="_blank" rel="noopener" data-copy="platform">Умная тарелка</a>
       </nav>
       <div class="reference-footer-nav reference-footer-contacts">
         <a href="tel:+380631666403"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h4l2 5-2.5 2a15 15 0 0 0 6.5 6.5l2-2.5 5 2v4a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1Z"/></svg><span>+380 63 1666 403</span></a>
@@ -437,7 +440,13 @@
         <p class="belgrade-cart-note" data-copy="cartPreview">Предпросмотр корзины. Приём заказов пока закрыт.</p>
         <section class="belgrade-cart-step" data-cart-step="1" aria-labelledby="belgrade-cart-items-title">
           <h3 id="belgrade-cart-items-title" tabindex="-1" data-copy="stepItems">Состав заказа</h3>
-          <p class="belgrade-cart-empty" data-copy="cartEmpty">Корзина пуста.</p>
+          <p class="belgrade-cart-empty">
+            <svg width="52" height="44" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 18c0-6 9-11 20-11s20 5 20 11v4c0 6-9 11-20 11S4 28 4 22Zm0 0c0 6 9 11 20 11s20-5 20-11"/>
+              <path d="M17 18h.1M31 18h.1m-10 5c1.6-2 4.4-2 6 0" stroke-width="1.9"/>
+            </svg>
+            <span data-copy="cartEmpty">Пока здесь ничего нет</span>
+          </p>
           <ul class="belgrade-cart-items"></ul>
         </section>
         <form class="belgrade-checkout" id="belgrade-checkout" novalidate hidden>

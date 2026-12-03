@@ -161,6 +161,10 @@ body { margin: 0; }
 #belgrade-shop .belgrade-cart-step:not([hidden]) { display: grid; gap: 8px; }
 #belgrade-shop .belgrade-cart-step h3 { min-height: 0; font-size: clamp(17px, 4vw, 21px); }
 #belgrade-shop .belgrade-cart-note { color: var(--shop-subtle); font-size: 13px; margin-bottom: 12px; }
+#belgrade-shop .belgrade-cart-empty:not([hidden]) {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; text-align: center;
+}
+#belgrade-shop .belgrade-cart-empty svg { color: var(--shop-accent); }
 #belgrade-shop .belgrade-cart-items { margin: 0; padding: 0; list-style: none; }
 #belgrade-shop .belgrade-cart-item {
   display: grid; grid-template-columns: clamp(52px, 15vw, 80px) minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
