@@ -38,7 +38,7 @@ const orderSchema = {
     name: { type: 'string', minLength: 1, maxLength: 100 },
     email: { type: 'string', minLength: 3, maxLength: 254 },
     phone: { type: 'string', minLength: 6, maxLength: 30 },
-    contactChannel: { enum: ['phone', 'whatsapp', 'viber'] },
+    contactChannel: { enum: ['phone', 'whatsapp', 'viber', 'telegram'] },
     fulfillment: { enum: ['pickup', 'delivery'] },
     address: detailsField,
     deliveryAddress: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
@@ -55,6 +55,7 @@ function normalizeOrder(body) {
   const email = body.email.trim();
   const phone = body.phone.trim().replace(/[\s().-]/g, '');
   const contactChannel = body.contactChannel ?? 'phone';
+  const needsInternationalPhone = contactChannel === 'whatsapp' || contactChannel === 'viber';
   const deliveryAddress = fulfillment === 'delivery' && body.deliveryAddress
     ? Object.fromEntries(['area', 'street', 'house', 'apartment', 'entrance', 'floor', 'comment']
       .map(key => [key, body.deliveryAddress[key]?.trim() ?? ''])) : null;
@@ -68,7 +69,7 @@ function normalizeOrder(body) {
     .sort((a, b) => a.id.localeCompare(b.id));
 
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !/^\+?\d{7,15}$/.test(phone) || (contactChannel !== 'phone' && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
+      !/^\+?\d{7,15}$/.test(phone) || (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
       (fulfillment === 'delivery' && !address) ||
       (deliveryAddress && (!deliveryAddress.area || !deliveryAddress.street || !deliveryAddress.house || !body.deliveryQuoteKey)) ||
       new Set(items.map(item => item.id)).size !== items.length) return null;
@@ -90,6 +91,7 @@ function receipt(order, requestId, config) {
     deliveryFeeRsd,
     totalRsd: deliveryFeeRsd === null ? null : subtotalRsd + deliveryFeeRsd,
     trackingPath: trackingPath(order.tracking_token),
+    contactChannel: order.contact_channel,
     telegramLink: buyerLink(order, requestId, config)
   };
 }
@@ -106,6 +108,7 @@ async function belgradeShopRoutes(fastify, options) {
   }
   const config = options.telegramConfig ?? telegramConfig();
   const contacts = options.contactLinks ?? contactLinks();
+  const contactChannels = [...Object.keys(contacts), ...(config.buyerEnabled ? ['telegram'] : [])];
   registerTelegramWebhook(fastify, { db, config });
 
   async function calculateDelivery(database, address, subtotal, reserve = false) {
@@ -140,7 +143,7 @@ async function belgradeShopRoutes(fastify, options) {
       }
     }
     return { orderingOpen, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
-      contactChannels: Object.keys(contacts),
+      contactChannels,
       ...(freeDeliveryPromotionThrough && { freeDeliveryPromotionThrough }),
       ...(zonedDelivery && { zonedDelivery: true, addressSuggestions: Boolean(addressImportId) }) };
   });
@@ -247,7 +250,8 @@ async function belgradeShopRoutes(fastify, options) {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
       const existing = await client.query(
         `SELECT id, public_code, request_hash, fulfillment, status, subtotal_rsd, delivery_fee_rsd, created_at,
-          goods_discount_rsd, telegram_chat_id, telegram_linked_at, tracking_token FROM belgrade_shop_orders WHERE request_id = $1`,
+          goods_discount_rsd, telegram_chat_id, telegram_linked_at, tracking_token, contact_channel
+          FROM belgrade_shop_orders WHERE request_id = $1`,
         [requestId]
       );
       if (existing.rows.length) {
@@ -257,7 +261,7 @@ async function belgradeShopRoutes(fastify, options) {
         }
         return receipt(existing.rows[0], requestId, config);
       }
-      if (order.contactChannel && !contacts[order.contactChannel]) {
+      if (order.contactChannel && !contactChannels.includes(order.contactChannel)) {
         await client.query('ROLLBACK');
         return reply.code(400).send({ error: 'CONTACT_CHANNEL_UNAVAILABLE' });
       }
@@ -320,7 +324,8 @@ async function belgradeShopRoutes(fastify, options) {
               subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
            ON CONFLICT (public_code) DO NOTHING
-           RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, created_at, tracking_token`,
+           RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd,
+             goods_discount_rsd, created_at, tracking_token, contact_channel`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
             order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone']
         );

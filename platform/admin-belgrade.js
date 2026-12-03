@@ -241,7 +241,7 @@
         email.href = 'mailto:' + encodeURIComponent(order.email).replace('%40', '@') +
             '?subject=' + encodeURIComponent('Заказ №' + reference);
         email.textContent = 'Написать: ' + order.email;
-        const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber' }[order.contactChannel];
+        const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' }[order.contactChannel];
         if (preferredContact) {
             const contact = article.querySelector('[data-order-contact-channel]');
             contact.textContent = 'Предпочитает ' + preferredContact;

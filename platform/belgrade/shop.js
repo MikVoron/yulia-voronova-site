@@ -128,6 +128,7 @@
       "checkoutOrderNumber": "Ваш заказ № {number}",
       "checkoutSaved": "Ваш заказ ожидает подтверждения.",
       "checkoutTelegram": "Уведомления в Telegram",
+      "checkoutConnectTelegram": "Подключить Telegram",
       "checkoutMyOrder": "Мой заказ",
       "checkoutCopyOrder": "Скопировать ссылку",
       "checkoutOrderCopied": "Ссылка скопирована.",
@@ -296,6 +297,7 @@
       "checkoutOrderNumber": "Vaša porudžbina br. {number}",
       "checkoutSaved": "Vaša porudžbina čeka potvrdu.",
       "checkoutTelegram": "Obaveštenja na Telegramu",
+      "checkoutConnectTelegram": "Poveži Telegram",
       "checkoutMyOrder": "Moja porudžbina",
       "checkoutCopyOrder": "Kopiraj link",
       "checkoutOrderCopied": "Link je kopiran.",
@@ -458,6 +460,7 @@
       "checkoutOrderNumber": "Your order #{number}",
       "checkoutSaved": "Your order is awaiting confirmation.",
       "checkoutTelegram": "Telegram updates",
+      "checkoutConnectTelegram": "Connect Telegram",
       "checkoutMyOrder": "My order",
       "checkoutCopyOrder": "Copy link",
       "checkoutOrderCopied": "Link copied.",
@@ -739,7 +742,9 @@
     const receiptNumber = confirmation.querySelector('.belgrade-receipt-number');
     const receiptAmount = confirmation.querySelector('.belgrade-receipt-amount');
     const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
+    const telegramLabel = telegramLink.querySelector('.belgrade-telegram-label');
     const orderLink = confirmation.querySelector('.belgrade-my-order');
+    const receiptLinks = confirmation.querySelector('.belgrade-receipt-links');
     const copyOrder = confirmation.querySelector('.belgrade-copy-order');
     const copyFeedback = confirmation.querySelector('.belgrade-copy-feedback');
     const copyFallback = confirmation.querySelector('.belgrade-copy-fallback');
@@ -1068,6 +1073,16 @@
       telegramLink.hidden = !/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(link);
       if (telegramLink.hidden) telegramLink.removeAttribute('href');
       else telegramLink.href = link;
+      const preferTelegram = successfulOrder?.contactChannel === 'telegram' && !telegramLink.hidden;
+      const primaryLink = preferTelegram ? telegramLink : orderLink;
+      const secondaryLink = preferTelegram ? orderLink : telegramLink;
+      if (primaryLink.nextElementSibling !== receiptLinks) {
+        receiptLinks.before(primaryLink);
+        receiptLinks.append(secondaryLink);
+      }
+      primaryLink.classList.replace('belgrade-order-secondary', 'belgrade-order-primary');
+      secondaryLink.classList.replace('belgrade-order-primary', 'belgrade-order-secondary');
+      telegramLabel.textContent = preferTelegram ? text.checkoutConnectTelegram : text.checkoutTelegram;
       if (successfulOrder) {
         receiptNumber.textContent = text.checkoutOrderNumber.replace('{number}', successfulOrder.orderNumber);
         receiptAmount.textContent = successfulOrder.totalRsd === null
@@ -1190,7 +1205,8 @@
       if (submitting || !orderingOpen || !quantities.size || submit.disabled) return;
       if (![...stepPanels[2].querySelectorAll('input')].every(field => field.reportValidity())) return;
       const phone = checkout.elements.phone;
-      if (contactChannel.value !== 'phone' && !/^\+[1-9]\d{6,14}$/.test(phone.value.replace(/[\s().-]/g, ''))) {
+      const needsInternationalPhone = contactChannel.value === 'whatsapp' || contactChannel.value === 'viber';
+      if (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone.value.replace(/[\s().-]/g, ''))) {
         phone.setCustomValidity(copy[document.documentElement.lang].checkoutInternationalPhone);
         phone.reportValidity();
         phone.setCustomValidity('');

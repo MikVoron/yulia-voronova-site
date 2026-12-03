@@ -77,23 +77,26 @@ function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
 
-it('returns the same private link on checkout retry and saves the preferred chat', async () => {
+it.each(['viber', 'telegram'])('returns the same private link on retry and saves %s as the preferred chat', async contactChannel => {
   const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE published AND orderable AND pickup_allowed LIMIT 1');
+  const catalog = await buyerApp.inject({ method: 'GET', url: '/shop/belgrade/catalog' });
+  expect(catalog.json().contactChannels).toContain(contactChannel);
   const payload = { requestId: randomUUID(), locale: 'ru', name: 'Customer', email: 'buyer@example.com',
-    phone: '+381600000000', fulfillment: 'pickup', contactConsent: true, contactChannel: 'viber',
+    phone: contactChannel === 'telegram' ? '0600000000' : '+381600000000', fulfillment: 'pickup', contactConsent: true, contactChannel,
     expectedSubtotalRsd: product.unit_price_rsd, items: [{ id: product.id, quantity: 1 }] };
   const submit = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload });
   const created = await submit();
   expect(created.statusCode).toBe(201);
-  const { orderNumber, trackingPath } = created.json();
+  const { orderNumber, trackingPath, telegramLink } = created.json();
+  expect(telegramLink).toMatch(/^https:\/\/t\.me\/TestKitchenBot\?start=/);
   const token = trackingPath.split('#')[1];
   expect(token).not.toBe(payload.requestId);
-  expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath });
+  expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath, telegramLink, contactChannel });
   const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
   expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/380631666403', viber: 'https://viber.me/380631666403' } });
   const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
   expect(listed.json().orders[0]).toMatchObject({
-    publicCode: orderNumber, contactChannel: 'viber', trackingUrl: 'https://plate.voronova.online' + trackingPath
+    publicCode: orderNumber, contactChannel, trackingUrl: 'https://plate.voronova.online' + trackingPath
   });
 });
 

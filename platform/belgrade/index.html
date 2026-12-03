@@ -47,7 +47,7 @@
   </script>
   <link rel="icon" href="kitchen-logo.webp">
   <link rel="stylesheet" href="shop.css?v=20261203-order-tracking">
-  <script src="shop.js?v=20261203-order-tracking" defer></script>
+  <script src="shop.js?v=20261203-telegram-contact" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -495,6 +495,7 @@
                 <option value="phone" data-copy="checkoutContactPhone">Позвонить</option>
                 <option value="whatsapp" hidden>WhatsApp</option>
                 <option value="viber" hidden>Viber</option>
+                <option value="telegram" hidden disabled>Telegram</option>
               </select>
             </label>
             <label class="belgrade-checkout-consent"><input name="contactConsent" type="checkbox" required><span data-copy="checkoutConsent">Согласен на использование моих контактных данных для обработки заказа.</span></label>
@@ -513,7 +514,7 @@
           <div class="belgrade-receipt-links">
             <button type="button" class="belgrade-order-secondary belgrade-copy-order" data-copy="checkoutCopyOrder" hidden>Скопировать ссылку</button>
             <a class="belgrade-order-secondary belgrade-telegram-connect" target="_blank" rel="noopener noreferrer" hidden>
-            <span data-copy="checkoutTelegram">Отслеживать заказ в Telegram</span><span aria-hidden="true">↗</span>
+              <span class="belgrade-telegram-label">Уведомления в Telegram</span><span aria-hidden="true">↗</span>
             </a>
           </div>
           <p class="belgrade-copy-feedback" role="status" hidden></p>

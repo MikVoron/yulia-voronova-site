@@ -138,6 +138,8 @@ BELGRADE_TELEGRAM_ADMIN_CHAT_ID=
 - WhatsApp и Viber открывают обычные чаты на действующем номере кухни.
   Для смены контактов задайте `BELGRADE_WHATSAPP_PHONE` с кодом страны и
   `BELGRADE_VIBER_CHAT_URL` в формате `https://viber.me/<номер>`.
+- Для выбора Telegram при оформлении примените миграцию
+  `064_belgrade_telegram_contact.sql`. Эта опция видна только при включённом боте.
 
 - Email использует текущую конфигурацию `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`
   и адрес отправителя `SMTP_FROM`. Для проверки отправьте один тестовый заказ на
