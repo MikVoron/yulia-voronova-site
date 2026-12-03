@@ -780,6 +780,18 @@
       }
     }
 
+    function positionSuggestions() {
+      if (!suggestionField || suggestionList.hidden) return;
+      const field = suggestionField.getBoundingClientRect();
+      const viewport = scroll.getBoundingClientRect();
+      const available = dialog.getBoundingClientRect().bottom - field.bottom;
+      suggestionList.style.top = `${field.bottom}px`;
+      suggestionList.style.left = `${field.left}px`;
+      suggestionList.style.width = `${field.width}px`;
+      suggestionList.style.setProperty('--suggestions-space', `${Math.max(0, Math.floor(available))}px`);
+      suggestionList.style.visibility = field.bottom <= viewport.top || field.top >= viewport.bottom ? 'hidden' : '';
+    }
+
     function suggestFor(target) {
       clearSuggestions();
       if (!addressSuggestions || !zonedDelivery || step !== 2 || !suggestionList) return;
@@ -817,7 +829,10 @@
             item.append(button);
             suggestionList.append(item);
           }
+          input.closest('.belgrade-address-field').append(suggestionList);
           suggestionList.hidden = false;
+          suggestionList.scrollTop = 0;
+          positionSuggestions();
         } catch {
           // The checkout still accepts a typed address when suggestions are unavailable.
         }
@@ -1035,6 +1050,7 @@
         note.hidden = !root.hasAttribute('data-checkout-preview');
         note.textContent = text.checkoutPreview;
       }
+      positionSuggestions();
       return subtotal;
     }
 
@@ -1104,14 +1120,17 @@
       if (suggestionList?.hidden !== false) return;
       if (event.key === 'ArrowDown' && event.target === suggestionField) {
         event.preventDefault();
-        suggestionList.querySelector('button')?.focus();
+        suggestionList.scrollTop = 0;
+        suggestionList.querySelector('button')?.focus({ preventScroll: true });
       } else if (event.key === 'Escape') {
         event.preventDefault();
         const input = suggestionField;
-        input?.focus();
+        input?.focus({ preventScroll: true });
         clearSuggestions();
       }
     });
+    scroll.addEventListener('scroll', positionSuggestions);
+    window.addEventListener('resize', positionSuggestions);
     dialog.addEventListener('close', clearSuggestions);
     retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
     checkout.addEventListener('change', render);

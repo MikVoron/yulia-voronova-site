@@ -46,8 +46,8 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261203-cart-icon">
-  <script src="shop.js?v=20261203-custom-orders" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261203-address-popup">
+  <script src="shop.js?v=20261203-address-popup" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -463,10 +463,16 @@
             </label>
             <fieldset class="belgrade-zoned-address" hidden disabled>
               <legend data-copy="checkoutAddress">Адрес доставки</legend>
-              <label><span data-copy="checkoutArea">Район Белграда</span><input name="deliveryArea" placeholder="Например, Vračar" autocomplete="off" maxlength="100" required></label>
+              <div class="belgrade-address-field">
+                <label><span data-copy="checkoutArea">Район Белграда</span><input name="deliveryArea" placeholder="Например, Vračar" autocomplete="off" maxlength="100" required></label>
+              </div>
               <div class="belgrade-street-line">
-                <label><span data-copy="checkoutStreet">Улица</span><input name="deliveryStreet" placeholder="Например, Krunska" autocomplete="off" maxlength="120" required></label>
-                <label><span data-copy="checkoutHouse">Дом</span><input name="deliveryHouse" autocomplete="off" maxlength="24" required></label>
+                <div class="belgrade-address-field">
+                  <label><span data-copy="checkoutStreet">Улица</span><input name="deliveryStreet" placeholder="Например, Krunska" autocomplete="off" maxlength="120" required></label>
+                </div>
+                <div class="belgrade-address-field">
+                  <label><span data-copy="checkoutHouse">Дом</span><input name="deliveryHouse" autocomplete="off" maxlength="24" required></label>
+                </div>
               </div>
               <ul class="belgrade-address-suggestions" data-accessible="addressSuggestions" aria-label="Подсказки адреса" hidden></ul>
               <details class="belgrade-address-details">
