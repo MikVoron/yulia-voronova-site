@@ -196,11 +196,16 @@ it('offers only the admin’s dates and asks for the delivery half after the buy
   }
   const dateOffer = (await put('offer_dates', { includeToday: false, version: includingToday.version ?? guest.version })).json();
   expect(dateOffer.offeredDeliveryDates).toEqual(offered);
+  expect(dateOffer.deliveryDatesNotification).toBe('pending');
+  expect((await put('offer_dates', { includeToday: false, version: dateOffer.version })).json()).toEqual(dateOffer);
   await dispatch();
   const dateButtons = offered.map(date => ({
     text: date.split('-').reverse().join('.'), callback_data: `bgdate:${guest.id}:${dateOffer.version}:${date}`
   }));
   expect(notify).toHaveBeenLastCalledWith('301', expect.stringContaining('Выберите дату доставки.'), { inline_keyboard: [dateButtons] });
+  expect(await listed()).toMatchObject({ deliveryDatesNotification: 'sent', version: dateOffer.version });
+  expect((await put('offer_dates', { includeToday: false, version: dateOffer.version })).json())
+    .toMatchObject({ deliveryDatesNotification: 'sent', version: dateOffer.version });
   const click = (from, data, messageId = 20) => hook({ callback_query: {
     id: 'choice-click', from: { id: from, language_code: 'ru' }, message: { chat: chat(from), message_id: messageId }, data
   } });
@@ -301,16 +306,17 @@ it.each(['buyer', 'admin'])('sends a delivery interval and confirms the agreemen
   expect((await offer(ready.version, '11:00')).json().error).toBe('SCHEDULE_WINDOW_REQUIRED');
   expect((await offer(ready.version, '11:00', '11:00')).json().error).toBe('SCHEDULE_WINDOW_REQUIRED');
   expect((await offer(ready.version, '14:00', '15:01')).json().error).toBe('SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
-  const first = (await offer(ready.version, '11:00', '12:00')).json();
+  const first = (await offer(ready.version, '11:00', '13:00')).json();
   expect(first.scheduleOffer.notifications.buyer_telegram).toBe('pending');
-  expect((await buyerPost()).json().scheduleOffer).toMatchObject({ date, start: '11:00', end: '12:00', timeOnly: true });
+  expect((await buyerPost()).json().scheduleOffer).toMatchObject({ date, start: '11:00', end: '13:00',
+    timeOnly: true, counterDurationMinutes: 120 });
   expect((await issue(guest.id)).statusCode).toBe(409);
   const notify = vi.fn();
   const dispatch = createDispatcher({ database: db, channels: ['buyer_telegram', 'admin_telegram'],
     sendTelegram: notify, adminChat: config.adminChat });
   await dispatch();
   await dispatch();
-  expect(notify).toHaveBeenCalledWith('301', expect.stringContaining('11:00–12:00'), expect.objectContaining({
+  expect(notify).toHaveBeenCalledWith('301', expect.stringContaining('11:00–13:00'), expect.objectContaining({
     inline_keyboard: [[{ text: 'Подходит', callback_data: `bgtime:yes:${guest.id}:${first.version}` }, expect.any(Object)]]
   }));
   const current = (await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders })).json().orders[0];
@@ -323,46 +329,51 @@ it.each(['buyer', 'admin'])('sends a delivery interval and confirms the agreemen
   const sendTime = text => hook({ message: incoming(301, { text, message_id: 150 }) });
   expect((await sendTime('13:30')).json().text).toContain('Откройте последнее предложение времени');
   await click(first.version, 'no');
-  expect(send).toHaveBeenCalledWith('sendMessage', expect.objectContaining({ text: expect.stringContaining('например 18:00') }));
+  expect(send).toHaveBeenCalledWith('sendMessage', expect.objectContaining({ text: expect.stringContaining('например с 18:00 до 20:00') }));
   expect((await sendTime('вечером')).json()).toMatchObject({ method: 'sendMessage',
-    text: expect.stringContaining('Введите только время'), reply_parameters: { message_id: 100 } });
+    text: expect.stringContaining('интервал такой же длительности'), reply_parameters: { message_id: 100 } });
   expect((await hook({ message: incoming(301, { message_id: 151, voice: { file_id: 'fixture' } }) })).json().text)
-    .toContain('Введите только время');
-  expect((await sendTime('15.06.2099 13:30')).json().text).toContain('Введите только время');
-  const acknowledgement = (await sendTime('13:30')).json().text;
+    .toContain('интервал такой же длительности');
+  expect((await sendTime('15.06.2099 13:30')).json().text).toContain('интервал такой же длительности');
+  expect((await sendTime('13:30')).json().text).toContain('интервал такой же длительности');
+  expect((await sendTime('13:30–14:30')).json().text).toContain('интервал такой же длительности');
+  const acknowledgement = (await sendTime('с 13.30 до 15.30')).json().text;
   expect(acknowledgement).toContain('Ваше время отправлено на согласование');
-  expect(acknowledgement).toContain(date.split('-').reverse().join('.') + ' · 13:30');
-  expect((await sendTime('13:30')).json().text).toContain('Мы уже получили ваше предыдущее предложение');
-  expect((await buyerPost()).json()).toMatchObject({ buyerSchedule: { date, start: '13:30', end: null } });
+  expect(acknowledgement).toContain(date.split('-').reverse().join('.') + ' · 13:30–15:30');
+  expect((await sendTime('13:30–15:30')).json().text).toContain('Мы уже получили ваше предыдущее предложение');
+  expect((await buyerPost()).json()).toMatchObject({ buyerSchedule: { date, start: '13:30', end: '15:30' } });
   await dispatch();
   await dispatch();
   expect(notify).toHaveBeenCalledWith(config.adminChat, expect.stringContaining('Покупатель предложил время (Белград) · ' + date + ' 13:30'));
 
-  const second = (await offer(first.version + 1, '14:00', '14:30')).json();
+  const second = (await offer(first.version + 1, '12:30', '14:30')).json();
   await query(`UPDATE belgrade_shop_notifications SET due_at=now() + interval '1 hour'
     WHERE order_id=$1 AND order_version=$2 AND channel='buyer_telegram'`, [guest.id, second.version]);
   const websiteCounter = counter => buyerPost('/schedule', { version: second.version, accept: false, counter });
   expect((await websiteCounter({ date: otherDate, start: '14:30' })).statusCode).toBe(400);
-  expect((await websiteCounter({ start: '14:30' })).json()).toEqual({ outcome: 'buyer_proposed' });
+  expect((await websiteCounter({ start: '14:30' })).json()).toEqual({ error: 'SCHEDULE_COUNTER_DURATION_REQUIRED' });
+  expect((await websiteCounter({ start: '14:30', end: '15:30' })).json()).toEqual({ error: 'SCHEDULE_COUNTER_DURATION_REQUIRED' });
+  expect((await websiteCounter({ start: '14:30', end: '16:30' })).json()).toEqual({ outcome: 'buyer_proposed' });
   if (confirmation === 'admin') {
     expect((await adminPut('accept_buyer_schedule', second.version + 1)).json().status).toBe('confirmed');
     for (let i = 0; i < 3; i++) await dispatch();
     expect(notify).toHaveBeenCalledWith('301', expect.stringContaining('Предложенное вами время согласовано'));
-    expect(notify).toHaveBeenCalledWith('301', expect.stringContaining(date + ' 14:30'));
+    expect(notify).toHaveBeenCalledWith('301', expect.stringContaining(date + ' 14:30–16:30'));
   } else {
-    const third = (await offer(second.version + 1, '14:30', '15:00')).json();
+    const third = (await offer(second.version + 1, '13:00', '15:00')).json();
     await dispatch();
-    expect(notify).toHaveBeenCalledWith('301', expect.stringContaining('14:30–15:00'), expect.any(Object));
+    expect(notify).toHaveBeenCalledWith('301', expect.stringContaining('13:00–15:00'), expect.any(Object));
     expect((await click(third.version, 'yes')).json()).toMatchObject({
       text: expect.stringContaining('заказ подтверждён')
     });
-    expect(send).toHaveBeenLastCalledWith('editMessageText', expect.objectContaining({ text: expect.stringContaining('14:30–15:00') }));
+    expect(send).toHaveBeenLastCalledWith('editMessageText', expect.objectContaining({ text: expect.stringContaining('13:00–15:00') }));
     send.mockRejectedValueOnce(Object.assign(new Error('Message can no longer be edited'), { telegramStatus: 400 }));
     expect((await click(third.version, 'yes')).json().show_alert).toBe(true);
   }
+  const window = confirmation === 'buyer' ? ['13:00', '15:00'] : ['14:30', '16:30'];
   expect((await buyerPost()).json()).toMatchObject({ status: 'confirmed', fulfillmentDate: date,
-    fulfillmentTime: '14:30', fulfillmentTimeEnd: confirmation === 'buyer' ? '15:00' : null });
-  expect((await sendTime('Когда доставка?')).json().text).toContain(date + ' 14:30');
+    fulfillmentTime: window[0], fulfillmentTimeEnd: window[1] });
+  expect((await sendTime('Когда доставка?')).json().text).toContain(date + ' ' + window.join('–'));
   await assign(guest);
   await button(401, 'eta', guest.id);
   expect(send).toHaveBeenCalledWith('sendMessage', { chat_id: '301', text: expect.stringContaining('примерно через 15 минут') });

@@ -46,8 +46,8 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261204-mobile-checkout">
-  <script src="shop.js?v=20261204-mobile-checkout" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261204-address-steps">
+  <script src="shop.js?v=20261204-address-steps" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -455,7 +455,7 @@
         <form class="belgrade-checkout" id="belgrade-checkout" novalidate hidden>
           <section class="belgrade-cart-step" data-cart-step="2" aria-labelledby="belgrade-receive-title" hidden>
             <h3 id="belgrade-receive-title" tabindex="-1" data-copy="stepFulfillment">Доставка или самовывоз</h3>
-            <fieldset>
+            <fieldset data-checkout-method>
               <legend data-copy="checkoutFulfillment">Как вы хотите получить заказ?</legend>
               <label><input type="radio" name="fulfillment" value="pickup" checked><span data-copy="pickup">Самовывоз</span></label>
               <label><input type="radio" name="fulfillment" value="delivery"><span data-copy="delivery">Доставка по Белграду</span></label>
@@ -466,19 +466,19 @@
             </label>
             <fieldset class="belgrade-zoned-address" hidden disabled>
               <legend data-copy="checkoutAddress">Адрес доставки</legend>
-              <div class="belgrade-address-field">
+              <div class="belgrade-address-field" data-address-stage="1">
                 <label><span data-copy="checkoutArea">Район Белграда</span><input name="deliveryArea" placeholder="Например, Vračar" autocomplete="off" maxlength="100" required></label>
               </div>
               <div class="belgrade-street-line">
-                <div class="belgrade-address-field">
+                <div class="belgrade-address-field" data-address-stage="2">
                   <label><span data-copy="checkoutStreet">Улица</span><input name="deliveryStreet" placeholder="Например, Krunska" autocomplete="off" maxlength="120" required></label>
                 </div>
-                <div class="belgrade-address-field">
+                <div class="belgrade-address-field" data-address-stage="3">
                   <label><span data-copy="checkoutHouse">Дом</span><input name="deliveryHouse" autocomplete="off" maxlength="24" required></label>
                 </div>
               </div>
               <ul class="belgrade-address-suggestions" data-accessible="addressSuggestions" aria-label="Подсказки адреса" hidden></ul>
-              <details class="belgrade-address-details">
+              <details class="belgrade-address-details" data-address-stage="3">
                 <summary data-copy="checkoutMoreAddress">Квартира и детали доставки</summary>
                 <label><span data-copy="checkoutApartment">Квартира (необязательно)</span><input name="deliveryApartment" maxlength="32"></label>
                 <label><span data-copy="checkoutEntrance">Подъезд (необязательно)</span><input name="deliveryEntrance" maxlength="32"></label>

@@ -417,7 +417,7 @@
             const date = value => value.split('-').reverse().join('.');
             if (order.deliveryDateRequired && order.canOfferDeliveryDates) {
                 preference.textContent = order.offeredDeliveryDates.length
-                    ? 'Ждём выбора даты · ' + order.offeredDeliveryDates.map(date).join(', ')
+                    ? 'Предложенные даты · ' + order.offeredDeliveryDates.map(date).join(', ')
                     : 'Предложите покупателю даты доставки.';
             } else {
                 preference.textContent = [
@@ -532,6 +532,8 @@
         const offerButton = form.querySelector('[value="offer_schedule"]');
         const acceptBuyer = form.querySelector('[value="accept_buyer_schedule"]');
         const dateActions = form.querySelector('[data-order-date-actions]');
+        const dateButtons = [...dateActions.querySelectorAll('button')];
+        const dateStatus = dateActions.querySelector('[data-order-dates-status]');
         const actionStatus = form.querySelector('[data-order-action-status]');
         let submitting = false;
         offerButton.hidden = order.status !== 'pending_confirmation' || (manual && !hasOffer);
@@ -580,9 +582,28 @@
             }
         }
 
-        function watchScheduleDelivery(attempts = 12) {
-            if (!attempts || !['pending', 'sending'].includes(scheduleDeliveryState(order.scheduleOffer)) ||
-                order.scheduleOffer.state !== 'pending') return;
+        function updateDateButtons() {
+            if (submitting || dateActions.hidden) return;
+            const offered = Boolean(order.offeredDeliveryDates?.length);
+            const state = order.deliveryDatesNotification;
+            const retry = ['failed', 'skipped'].includes(state);
+            dateButtons.forEach(button => { button.disabled = offered && !retry; });
+            dateStatus.hidden = !offered;
+            dateStatus.textContent = !offered ? '' : ({
+                pending: 'Даты поставлены в очередь Telegram.',
+                sending: 'Отправляем даты в Telegram…',
+                sent: 'Даты отправлены. Ждём выбора покупателя.',
+                uncertain: 'Telegram пока не подтвердил отправку. Даты доступны по ссылке на заказ.',
+                failed: 'Telegram не принял сообщение. Можно отправить даты ещё раз.',
+                skipped: 'Сообщение не отправлено. Можно отправить даты ещё раз.'
+            }[state] ?? 'Даты доступны по ссылке на заказ. Бот отправит их после подключения.');
+        }
+
+        function watchDelivery(attempts = 12) {
+            const inProgress = ['pending', 'sending'];
+            const schedulePending = order.scheduleOffer?.state === 'pending' && inProgress.includes(scheduleDeliveryState(order.scheduleOffer));
+            const datesPending = !dateActions.hidden && inProgress.includes(order.deliveryDatesNotification);
+            if (!attempts || (!schedulePending && !datesPending)) return;
             const version = order.version;
             setTimeout(async () => {
                 if (!article.isConnected || submitting || version !== order.version) return;
@@ -596,15 +617,18 @@
                         return;
                     }
                     order.scheduleOffer = latest.scheduleOffer;
+                    order.deliveryDatesNotification = latest.deliveryDatesNotification;
                     renderScheduleOffer(article, order.scheduleOffer);
                     updateOfferButton();
+                    updateDateButtons();
                 } catch { /* The action status stays visible while polling retries. */ }
-                watchScheduleDelivery(attempts - 1);
+                watchDelivery(attempts - 1);
             }, 5000);
         }
         form.addEventListener('input', updateOfferButton);
         updateOfferButton();
-        watchScheduleDelivery();
+        updateDateButtons();
+        watchDelivery();
         confirm.textContent = order.status === 'confirmed'
             ? 'Сохранить условия' : 'Подтвердить вручную';
         form.addEventListener('submit', async event => {
@@ -655,20 +679,24 @@
             submitting = true;
             controls.forEach(control => { control.disabled = true; });
             const originalLabel = event.submitter.textContent;
-            if (action === 'offer_schedule') event.submitter.textContent = 'Отправляем…';
-            actionStatus.textContent = action === 'offer_schedule' ? 'Отправляем предложение времени…' : 'Сохраняем…';
+            if (action === 'offer_schedule' || offerDates) event.submitter.textContent = 'Отправляем…';
+            actionStatus.textContent = offerDates ? 'Сохраняем даты доставки…' :
+                action === 'offer_schedule' ? 'Отправляем предложение времени…' : 'Сохраняем…';
             try {
                 const saved = await api(endpoint + '/' + encodeURIComponent(order.orderNumber), { method: 'PUT', body });
                 if (!saved) throw new Error('SESSION_REQUIRED');
                 order.version = saved.version;
+                if (offerDates) {
+                    order.offeredDeliveryDates = saved.offeredDeliveryDates;
+                    order.deliveryDatesNotification = saved.deliveryDatesNotification;
+                }
                 if (saved.scheduleOffer) {
                     order.scheduleOffer = saved.scheduleOffer;
                     acceptBuyer.hidden = true;
                     renderScheduleOffer(article, order.scheduleOffer);
                 }
                 if (action === 'accept_buyer_schedule') acceptBuyer.hidden = true;
-                const notice = offerDates ? (order.telegramLinked ? 'Даты добавлены в очередь отправки в Telegram.' :
-                    'Даты доступны по ссылке на заказ. Бот отправит их после подключения.') :
+                const notice = offerDates ? 'Даты сохранены.' :
                     action === 'offer_schedule' ? 'Интервал сохранён. Уведомление поставлено в очередь.' :
                     action === 'accept_buyer_schedule' ? 'Время покупателя согласовано. Заказ подтверждён.' :
                     action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
@@ -682,7 +710,8 @@
                 controls.forEach(control => { control.disabled = false; });
                 event.submitter.textContent = originalLabel;
                 updateOfferButton();
-                if (action === 'offer_schedule' && order.version !== body.version && article.isConnected) watchScheduleDelivery();
+                updateDateButtons();
+                if ((offerDates || action === 'offer_schedule') && article.isConnected) watchDelivery();
             }
         });
         return article;

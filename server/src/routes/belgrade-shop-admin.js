@@ -3,7 +3,7 @@ const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-n
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
-  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow } = require('../belgrade-schedule');
+  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -165,6 +165,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
       (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
       (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
+      ${deliveryDatesNotification} AS "deliveryDatesNotification",
       (SELECT jsonb_build_object(
         'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
@@ -266,7 +267,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       await client.query('BEGIN');
       const result = await client.query(`SELECT ${orderColumns}, delivery_house_key AS "deliveryHouseKey",
           (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
-          o.delivery_preference AS "deliveryPreference", (${openDeliveryDates})::text[] AS "offeredDeliveryDates"
+          o.delivery_preference AS "deliveryPreference", (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
+          ${deliveryDatesNotification} AS "deliveryDatesNotification"
         FROM belgrade_shop_orders o WHERE id = $1 FOR UPDATE`, [id]);
       const order = result.rows[0];
       const reject = async (status, error) => {
@@ -290,12 +292,19 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         const { today, dates } = await deliveryDateOptions(client);
         if (includeToday && !dates.includes(today)) return await reject(409, 'TODAY_DELIVERY_CLOSED');
         const offeredDates = dates.filter(date => includeToday || date !== today);
+        const sameDates = offeredDates.join(',') === order.offeredDeliveryDates.join(',');
+        if (sameDates && !['failed', 'skipped'].includes(order.deliveryDatesNotification)) {
+          await client.query('COMMIT');
+          return { orderNumber: id, status: order.status, version: order.version, offeredDeliveryDates: offeredDates,
+            deliveryDatesNotification: order.deliveryDatesNotification };
+        }
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders SET delivery_dates=$2::date[],
             delivery_dates_version=version+1, delivery_selected_date=NULL, delivery_preference=NULL,
             version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id, offeredDates]);
-        await enqueueDeliveryDates(client, id);
+        const notification = await enqueueDeliveryDates(client, id);
         await client.query('COMMIT');
-        return { orderNumber: id, status: order.status, version: updated.version, offeredDeliveryDates: offeredDates };
+        return { orderNumber: id, status: order.status, version: updated.version, offeredDeliveryDates: offeredDates,
+          deliveryDatesNotification: notification };
       }
       if (order.deliveryHouseKey) await lockAddress(client, { house: order.deliveryHouseKey });
       if (action === 'review_address') {

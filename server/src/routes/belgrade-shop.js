@@ -5,7 +5,8 @@ const { findRegisteredAddress, suggestAddresses } = require('../belgrade-address
 const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
 const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, withinDeliveryHours, deliveryPreferences,
-  deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate } = require('../belgrade-schedule');
+  deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate,
+  timeWindowMinutes } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks } = require('../belgrade-order-tracking');
 
 const freeDeliveryAtRsd = 5000;
@@ -178,6 +179,10 @@ async function belgradeShopRoutes(fastify, options) {
         WHERE s.order_id=o.id AND s.order_version=o.version-1 AND s.state='declined') AS waiting_for_new_time
       FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token]);
     if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+    if (order.schedule_offer?.timeOnly) {
+      const offer = order.schedule_offer;
+      offer.counterDurationMinutes = timeWindowMinutes(offer.start, offer.end);
+    }
     if (order.schedule_offer && !withinDeliveryHours(order.fulfillment, order.schedule_offer.start, order.schedule_offer.end)) {
       order.schedule_offer.canAccept = false;
     }
@@ -244,6 +249,7 @@ async function belgradeShopRoutes(fastify, options) {
       if (result.outcome === 'outside_delivery_hours' || result.reason === 'deliveryHours') {
         return reply.code(400).send({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
       }
+      if (result.reason === 'duration') return reply.code(400).send({ error: 'SCHEDULE_COUNTER_DURATION_REQUIRED' });
       if (result.outcome === 'invalid_time') return reply.code(400).send({ error: 'INVALID_SCHEDULE_TIME' });
       if (counter ? !result.sameCounter : result.outcome !== (accept ? 'accepted' : 'declined')) {
         return reply.code(409).send({ error: 'SCHEDULE_UNAVAILABLE' });

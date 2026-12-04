@@ -72,7 +72,8 @@
       "stepItems": "Состав заказа",
       "stepFulfillment": "Доставка или самовывоз",
       "stepReview": "Контакты и итог",
-      "checkoutStep": "Шаг {step} из 3",
+      "checkoutStep": "Шаг {step} из {total}",
+      "addressHouseStep": "Дом и детали доставки",
       "checkoutBack": "Назад",
       "checkoutNext": "Дальше",
       "checkoutMoreAddress": "Квартира и детали доставки",
@@ -243,7 +244,8 @@
       "stepItems": "Sadržaj porudžbine",
       "stepFulfillment": "Dostava ili lično preuzimanje",
       "stepReview": "Kontakt i ukupan iznos",
-      "checkoutStep": "Korak {step} od 3",
+      "checkoutStep": "Korak {step} od {total}",
+      "addressHouseStep": "Broj i detalji dostave",
       "checkoutBack": "Nazad",
       "checkoutNext": "Dalje",
       "checkoutMoreAddress": "Stan i detalji dostave",
@@ -408,7 +410,8 @@
       "stepItems": "Order items",
       "stepFulfillment": "Delivery or pickup",
       "stepReview": "Contact details and total",
-      "checkoutStep": "Step {step} of 3",
+      "checkoutStep": "Step {step} of {total}",
+      "addressHouseStep": "House number and delivery details",
       "checkoutBack": "Back",
       "checkoutNext": "Next",
       "checkoutMoreAddress": "Flat and delivery details",
@@ -696,6 +699,7 @@
     const startingPriceAmount = startingPriceLabel?.querySelector('strong') ?? document.createElement('strong');
     let catalogueVersion = 0;
     let step = 1;
+    let addressStage = 0;
     let submitting = false;
     let successfulOrder = null;
     let requestId = null;
@@ -727,6 +731,9 @@
     const scroll = dialog.querySelector('.belgrade-cart-scroll');
     const progress = dialog.querySelector('.belgrade-cart-progress');
     const stepPanels = [...dialog.querySelectorAll('[data-cart-step]')];
+    const receive = stepPanels[1];
+    const receiveTitle = receive.querySelector('h3');
+    const methodFields = receive.querySelector('[data-checkout-method]');
     const footer = dialog.querySelector('.belgrade-cart-footer');
     const subtotalValue = footer.querySelector('.belgrade-cart-subtotal');
     const discountValue = footer.querySelector('.belgrade-cart-discount');
@@ -740,6 +747,8 @@
     const addressBox = checkout.querySelector('.belgrade-checkout-address');
     const address = checkout.elements.address;
     const zonedAddress = checkout.querySelector('.belgrade-zoned-address');
+    const addressGroups = [...zonedAddress.querySelectorAll('[data-address-stage]')];
+    const streetLine = zonedAddress.querySelector('.belgrade-street-line');
     const suggestionList = zonedAddress?.querySelector('.belgrade-address-suggestions');
     const retryQuote = footer.querySelector('.belgrade-quote-retry');
     const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
@@ -854,10 +863,10 @@
       const bounds = field.getBoundingClientRect();
       const top = cartHeading.getBoundingClientRect().bottom + 8;
       const bottom = frame.getBoundingClientRect().bottom - 8;
-      const firstSuggestion = field === suggestionField && !suggestionList.hidden
-        ? suggestionList.querySelector('button')
+      const suggestions = field === suggestionField && !suggestionList.hidden
+        ? suggestionList
         : null;
-      const contentBottom = Math.min(firstSuggestion?.getBoundingClientRect().bottom ?? bounds.bottom,
+      const contentBottom = Math.min(suggestions?.getBoundingClientRect().bottom ?? bounds.bottom,
         bounds.top + Math.max(bounds.height, bottom - top));
       if (bounds.top < top) frame.scrollTop -= top - bounds.top;
       else if (contentBottom > bottom) frame.scrollTop += contentBottom - bottom;
@@ -902,6 +911,11 @@
               input.value = value;
               clearSuggestions();
               render();
+              if (mobileCheckout.matches && addressStage) {
+                if (addressStage < 3) advance();
+                else input.blur();
+                return;
+              }
               const nextField = addressFields[index + 1]?.input;
               (nextField ?? input).focus();
               if (!nextField) clearSuggestions();
@@ -947,9 +961,10 @@
       }, 350);
     }
 
-    function showStep(value) {
+    function showStep(value, nextAddressStage = 0) {
       clearSuggestions();
       step = value;
+      addressStage = nextAddressStage;
       render();
       scroll.scrollTop = 0;
       frame.scrollTop = 0;
@@ -959,6 +974,11 @@
     function advance() {
       if (next.disabled || step === 3) return;
       if (step === 2 && checkout.elements.fulfillment.value === 'delivery') {
+        if (mobileCheckout.matches && zonedDelivery && addressStage < 3) {
+          if (addressStage && !addressFields[addressStage - 1].input.reportValidity()) return;
+          showStep(2, addressStage + 1);
+          return;
+        }
         const fields = zonedDelivery
           ? ['deliveryArea', 'deliveryStreet', 'deliveryHouse'].map(name => checkout.elements[name]) : [address];
         if (!fields.every(field => field.reportValidity())) return;
@@ -1046,10 +1066,9 @@
       items.replaceChildren(rows);
       count.textContent = String(units);
       open.setAttribute('aria-label', text.cart + ' (' + units + ')');
-      if (units === 0) step = 1;
+      if (units === 0) { step = 1; addressStage = 0; }
       empty.hidden = units > 0 || Boolean(successfulOrder);
       progress.hidden = units === 0;
-      progress.textContent = text.checkoutStep.replace('{step}', step);
       for (const panel of stepPanels) panel.hidden = Number(panel.dataset.cartStep) !== step || Boolean(successfulOrder);
       stepPanels[0].querySelector('h3').hidden = units === 0;
       footer.hidden = units === 0;
@@ -1069,10 +1088,20 @@
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
       const useQuote = zonedDelivery && deliverySelected;
+      const addressSteps = useQuote && mobileCheckout.matches;
+      const screen = addressSteps && step === 2 ? addressStage : 0;
+      progress.textContent = text.checkoutStep.replace('{step}', addressSteps
+        ? (step === 3 ? 6 : step + screen) : step).replace('{total}', addressSteps ? 6 : 3);
+      receive.toggleAttribute('data-address-screen', Boolean(screen));
+      receiveTitle.textContent = [text.stepFulfillment, text.checkoutArea, text.checkoutStreet, text.addressHouseStep][screen];
+      methodFields.hidden = Boolean(screen);
+      for (const group of addressGroups) group.hidden = Boolean(screen) && Number(group.dataset.addressStage) !== screen;
+      streetLine.hidden = screen === 1;
       addressBox.hidden = !deliverySelected || useQuote;
       address.disabled = addressBox.hidden;
       address.required = !addressBox.hidden;
-      if (zonedAddress) zonedAddress.hidden = zonedAddress.disabled = !useQuote;
+      zonedAddress.hidden = !useQuote || (step === 2 && addressSteps && !screen);
+      zonedAddress.disabled = !useQuote;
       const { area, street, house, apartment } = useQuote ? addressData() : {};
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
         ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units } : null);
@@ -1105,9 +1134,10 @@
       }
       const fulfillmentMessage = eligible.length === 0 ? text.fulfillmentUnavailable : eligible.length === 1
         ? (deliverySelected ? text.deliveryOnlyCart : text.pickupOnlyCart) : '';
-      const showAmounts = step === 3 || (step === 2 && (fee !== null || !zonedDelivery || quote?.kind === 'manual'));
-      const methodNotice = eligible.length === 0 || step === 2 ? fulfillmentMessage : '';
-      checkoutDelivery.hidden = !methodNotice && (step === 1 || (!promotionCopy && fee !== null && (deliverySelected || step === 3)));
+      const showDeliveryDetails = !addressSteps || step === 3 || screen === 3;
+      const showAmounts = showDeliveryDetails && (step === 3 || (step === 2 && (fee !== null || !zonedDelivery || quote?.kind === 'manual')));
+      const methodNotice = eligible.length === 0 || (step === 2 && !screen) ? fulfillmentMessage : '';
+      checkoutDelivery.hidden = !methodNotice && (!showDeliveryDetails || step === 1 || (!promotionCopy && fee !== null && (deliverySelected || step === 3)));
       checkoutDelivery.textContent = methodNotice || promotionCopy || (deliverySelected ? deliveryText : text.pickupText);
       checkoutDelivery.classList.toggle('belgrade-delivery-notice', manualQuote);
       for (const row of extraAmounts) row.hidden = !showAmounts;
@@ -1119,12 +1149,12 @@
       orderTotalValue.textContent = fee === null ? text.checkoutTotalPending : formatPrice(subtotal - discount + fee);
       destination.textContent = !deliverySelected ? text.pickupText :
         (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment].filter(Boolean).join(', ') : address.value.trim());
-      if (retryQuote) retryQuote.hidden = step === 1 || !useQuote || quote?.kind !== 'error';
+      if (retryQuote) retryQuote.hidden = !showDeliveryDetails || step === 1 || !useQuote || quote?.kind !== 'error';
       const canOrder = !submitting && orderingOpen && eligible.length > 0 && !cartProducts.some(product => !product.orderable);
       back.hidden = step === 1;
       back.disabled = submitting;
       next.hidden = step === 3;
-      next.disabled = !canOrder || (step === 2 && useQuote && !quote?.key);
+      next.disabled = !canOrder || (step === 2 && useQuote && showDeliveryDetails && !quote?.key);
       submit.hidden = step !== 3;
       submit.textContent = manualQuote ? text.quoteManualSubmit : text.checkoutSubmit;
       submit.disabled = !canOrder || (useQuote && !quote?.key);
@@ -1247,6 +1277,7 @@
     });
     scroll.addEventListener('scroll', positionSuggestions);
     window.addEventListener('resize', positionSuggestions);
+    mobileCheckout.addEventListener('change', () => { clearSuggestions(); render(); });
     visualViewport?.addEventListener('scroll', syncCartViewport);
     visualViewport?.addEventListener('resize', () => {
       syncCartViewport();
@@ -1267,7 +1298,12 @@
         copyFallback.select();
       }
     });
-    back.addEventListener('click', () => showStep(step - 1));
+    back.addEventListener('click', () => {
+      const addressSteps = mobileCheckout.matches && zonedDelivery && checkout.elements.fulfillment.value === 'delivery';
+      if (addressSteps && step === 3) showStep(2, 3);
+      else if (addressSteps && step === 2 && addressStage) showStep(2, addressStage - 1);
+      else showStep(step - 1);
+    });
     next.addEventListener('click', advance);
     checkout.addEventListener('submit', async event => {
       event.preventDefault();

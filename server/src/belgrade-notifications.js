@@ -1,7 +1,7 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHours,
   deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates,
-  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate } = require('./belgrade-schedule');
+  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
@@ -18,6 +18,7 @@ const copy = {
     dateUnavailable: 'Этот вариант даты больше недоступен. Проверьте последнее сообщение или откройте страницу заказа.',
     exactTimePrompt: 'Какое время вам подойдёт? Отправьте время по Белграду, например 18:00.',
     exactTimeFormat: 'Введите только время, например 18:00.',
+    windowPrompt: (duration, example) => `Предложите другой интервал такой же длительности (${duration}) по Белграду, например ${example}.`,
     exactTimeSent: 'Ваше время отправлено на согласование. Скоро ответим здесь.',
     courierUpdates: 'Здесь появится геопозиция курьера или сообщение, что он будет у вас примерно через 15 минут.',
     preferencePrompt: 'В какое время вам удобнее принять доставку? Время по Белграду.',
@@ -75,6 +76,7 @@ const copy = {
     dateUnavailable: 'Ovaj datum više nije dostupan. Proverite poslednju poruku ili stranicu porudžbine.',
     exactTimePrompt: 'Koje vam vreme odgovara? Pošaljite vreme po Beogradu, na primer 18:00.',
     exactTimeFormat: 'Unesite samo vreme, na primer 18:00.',
+    windowPrompt: (duration, example) => `Predložite drugi interval istog trajanja (${duration}) po beogradskom vremenu, na primer ${example}.`,
     exactTimeSent: 'Vaš predlog vremena je poslat na potvrdu. Uskoro ćemo vam se javiti ovde.',
     courierUpdates: 'Ovde ćemo vam poslati lokaciju kurira ili poruku da stiže za oko 15 minuta.',
     preferencePrompt: 'Kada vam više odgovara dostava? Vreme je po Beogradu.',
@@ -132,6 +134,7 @@ const copy = {
     dateUnavailable: 'This date option is no longer available. Check the latest message or open your order page.',
     exactTimePrompt: 'What time works for you? Send a time in Belgrade time, for example 18:00.',
     exactTimeFormat: 'Enter only the time, for example 18:00.',
+    windowPrompt: (duration, example) => `Suggest another window of the same length (${duration}) in Belgrade time, for example ${example}.`,
     exactTimeSent: 'Your proposed time was sent for approval. We’ll reply here soon.',
     courierUpdates: 'You’ll see the courier’s location here or get a message when they’re about 15 minutes away.',
     preferencePrompt: 'Which time of day works best for delivery? Times are in Belgrade time.',
@@ -351,6 +354,18 @@ function numericDate(date) {
   return date.split('-').reverse().join('.');
 }
 
+function counterWindowPrompt(locale, minutes) {
+  const units = [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']];
+  const duration = units.filter(([value]) => value).map(([value, unit]) =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value)).join(' ');
+  const time = value => [Math.floor(value / 60), value % 60].map(part => String(part).padStart(2, '0')).join(':');
+  const start = Math.min(18 * 60, Number(deliveryHours.end.slice(0, 2)) * 60 - minutes);
+  const end = start + minutes;
+  const example = { ru: `с ${time(start)} до ${time(end)}`, 'sr-Latn': `od ${time(start)} do ${time(end)}`,
+    en: `from ${time(start)} to ${time(end)}` }[locale];
+  return copy[locale].windowPrompt(duration, example);
+}
+
 async function deliveryDateCallback(db, callback, send) {
   const match = /^bgdate:([1-9][0-9]{0,17}):([1-9][0-9]{0,9}):([0-9]{4}-[0-9]{2}-[0-9]{2})$/.exec(callback.data);
   if (typeof callback.id !== 'string' || !match) return unavailableCallback(callback);
@@ -391,10 +406,11 @@ async function scheduleCallback(db, callback, send) {
   let edited = false;
   if (chatId && version <= 2147483647) {
     result = await recordTelegramSchedule(db, { id, version, chatId, accept: action === 'yes',
-      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate) => {
+      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes) => {
         const text = copy[locale];
         const prompt = await send('sendMessage', {
-          chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${text.exactTimePrompt}` : text.schedulePrompt,
+          chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${windowMinutes
+            ? counterWindowPrompt(locale, windowMinutes) : text.exactTimePrompt}` : text.schedulePrompt,
             ...(fulfillment === 'delivery' ? [text.scheduleErrors.deliveryHours] : [])].join('\n'),
           reply_markup: { force_reply: true },
           reply_parameters: { message_id: callback.message.message_id, allow_sending_without_reply: true }
@@ -423,7 +439,9 @@ const telegramTimePattern = scheduleTimePattern('[:.]');
 const replyTime = new RegExp('^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(' + telegramTimePattern +
   ')(?:\\s*[-–—]\\s*(' + telegramTimePattern + '))?$');
 
-const exactTime = /^(?:[0-9]|[01][0-9]|2[0-3])[:.][0-5][0-9]$/;
+const clockTime = '(?:[0-9]|[01][0-9]|2[0-3])[:.][0-5][0-9]';
+const timeReply = new RegExp(`^(?:(?:с|od|from)\\s+)?(${clockTime})(?:\\s*(?:[-–—]|\\s(?:до|do|to)\\s)\\s*(${clockTime}))?$`, 'iu');
+const normalizeClock = value => value?.replace('.', ':').padStart(5, '0');
 
 async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
   const { rows: [order, other] } = await db.query(`SELECT o.locale, o.status, o.public_code, o.tracking_token,
@@ -431,7 +449,8 @@ async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
       o.delivery_selected_date::text, o.delivery_selected_date=ANY(${openDeliveryDates}) AS selected_date_open,
       o.fulfillment_date::text, left(o.fulfillment_time::text,5) AS fulfillment_time,
       left(o.fulfillment_time_end::text,5) AS fulfillment_time_end,
-      s.state AS schedule_state, s.time_only, s.telegram_prompt_message_id
+      s.state AS schedule_state, s.time_only, s.telegram_prompt_message_id,
+      s.fulfillment_time::text AS offer_start, s.fulfillment_time_end::text AS offer_end
     FROM belgrade_shop_orders o
     LEFT JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND o.status='pending_confirmation' AND (
       (s.order_version=o.version AND s.state='pending' AND (s.telegram_prompt_message_id IS NOT NULL OR
@@ -447,7 +466,10 @@ async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
   let feedback = text[order.status];
   if (order.status === 'pending_confirmation') {
     if (order.schedule_state === 'buyer_proposed') feedback = text.scheduleAlreadyProposed;
-    else if (order.telegram_prompt_message_id) feedback = order.time_only ? text.exactTimePrompt : text.schedulePrompt;
+    else if (order.telegram_prompt_message_id) {
+      const minutes = order.time_only && timeWindowMinutes(order.offer_start, order.offer_end);
+      feedback = minutes ? counterWindowPrompt(order.locale, minutes) : order.time_only ? text.exactTimePrompt : text.schedulePrompt;
+    }
     else if (order.schedule_state === 'pending') feedback = text.useScheduleButtons;
     else if (order.delivery_selected_date && !order.selected_date_open) feedback = text.dateUnavailable;
     else if (order.delivery_preference) feedback = text.preferenceSaved;
@@ -468,7 +490,8 @@ async function scheduleReply(db, chatId, message) {
   const datedCounter = match ? {
     date: `${match[3]}-${match[2]}-${match[1]}`, start: match[4].replace('.', ':'), end: match[5]?.replace('.', ':')
   } : {};
-  const counter = timeOnly => timeOnly ? { start: exactTime.test(value) ? value.replace('.', ':').padStart(5, '0') : null } : datedCounter;
+  const times = timeReply.exec(value);
+  const counter = timeOnly => timeOnly ? { start: normalizeClock(times?.[1]), end: normalizeClock(times?.[2]) } : datedCounter;
   let result = Number.isSafeInteger(promptMessageId) && promptMessageId > 0
     ? await recordTelegramSchedule(db, { chatId, promptMessageId, counter }) : null;
   if (!result?.found) {
@@ -489,11 +512,15 @@ async function scheduleReply(db, chatId, message) {
   let feedback = text.scheduleResults[result.outcome];
   if (result.outcome === 'buyer_proposed') {
     if (result.alreadyProposed) feedback = text.scheduleAlreadyProposed;
-    else if (result.fixedDate) feedback = text.exactTimeSent + '\n' + numericDate(result.fixedDate) + ' · ' + result.start + ' (' + text.scheduleZone + ')';
+    else if (result.fixedDate) feedback = text.exactTimeSent + '\n' + numericDate(result.fixedDate) + ' · ' +
+      [result.start, result.end].filter(Boolean).join('–') + ' (' + text.scheduleZone + ')';
   }
   const invalidTime = result.outcome === 'invalid_time';
   if (invalidTime) {
-    feedback = [result.reason === 'format' && result.fixedDate ? text.exactTimeFormat : text.scheduleErrors[result.reason],
+    const needsFormatHelp = ['format', 'duration'].includes(result.reason);
+    const correction = needsFormatHelp && result.windowMinutes ? counterWindowPrompt(result.locale, result.windowMinutes) :
+      result.reason === 'format' && result.fixedDate ? text.exactTimeFormat : text.scheduleErrors[result.reason];
+    feedback = [correction,
       ...(result.reason === 'format' && !result.fixedDate ? [text.schedulePrompt] : []), text.scheduleRetry].join('\n\n');
   }
   const response = invalidTime ? buyerMessage(chatId, feedback, text) : { method: 'sendMessage', chat_id: chatId, text: feedback };

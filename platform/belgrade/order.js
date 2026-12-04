@@ -13,6 +13,8 @@
       invalidExactTime: 'Укажите время, которое ещё не прошло по Белграду.',
       deliveryDate: 'Дата доставки', chooseDeliveryDate: 'Выберите дату доставки', dateUnavailable: 'Эта дата больше недоступна.',
       exactTime: 'Время',
+      windowEnd: 'До',
+      counterWindow: duration => `Укажите начало и конец нового интервала. Его длительность должна остаться прежней (${duration}).`,
       deliveryHours: ({ start, end }) => `Доставка доступна с ${start} до ${end} по Белграду.`,
       preferenceTitle: 'Когда вам удобнее принять доставку?', preferenceAny: 'Любое время',
       preferenceHalves: { first: 'Первая половина дня', second: 'Вторая половина дня' },
@@ -37,6 +39,8 @@
       invalidExactTime: 'Unesite vreme koje još nije prošlo po beogradskom vremenu.',
       deliveryDate: 'Datum dostave', chooseDeliveryDate: 'Izaberite datum dostave', dateUnavailable: 'Ovaj datum više nije dostupan.',
       exactTime: 'Vreme',
+      windowEnd: 'Do',
+      counterWindow: duration => `Unesite početak i kraj novog intervala istog trajanja (${duration}).`,
       deliveryHours: ({ start, end }) => `Dostava od ${start} do ${end} po Beogradu.`,
       preferenceTitle: 'Kada vam više odgovara dostava?', preferenceAny: 'Bilo koje vreme',
       preferenceHalves: { first: 'Prvi deo dana', second: 'Drugi deo dana' },
@@ -60,6 +64,8 @@
       invalidExactTime: 'Enter a time that is still in the future in Belgrade.',
       deliveryDate: 'Delivery date', chooseDeliveryDate: 'Choose a delivery date', dateUnavailable: 'This date is no longer available.',
       exactTime: 'Time',
+      windowEnd: 'End time',
+      counterWindow: duration => `Enter a new start and end time for a window of the same length (${duration}).`,
       deliveryHours: ({ start, end }) => `Delivery is available from ${start} to ${end} Belgrade time.`,
       preferenceTitle: 'What time of day works best for delivery?', preferenceAny: 'Any time',
       preferenceHalves: { first: 'First half of the day', second: 'Second half of the day' },
@@ -100,8 +106,16 @@
 
   function showMessage(key) {
     message = key;
-    const text = key === 'outsideDeliveryHours' && order?.deliveryHours ? copy[locale].deliveryHours(order.deliveryHours) : key ? copy[locale][key] : '';
+    const text = key === 'outsideDeliveryHours' && order?.deliveryHours ? copy[locale].deliveryHours(order.deliveryHours) :
+      key === 'invalidDuration' ? counterWindowHint(copy[locale], order.scheduleOffer.counterDurationMinutes) : copy[locale][key] ?? '';
     if (feedback.textContent !== text) feedback.textContent = text;
+  }
+
+  function counterWindowHint(text, minutes) {
+    const duration = [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']]
+      .filter(([value]) => value).map(([value, unit]) =>
+        new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value)).join(' ');
+    return text.counterWindow(duration);
   }
 
   function setLink(selector, url) {
@@ -147,14 +161,16 @@
     }
     offer.hidden = !data.scheduleOffer;
     if (data.scheduleOffer) {
-      const { date, start, end, canAccept, timeOnly } = data.scheduleOffer;
+      const { date, start, end, canAccept, timeOnly, counterDurationMinutes } = data.scheduleOffer;
       select('#order-offer-title').textContent = data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
       select('[data-offer-time]').textContent = windowText(date, start, end);
       closeCounter.hidden = canAccept === false;
-      for (const field of [counterForm.elements.date, counterForm.elements.end]) {
-        field.closest('label').hidden = field.disabled = Boolean(timeOnly);
-      }
-      if (timeOnly) select('[data-text="start"]').textContent = text.exactTime;
+      const fields = counterForm.elements;
+      fields.date.closest('label').hidden = fields.date.disabled = Boolean(timeOnly);
+      fields.end.closest('label').hidden = fields.end.disabled = Boolean(timeOnly && !counterDurationMinutes);
+      fields.end.required = Boolean(counterDurationMinutes);
+      if (timeOnly && !counterDurationMinutes) select('[data-text="start"]').textContent = text.exactTime;
+      if (counterDurationMinutes) fields.end.closest('label').querySelector('span').textContent = text.windowEnd;
       if (changedOffer) counterForm.reset();
       if (changedOffer || canAccept === false) showCounter(canAccept === false);
     }
@@ -164,6 +180,9 @@
       input.max = hours?.end ?? '';
     }
     if (hours) select('[data-text="counterHint"]').textContent = text.deliveryHours(hours);
+    const duration = data.scheduleOffer?.counterDurationMinutes;
+    if (duration) select('[data-text="counterHint"]').textContent = [counterWindowHint(text, duration),
+      ...(hours ? [text.deliveryHours(hours)] : [])].join(' ');
     const deliveryDates = data.deliveryDates ?? [];
     datesPanel.hidden = !deliveryDates.length;
     dateActions.replaceChildren(...deliveryDates.map(date => {
@@ -196,7 +215,7 @@
     setLink('[data-telegram]', /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
     select('[data-email]').href = 'mailto:hello@voronova.online?subject=' + draft;
     summary.hidden = help.hidden = false;
-    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime'].includes(message)) ||
+    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime', 'invalidDuration'].includes(message)) ||
       (message === 'buyer_proposed' && !data.buyerSchedule);
     showMessage(clearFeedback ? '' : message);
   }
@@ -252,6 +271,7 @@
       if (response.status === 400) {
         const { error } = await response.json();
         showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' :
+          error === 'SCHEDULE_COUNTER_DURATION_REQUIRED' ? 'invalidDuration' :
           order.scheduleOffer.timeOnly ? 'invalidExactTime' : 'invalidTime');
         return;
       }
@@ -263,7 +283,7 @@
       showMessage('error');
     } finally {
       replying = false;
-      for (const control of controls) control.disabled = false;
+      for (const control of controls) control.disabled = control.closest('label')?.hidden ?? false;
     }
     if (offer.hidden) await refresh();
   }
@@ -281,8 +301,9 @@
   counterForm.addEventListener('submit', event => {
     event.preventDefault();
     const { date, start, end } = counterForm.elements;
-    void sendSchedule(order.scheduleOffer.timeOnly ? { start: start.value } :
-      { date: date.value, start: start.value, ...(end.value && { end: end.value }) });
+    const { timeOnly, counterDurationMinutes } = order.scheduleOffer;
+    void sendSchedule({ ...(!timeOnly && { date: date.value }), start: start.value,
+      ...((!timeOnly || counterDurationMinutes) && end.value && { end: end.value }) });
   });
 
   dateActions.addEventListener('click', async event => {
