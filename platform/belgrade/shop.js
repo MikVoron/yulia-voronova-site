@@ -852,6 +852,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = value;
+            button.addEventListener('mousedown', event => {
+              // Safari can blur the input and remove this button before click fires.
+              if (event.button === 0) event.preventDefault();
+            });
             button.addEventListener('click', () => {
               input.value = value;
               clearSuggestions();
