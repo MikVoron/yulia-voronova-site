@@ -147,6 +147,46 @@ const chat = id => ({ type: 'private', id });
 const incoming = (id, data) => ({ chat: chat(id), from: { id }, ...data });
 const join = (id, link) => hook({ message: incoming(id, { text: '/start ' + new URL(link).searchParams.get('start') }) });
 
+it('notifies a linked buyer of an admin cancellation even when a previous Telegram message is waiting to retry', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  await join(301, buyerLink(guest, guest.request_id, config));
+  await query(`UPDATE belgrade_shop_notifications SET due_at=now() + interval '30 minutes'
+    WHERE order_id=$1 AND channel='buyer_telegram'`, [guest.id]);
+
+  const cancel = () => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,
+    payload: { action: 'cancel', version: guest.version } });
+  expect((await cancel()).json()).toMatchObject({ status: 'cancelled' });
+  expect((await cancel()).statusCode).toBe(200);
+
+  const sendEmail = vi.fn(), sendTelegram = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email', 'buyer_telegram'], sendEmail, sendTelegram });
+  await dispatch();
+  await dispatch();
+  const cancellation = 'Ваш заказ отменён. Спасибо, что выбрали нашу кухню! Будем рады приготовить для вас в другой раз.';
+  expect(sendEmail).toHaveBeenCalledExactlyOnceWith(guest.email, 'Заказ №' + guest.public_code, [cancellation],
+    guest.public_code + '-' + (guest.version + 1), 'ru', expect.stringContaining('/belgrade/order.html#'));
+  expect(sendTelegram).toHaveBeenCalledExactlyOnceWith('301',
+    expect.stringContaining('Заказ №' + guest.public_code + '\n' + cancellation + '\nhttps://plate.voronova.online/belgrade/order.html#'));
+  const { rows } = await query(`SELECT state FROM belgrade_shop_notifications
+    WHERE order_id=$1 AND channel='buyer_telegram' ORDER BY order_version`, [guest.id]);
+  expect(rows.map(row => row.state)).toEqual(['skipped', 'sent']);
+});
+
+it('sends the current cancellation if the buyer first connects the bot after cancellation', async () => {
+  const guest = await order({ status: 'confirmed', chat: null });
+  const link = buyerLink(guest, guest.request_id, config);
+  const cancelled = await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,
+    payload: { action: 'cancel', version: guest.version } });
+  expect(cancelled.statusCode).toBe(200);
+  const sendTelegram = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['buyer_telegram'], sendTelegram });
+  await dispatch();
+  expect(sendTelegram).not.toHaveBeenCalled();
+  await join(301, link);
+  await dispatch();
+  expect(sendTelegram).toHaveBeenCalledExactlyOnceWith('301', expect.stringContaining('Ваш заказ отменён.'));
+});
+
 it('sends the current time offer when the buyer connects Telegram after the offer', async () => {
   const guest = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null });
   const proposed = await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,

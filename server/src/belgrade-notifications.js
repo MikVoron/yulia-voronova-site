@@ -6,7 +6,8 @@ const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courie
 const copy = {
   ru: {
     title: 'Заказ №', pending_confirmation: 'Ваш заказ получен и ожидает подтверждения.',
-    confirmed: 'Ваш заказ подтверждён.', completed: 'Ваш заказ выдан.', cancelled: 'Ваш заказ отменён.',
+    confirmed: 'Ваш заказ подтверждён.', completed: 'Ваш заказ выдан.',
+    cancelled: 'Ваш заказ отменён. Спасибо, что выбрали нашу кухню! Будем рады приготовить для вас в другой раз.',
     items: 'Сумма товаров', total: 'Итого', pendingFee: 'Доставка · стоимость уточняется',
     offer: 'Рассчитали стоимость доставки. Подходит ли вам предложенная сумма?',
     offerTitle: 'Согласование доставки',
@@ -34,13 +35,13 @@ const copy = {
     telegramClosing: {
       pending_confirmation: 'Спасибо за заказ! Напишем здесь, когда подтвердим детали.',
       confirmed: 'Спасибо, что выбрали нашу кухню! До встречи.',
-      completed: 'Спасибо за заказ и приятного аппетита! Будем рады приготовить для вас снова.',
-      cancelled: 'Будем рады приготовить для вас в другой раз.'
+      completed: 'Спасибо за заказ и приятного аппетита! Будем рады приготовить для вас снова.'
     }
   },
   'sr-Latn': {
     title: 'Porudžbina br. ', pending_confirmation: 'Vaša porudžbina je primljena i čeka potvrdu.',
-    confirmed: 'Vaša porudžbina je potvrđena.', completed: 'Vaša porudžbina je preuzeta.', cancelled: 'Vaša porudžbina je otkazana.',
+    confirmed: 'Vaša porudžbina je potvrđena.', completed: 'Vaša porudžbina je preuzeta.',
+    cancelled: 'Vaša porudžbina je otkazana. Hvala što ste izabrali našu kuhinju! Rado ćemo kuvati za vas drugom prilikom.',
     items: 'Cena proizvoda', total: 'Ukupno', pendingFee: 'Dostava · cena će biti potvrđena',
     offer: 'Izračunali smo cenu dostave. Da li vam odgovara predloženi iznos?',
     offerTitle: 'Dogovor o dostavi',
@@ -68,13 +69,13 @@ const copy = {
     telegramClosing: {
       pending_confirmation: 'Hvala na porudžbini! Javićemo vam ovde čim potvrdimo detalje.',
       confirmed: 'Hvala što ste izabrali našu kuhinju! Vidimo se.',
-      completed: 'Hvala na porudžbini i prijatno! Rado ćemo ponovo kuvati za vas.',
-      cancelled: 'Biće nam drago da kuvamo za vas nekom drugom prilikom.'
+      completed: 'Hvala na porudžbini i prijatno! Rado ćemo ponovo kuvati za vas.'
     }
   },
   en: {
     title: 'Order #', pending_confirmation: 'Your order was received and is awaiting confirmation.',
-    confirmed: 'Your order is confirmed.', completed: 'Your order has been handed over.', cancelled: 'Your order was cancelled.',
+    confirmed: 'Your order is confirmed.', completed: 'Your order has been handed over.',
+    cancelled: 'Your order has been cancelled. Thank you for choosing our kitchen! We’d love to cook for you another time.',
     items: 'Items subtotal', total: 'Total', pendingFee: 'Delivery · fee to be confirmed',
     offer: 'We’ve calculated the delivery fee. Does the proposed total work for you?',
     offerTitle: 'Delivery fee for approval',
@@ -102,8 +103,7 @@ const copy = {
     telegramClosing: {
       pending_confirmation: "Thanks for your order! We'll message you here once we've confirmed the details.",
       confirmed: 'Thanks for choosing our kitchen! See you soon.',
-      completed: "Thanks for your order! Enjoy your meal. We'd love to cook for you again.",
-      cancelled: "We'd be happy to cook for you another time."
+      completed: "Thanks for your order! Enjoy your meal. We'd love to cook for you again."
     }
   }
 };
@@ -447,7 +447,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         } else if (row.telegram_chat_id) {
           const { title, lines } = customerMessage(row);
           const closing = row.event_kind === 'delivery_offer' ? copy[row.locale].offerContact : copy[row.locale].telegramClosing[row.order_status];
-          await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token), '', closing].join('\n'));
+          await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token), ...(closing ? ['', closing] : [])].join('\n'));
         } else state = 'skipped';
       } catch (error) {
         state = deliveryFailure(error);

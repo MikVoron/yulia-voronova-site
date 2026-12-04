@@ -468,6 +468,10 @@
         const controls = article.querySelector('[data-courier-controls]');
         if (!controls) return;
         const button = controls.querySelector('[data-courier-invite]');
+        const actions = controls.querySelector('[data-courier-share-actions]');
+        const open = actions.querySelector('[data-courier-open]');
+        const share = actions.querySelector('[data-courier-share]');
+        const copy = actions.querySelector('[data-courier-copy]');
         const input = controls.querySelector('[data-courier-link]');
         const status = controls.querySelector('[data-courier-status]');
         if (order.courierReportedAt) {
@@ -482,6 +486,25 @@
             status.textContent = 'Покупатель не подключил Telegram. Курьер сможет отметить вручение.';
         }
         let assigned = order.courierAssigned === true;
+        share.hidden = typeof navigator.share !== 'function';
+        share.addEventListener('click', async () => {
+            try {
+                await navigator.share({ url: input.value });
+            } catch (error) {
+                if (error.name !== 'AbortError') status.textContent = 'Скопируйте ссылку и отправьте её курьеру в личном сообщении.';
+            }
+        });
+        copy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(input.value);
+                status.textContent = 'Ссылка скопирована. Отправьте её курьеру в личном сообщении.';
+            } catch {
+                input.parentElement.hidden = false;
+                input.focus();
+                input.select();
+                status.textContent = 'Скопируйте выделенную ссылку и отправьте её курьеру в личном сообщении.';
+            }
+        });
         button.textContent = assigned ? 'Заменить курьера' : 'Ссылка для курьера';
         button.addEventListener('click', async () => {
             if (assigned && !window.confirm('Заменить курьера для этого заказа? Предыдущий потеряет доступ.')) return;
@@ -490,23 +513,22 @@
                 const { link } = await api(endpoint + '/' + encodeURIComponent(order.orderNumber) + '/courier-invite', {
                     method: 'POST', body: { replace: assigned }
                 });
+                if (!/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=courier_[A-Za-z0-9_-]{32}$/.test(link)) {
+                    throw new Error('INVALID_COURIER_LINK');
+                }
                 input.value = link;
-                input.parentElement.hidden = false;
+                input.parentElement.hidden = true;
+                open.href = link;
+                actions.hidden = false;
                 assigned = false;
                 button.textContent = 'Создать новую ссылку';
-                try {
-                    await navigator.clipboard.writeText(link);
-                    status.textContent = 'Ссылка скопирована. Отправьте её курьеру в личном сообщении.';
-                } catch {
-                    input.focus();
-                    input.select();
-                    status.textContent = 'Скопируйте ссылку и отправьте её курьеру в личном сообщении.';
-                }
+                status.textContent = 'Отправьте ссылку курьеру в личном сообщении.';
             } catch (error) {
                 if (error.message === 'COURIER_ALREADY_ASSIGNED') {
                     assigned = true;
                     button.textContent = 'Заменить курьера';
                     status.textContent = 'Курьер уже подключился к заказу.';
+                    actions.hidden = true;
                     input.parentElement.hidden = true;
                 } else {
                     status.textContent = 'Не удалось создать ссылку. Обновите список заказов и проверьте статус.';

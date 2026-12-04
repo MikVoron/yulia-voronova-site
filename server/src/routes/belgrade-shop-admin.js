@@ -364,7 +364,11 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           scheduleOffer: { state: 'pending', date, start: time, end: timeEnd,
             notifications: Object.fromEntries(channels.map(channel => [channel, 'pending'])) } };
       }
-      if (action === 'cancel') await releaseStock(client, id);
+      if (action === 'cancel') {
+        await releaseStock(client, id);
+        await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+          WHERE order_id=$1 AND channel='buyer_telegram' AND state='pending'`, [id]);
+      }
       if (action === 'complete' && order.fulfillment === 'delivery' && fee === 0 &&
           !order.hasAddressHistory && order.deliveryRateReason !== 'outside_reviewed') {
         const { rows: [promotion] } = await client.query('SELECT enabled FROM belgrade_delivery_promotion');
