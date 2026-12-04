@@ -469,7 +469,7 @@
         if (!controls) return;
         const button = controls.querySelector('[data-courier-invite]');
         const actions = controls.querySelector('[data-courier-share-actions]');
-        const open = actions.querySelector('[data-courier-open]');
+        const telegram = actions.querySelector('[data-courier-telegram]');
         const share = actions.querySelector('[data-courier-share]');
         const copy = actions.querySelector('[data-courier-copy]');
         const input = controls.querySelector('[data-courier-link]');
@@ -495,8 +495,20 @@
             }
         });
         copy.addEventListener('click', async () => {
+            const url = input.value;
             try {
-                await navigator.clipboard.writeText(input.value);
+                if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+                    const anchor = document.createElement('a');
+                    anchor.href = url;
+                    anchor.textContent = url;
+                    anchor.dataset.entityType = 'MessageEntityTextUrl';
+                    await navigator.clipboard.write([new ClipboardItem({
+                        'text/html': new Blob([anchor.outerHTML], { type: 'text/html' }),
+                        'text/plain': new Blob([url], { type: 'text/plain' })
+                    })]).catch(() => navigator.clipboard.writeText(url));
+                } else {
+                    await navigator.clipboard.writeText(url);
+                }
                 status.textContent = 'Ссылка скопирована. Отправьте её курьеру в личном сообщении.';
             } catch {
                 input.parentElement.hidden = false;
@@ -518,7 +530,9 @@
                 }
                 input.value = link;
                 input.parentElement.hidden = true;
-                open.href = link;
+                const shareUrl = new URL('https://t.me/share/url');
+                shareUrl.searchParams.set('url', link);
+                telegram.href = shareUrl.href;
                 actions.hidden = false;
                 assigned = false;
                 button.textContent = 'Создать новую ссылку';
