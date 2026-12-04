@@ -474,12 +474,12 @@ describe('recipe reviews', () => {
     expect(response.json()[0]).not.toHaveProperty('badges');
   });
 
-  it.each([null, '', '   ', ' Женя ', 'home_chef', 'Аноним'])('returns a real name separately from the anonymous label: %j', displayName => {
+  it.each([null, '', '   ', ' Женя ', 'home_chef', 'Аноним', 'Участник'])('returns a real name separately from the participant label: %j', displayName => {
     reviewRows = [{ id: 17, stars: 5, text: 'Отзыв', user_id: 'u-1', display_name: displayName }];
     return app.inject({ method: 'GET', url: '/content/reviews/free-1' }).then(res => {
       expect(res.statusCode).toBe(200);
       expect(res.json()[0].authorName).toBe(displayName?.trim() || null);
-      expect(res.json()[0].author).toBe(displayName?.trim() || 'Аноним');
+      expect(res.json()[0].author).toBe(displayName?.trim() || 'Участник');
     });
   });
 
@@ -527,7 +527,7 @@ describe('recipe reviews', () => {
     reviewRows = [{ id: 43, stars: 5, text: 'Круто!', user_id: 'u-7',
       display_name: null, avatar: null, review_avatar_position: '0' }];
     let res = await app.inject({ method: 'GET', url: '/content/reviews/free-1' });
-    expect(res.json()[0]).toMatchObject({ author: 'Аноним',
+    expect(res.json()[0]).toMatchObject({ author: 'Участник',
       avatar: 'https://app.voronova.online/images/review-avatars/avocado.svg' });
     reviewRows[0].avatar = 'data:image/jpeg;base64,personal';
     res = await app.inject({ method: 'GET', url: '/content/reviews/free-1' });

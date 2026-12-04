@@ -6,6 +6,7 @@
 
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 const API_BASE  = 'https://api.voronova.online';
+const DEFAULT_PROFILE_NAME = 'Участник';
 const PLATFORM_HOSTS = ['app.voronova.online', 'plate.voronova.online'];
 const SESSION_MIGRATION_HOST = 'plate.voronova.online';
 const CONTENT_API_BASE = (typeof location !== 'undefined' && PLATFORM_HOSTS.includes(location.hostname))
@@ -287,6 +288,7 @@ const Auth = {
             }
             this._syncProfile(data);
             if (allowGuest) document.body.style.visibility = 'visible';
+            if (data.profileNamePending === true && data.role !== 'admin') showProfileNamePrompt(data);
             if (data.role !== 'admin') this._reportPlatformActivity();
             if (data.role === 'admin') { this._subStatus = 'active'; this.startAutoRefresh(); return true; }
             const sub = data.subscription;
@@ -651,6 +653,83 @@ const Auth = {
 // Запускается только на новом frontend-host и ничего не меняет для действующего
 // legacy app.voronova.online. checkAccess/loadContent дождутся результата ниже.
 Auth._startDomainSessionMigration();
+
+function showProfileNamePrompt(profile) {
+    if (document.getElementById('profile-name-prompt') || !Auth.getUser() || typeof HTMLDialogElement === 'undefined') return;
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'profile-name-prompt';
+    dialog.className = 'profile-name-prompt';
+    dialog.setAttribute('aria-labelledby', 'profile-name-prompt-title');
+    dialog.setAttribute('aria-describedby', 'profile-name-prompt-description');
+    dialog.innerHTML = `<form>
+        <h2 id="profile-name-prompt-title" tabindex="-1" autofocus>Как вас зовут?</h2>
+        <p id="profile-name-prompt-description">Имя будет видно в личном кабинете, отзывах и комментариях.</p>
+        <label class="hp-label" for="profile-name-input">Имя (необязательно)</label>
+        <input class="hp-input" id="profile-name-input" type="text" autocomplete="given-name" maxlength="30">
+        <p class="profile-name-error" role="alert" hidden></p>
+        <div class="profile-name-actions">
+            <button type="button" class="btn btn-ghost">Пропустить</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+    </form>`;
+    const form = dialog.querySelector('form');
+    const input = dialog.querySelector('input');
+    const skip = form.querySelector('[type="button"]');
+    const save = form.querySelector('[type="submit"]');
+    const error = form.querySelector('[role="alert"]');
+    input.value = profile.displayName || '';
+
+    async function complete(name) {
+        if (skip.disabled) return;
+        if (Auth.getUser()?.id !== profile.id) {
+            dialog.close();
+            return;
+        }
+        skip.disabled = save.disabled = input.disabled = true;
+        error.hidden = true;
+        try {
+            const body = { completeNamePrompt: true };
+            if (name) body.displayName = name;
+            const response = await Auth.api('/auth/profile', { method: 'PUT', body });
+            if (!response.ok) throw new Error();
+            const { displayName } = await response.json();
+            if (Auth.getUser()?.id === profile.id) {
+                Auth.setName(displayName);
+                if (displayName) {
+                    const headerName = document.getElementById('u-name');
+                    if (headerName) headerName.textContent = displayName;
+                    Auth.renderAvatar(document.getElementById('u-ava'), displayName);
+                }
+                document.dispatchEvent(new Event('smartplate:profile-name-saved'));
+            }
+            dialog.close();
+        } catch {
+            error.textContent = 'Не удалось сохранить выбор. Попробуйте ещё раз.';
+            error.hidden = false;
+        } finally {
+            skip.disabled = input.disabled = false;
+            save.disabled = !input.value.trim();
+        }
+    }
+
+    save.disabled = !input.value.trim();
+    input.addEventListener('input', () => { save.disabled = !input.value.trim(); });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const name = input.value.trim();
+        if (name) complete(name);
+    });
+    skip.addEventListener('click', () => complete());
+    dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        complete();
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+
+    document.body.append(dialog);
+    dialog.showModal();
+}
 
 // ─── FEEDBACK NOTIFICATIONS ──────────────────────────────────────────────────
 // Глобальный индикатор «есть новый ответ Юлии» в шапке всех страниц платформы.

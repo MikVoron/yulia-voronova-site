@@ -372,6 +372,7 @@ async function authRoutes(fastify) {
       }
       return {
         id: u.id, email: u.email, displayName: u.display_name, avatar: u.avatar || null, weight: u.weight_kg == null ? null : Number(u.weight_kg), role: u.role, createdAt: u.created_at,
+        profileNamePending: u.profile_name_pending === true,
         subscription: {
           status,
           trialEndsAt: u.trial_ends_at,
@@ -419,7 +420,7 @@ async function authRoutes(fastify) {
     config: { rateLimit: AUTH_PROFILE_RATE_LIMIT }
   }, async (req, reply) => {
 
-    const { displayName, avatar, weight } = req.body || {};
+    const { displayName, avatar, weight, completeNamePrompt } = req.body || {};
     let name = undefined;
     if (displayName !== undefined) {
       if (displayName == null || displayName === '') {
@@ -464,13 +465,22 @@ async function authRoutes(fastify) {
     const sets = [];
     const vals = [];
     let idx = 1;
-    if (name !== undefined) { sets.push('display_name=$' + idx++); vals.push(name); }
+    if (name !== undefined) {
+      const value = '$' + idx++;
+      sets.push('display_name=' + (completeNamePrompt === true
+        ? 'CASE WHEN profile_name_pending THEN ' + value + ' ELSE display_name END'
+        : value));
+      vals.push(name);
+    }
+    if (completeNamePrompt === true || name !== undefined) sets.push('profile_name_pending=false');
     if (ava !== undefined) { sets.push('avatar=$' + idx++); vals.push(ava); }
     if (weightKg !== undefined) { sets.push('weight_kg=$' + idx++); vals.push(weightKg); }
     if (!sets.length) return reply.status(400).send({ error: 'Нет данных' });
     vals.push(req.user.sub);
-    await db.query('UPDATE users SET ' + sets.join(', ') + ' WHERE id=$' + idx, vals);
-    return { ok: true, displayName: name !== undefined ? name : null, avatar: ava !== undefined ? ava : null, weight: weightKg !== undefined ? weightKg : null };
+    const returningName = completeNamePrompt === true ? ' RETURNING display_name' : '';
+    const result = await db.query('UPDATE users SET ' + sets.join(', ') + ' WHERE id=$' + idx + returningName, vals);
+    if (returningName && !result.rows.length) return reply.status(404).send({ error: 'Пользователь не найден' });
+    return { ok: true, displayName: (returningName ? result.rows[0].display_name : name) ?? null, avatar: ava !== undefined ? ava : null, weight: weightKg !== undefined ? weightKg : null };
   });
 }
 

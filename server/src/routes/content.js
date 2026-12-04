@@ -660,7 +660,7 @@ async function contentRoutes(fastify, options = {}) {
       text: row.text,
       createdAt: row.created_at,
       userId: row.user_id,
-      author: row.display_name?.trim() || 'Аноним',
+      author: row.display_name?.trim() || 'Участник',
       authorName: row.display_name?.trim() || null,
       avatar: reviewAvatar(row),
       isEarlyBird: row.early_access_member === true,

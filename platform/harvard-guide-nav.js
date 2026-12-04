@@ -64,6 +64,7 @@
     }
 
     renderProfile();
+    if (Auth.isLoggedIn()) Auth.checkAccess({ allowGuest: true }).then(renderProfile);
     SP_HEADER.render();
     loadContent().then(() => SP_HEADER.render());
 })();

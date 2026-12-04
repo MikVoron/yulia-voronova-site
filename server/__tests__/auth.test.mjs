@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createRequire } from 'module';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
 
 const require = createRequire(import.meta.url);
 
@@ -361,6 +363,43 @@ describe('auth/profile — avatar validation', () => {
   function makeToken(userId = 1) {
     return jwt.sign({ sub: userId, email: 'test@test.com', role: 'user' }, process.env.JWT_SECRET, { expiresIn: '15m' });
   }
+
+  it('prompts only new accounts and records the first choice without overwriting a later profile edit', async () => {
+    const pg = new PGlite();
+    const defaultImplementation = mockQuery.getMockImplementation();
+    try {
+      await pg.exec(`CREATE TABLE users (id integer PRIMARY KEY, display_name text, is_blocked boolean DEFAULT false);
+        CREATE TABLE subscriptions (user_id integer, status text, trial_ends_at timestamptz, active_until timestamptz, created_at timestamptz);
+        INSERT INTO users (id) VALUES (1);`);
+      const migration = readFileSync(new URL('../migrations/069_profile_name_prompt.sql', import.meta.url), 'utf8');
+      await pg.exec(migration);
+      await pg.exec("INSERT INTO users (id, display_name) VALUES (2, NULL), (3, 'Имя из соцсети');");
+      await pg.exec(migration);
+      mockQuery.mockImplementation((sql, params) => pg.query(sql, params));
+
+      const request = async (id, payload) => {
+        const headers = { authorization: 'Bearer ' + makeToken(id) };
+        const res = await app.inject(payload
+          ? { method: 'PUT', url: '/auth/profile', headers, payload }
+          : { method: 'GET', url: '/auth/me', headers });
+        expect(res.statusCode).toBe(200);
+        return res.json();
+      };
+
+      expect((await request(1)).profileNamePending).toBe(false);
+      expect((await request(2)).profileNamePending).toBe(true);
+      expect((await request(2, { completeNamePrompt: true, displayName: ' Анна ' })).displayName).toBe('Анна');
+      expect(await request(2)).toMatchObject({ profileNamePending: false, displayName: 'Анна' });
+      await request(2, { displayName: 'Аня' });
+      expect((await request(2, { completeNamePrompt: true, displayName: 'Анна' })).displayName).toBe('Аня');
+      expect((await request(3)).profileNamePending).toBe(true);
+      expect((await request(3, { completeNamePrompt: true })).displayName).toBe('Имя из соцсети');
+      expect(await request(3)).toMatchObject({ profileNamePending: false, displayName: 'Имя из соцсети' });
+    } finally {
+      mockQuery.mockImplementation(defaultImplementation);
+      await pg.close();
+    }
+  }, 20_000);
 
   it('returns 400 for non-string displayName before updating the user', async () => {
     mockQuery.mockClear();

@@ -69,7 +69,7 @@ async function run() {
   const concurrent = await Promise.all([1,2].map(()=>request('POST','/content/reviews/1/comments',other,{text:'Можно заменить муку?',requestId:nonce})));
   assert.deepEqual(concurrent.map(r=>r.statusCode).sort(),[200,201]);
   const comment = concurrent[0].json().comment;
-  assert.equal(comment.author,'Аноним'); assert.match(comment.avatar,/avocado\.svg$/); assert.equal(comment.isAuthor,false);
+  assert.equal(comment.author,'Участник'); assert.match(comment.avatar,/avocado\.svg$/); assert.equal(comment.isAuthor,false);
   assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM review_comments')).rows[0].n,1);
   response = await request('POST','/content/reviews/2/comments',other,{text:'Другой отзыв',requestId:nonce}); assert.equal(response.statusCode,409);
   response = await request('POST','/content/reviews/1/comments',admin,{text:'Да, замените.',requestId:randomUUID()}); assert.equal(response.statusCode,201); assert.equal(response.json().comment.isAuthor,false); assert.equal(response.json().comment.author,'Мишель');

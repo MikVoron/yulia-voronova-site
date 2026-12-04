@@ -19,7 +19,7 @@ function publicComment(row) {
   return {
     id: row.id, userId: row.user_id, text: row.text,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    author: row.display_name?.trim() || 'Аноним', avatar: reviewAvatar(row),
+    author: row.display_name?.trim() || 'Участник', avatar: reviewAvatar(row),
     // Apply to existing replies too, without rewriting their text or identity.
     isAuthor: row.user_id === PLATFORM_AUTHOR_USER_ID,
     ...publicLikes(row),

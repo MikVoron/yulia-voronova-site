@@ -84,17 +84,6 @@
 			panel.insertBefore(banner, panel.firstChild);
 		}
 
-		// User pill init
-		(function () {
-			const user = Auth.getUser();
-			if (!user) return;
-			const emailBase = user.email ? user.email.split('@')[0] : '?';
-			const customName = Auth.getDisplayName();
-			const displayName = customName || user.name || emailBase;
-			Auth.renderAvatar(document.getElementById('u-ava'), displayName);
-			document.getElementById('u-name').textContent = displayName;
-		})();
-
 		function toggleUserMenu(e) {
 			e.stopPropagation();
 			document.getElementById('user-dropdown').classList.toggle('open');
@@ -131,39 +120,39 @@
 			image.alt = 'avatar';
 			const avatar = document.getElementById('cab-ava');
 			image.addEventListener('error', function () {
-				const currentUser = Auth.getUser();
-				const fallback = (Auth.getDisplayName() || (currentUser && currentUser.email) || '?').trim() || '?';
+				const fallback = Auth.getDisplayName().trim() || DEFAULT_PROFILE_NAME;
 				avatar.textContent = fallback.charAt(0).toUpperCase();
 			}, { once: true });
 			avatar.replaceChildren(image);
 		}
 
+		function renderCabinetName() {
+			const name = Auth.getDisplayName().trim();
+			const label = name || DEFAULT_PROFILE_NAME;
+			document.getElementById('cab-name').textContent = label;
+			document.getElementById('u-name').textContent = label;
+			Auth.renderAvatar(document.getElementById('u-ava'), label);
+			if (!Auth.getAvatar()) document.getElementById('cab-ava').textContent = label.charAt(0).toUpperCase();
+			const input = document.getElementById('cab-custom-name');
+			if (document.activeElement !== input) {
+				input.value = name;
+				document.getElementById('name-edit-row').style.display = name ? 'none' : 'flex';
+			}
+			document.getElementById('name-edit-btn').style.display = name ? 'inline-flex' : 'none';
+		}
+
 		const user = Auth.getUser();
 		if (user) {
-			const emailBase = user.email ? user.email.split('@')[0] : '?';
-			const customName = Auth.getDisplayName();
-			const profileName = customName || user.name || emailBase;
-			document.getElementById('cab-name').textContent = profileName;
+			renderCabinetName();
 			document.getElementById('cab-email').textContent = user.email;
-			if (customName || (user.name && user.name !== emailBase)) {
-				document.getElementById('cab-custom-name').value = customName || user.name || '';
-				document.getElementById('name-edit-btn').style.display = 'inline-flex';
-			} else {
-				// No name yet — show input
-				document.getElementById('name-edit-row').style.display = 'flex';
-			}
 			const joined = user.joined
 				? new Date(user.joined).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 				: '';
 			if (joined) document.getElementById('cab-since').textContent = 'В сервисе с ' + joined;
-			const avaEl = document.getElementById('cab-ava');
-			const savedAva = localStorage.getItem(Auth._userKey('user_avatar'));
-			if (savedAva) {
-				setCabinetAvatarImage(savedAva);
-			} else {
-				avaEl.textContent = profileName.charAt(0).toUpperCase();
-			}
+			const savedAva = Auth.getAvatar();
+			if (savedAva) setCabinetAvatarImage(savedAva);
 		}
+		document.addEventListener('smartplate:profile-name-saved', renderCabinetName);
 
 		_cabAccess.then(loadCabinetReviewBadges).catch(function () {});
 		// After checkAccess, sync favorites + notes from server then re-sync displayName + avatar
@@ -193,20 +182,10 @@
 			if (historyPanel && historyPanel.classList.contains('active') && typeof renderHistory === 'function') renderHistory();
 		}).catch(function() {});
 		_cabAccess.then(function() {
-			const freshName = Auth.getDisplayName();
-			if (freshName) {
-				document.getElementById('cab-name').textContent = freshName;
-				document.getElementById('cab-custom-name').value = freshName;
-				document.getElementById('name-edit-row').style.display = 'none';
-				document.getElementById('name-edit-btn').style.display = 'inline-flex';
-				var uName = document.getElementById('u-name');
-				if (uName) uName.textContent = freshName;
-			}
+			if (!Auth.getUser()) return;
+			renderCabinetName();
 			const freshAva = Auth.getAvatar();
-			if (freshAva) {
-				setCabinetAvatarImage(freshAva);
-				Auth.renderAvatar(document.getElementById('u-ava'));
-			}
+			if (freshAva) setCabinetAvatarImage(freshAva);
 		});
 
 		function renderCabinetReviewBadges(profile) {
@@ -265,28 +244,30 @@
 			document.getElementById('cab-custom-name').focus();
 		}
 
-		function finishEditName() {
-			const val = document.getElementById('cab-custom-name').value.trim();
-			Auth.setName(val);
-			// Sync to server
-			Auth.api('/auth/profile', { method: 'PUT', body: { displayName: val } }).then(function(res) {
-				if (!res.ok) console.error('Profile save failed:', res.status);
-			}).catch(function(e) { console.error('Profile save error:', e); });
-			document.getElementById('cab-name').textContent = val || user.email.split('@')[0];
-			const avaEl = document.getElementById('cab-ava');
-			if (!localStorage.getItem(Auth._userKey('user_avatar'))) {
-				avaEl.textContent = (val || user.email || '?').charAt(0).toUpperCase();
+		async function finishEditName() {
+			const input = document.getElementById('cab-custom-name');
+			const val = input.value.trim();
+			const currentUser = Auth.getUser();
+			if (!currentUser || input.disabled) return;
+			if (val === Auth.getDisplayName().trim()) {
+				renderCabinetName();
+				return;
 			}
-			// Update header pill
-			var uName = document.getElementById('u-name');
-			if (uName) uName.textContent = val || user.email.split('@')[0];
-			Auth.renderAvatar(document.getElementById('u-ava'), val || user.email);
-			if (val) {
-				document.getElementById('name-edit-row').style.display = 'none';
-				document.getElementById('name-edit-btn').style.display = 'inline-flex';
+			input.disabled = true;
+			try {
+				const res = await Auth.api('/auth/profile', { method: 'PUT', body: { displayName: val } });
+				if (!res.ok) throw new Error();
+				const { displayName } = await res.json();
+				if (Auth.getUser()?.id !== currentUser.id) return;
+				Auth.setName(displayName);
+				renderCabinetName();
 				const msg = document.getElementById('name-saved-msg');
 				msg.style.opacity = '1';
 				setTimeout(function () { msg.style.opacity = '0'; }, 1500);
+			} catch {
+				showToast('Не удалось сохранить имя. Попробуйте ещё раз.');
+			} finally {
+				input.disabled = false;
 			}
 		}
 
