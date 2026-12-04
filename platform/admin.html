@@ -1727,6 +1727,8 @@
         .belgrade-admin-actions label { display: grid; gap: 4px; font-size: 13px; }
         .belgrade-admin-actions input, .belgrade-admin-filters select { min-height: 40px; max-width: 100%; padding: 7px; font: inherit; }
         .belgrade-admin-actions button, .belgrade-admin-filters button { min-height: 40px; }
+        [data-order-action-status] { flex-basis: 100%; }
+        [data-order-action-status]:empty { display: none; }
         #sec-belgrade-orders [hidden] { display: none; }
         .belgrade-pending-dot { display: inline-block; width: 9px; height: 9px; margin-inline-end: 8px; border-radius: 50%; background: var(--accent, #c73508); vertical-align: middle; }
         #sec-belgrade-delivery .belgrade-admin-actions { margin-block: 8px; }
@@ -1939,7 +1941,8 @@
                 <p data-order-fulfillment></p>
                 <p data-order-total></p>
                 <p data-order-delivery-offer hidden></p>
-                <p data-order-schedule-offer hidden></p>
+                <p data-order-schedule-offer role="status" hidden></p>
+                <p data-order-schedule-notifications hidden></p>
                 <div class="belgrade-admin-actions" data-order-tracking hidden>
                     <button class="adm-btn" type="button" data-order-copy>Скопировать ссылку для покупателя</button>
                     <label hidden>Ссылка для покупателя<input type="url" data-order-link readonly></label>
@@ -1973,11 +1976,13 @@
                     <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
                     <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
                     <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время</button>
+                    <button class="adm-btn adm-btn-confirm" type="submit" value="accept_buyer_schedule" formnovalidate hidden>Принять время покупателя</button>
                     <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
                     <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
                     <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
                     <button class="adm-btn" type="submit" value="complete" formnovalidate>Выдан</button>
                     <button class="adm-btn adm-btn-reject" type="submit" value="cancel" formnovalidate>Отменить</button>
+                    <p data-order-action-status role="status"></p>
                 </form>
             </article>
         </template>
@@ -2696,7 +2701,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261203-telegram-contact"></script>
+<script src="admin-belgrade.js?v=20261204-order-time"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

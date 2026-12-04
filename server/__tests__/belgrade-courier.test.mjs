@@ -161,6 +161,94 @@ it('sends the current time offer when the buyer connects Telegram after the offe
     { channel: 'email', event_kind: 'schedule_offer' }
   ]);
 });
+
+it('negotiates several Telegram time offers and closes the buttons with the recorded answer', async () => {
+  const guest = await order({ status: 'pending_confirmation' });
+  const url = ordersPath + '/' + guest.id;
+  const propose = (version, fulfillmentTime) => app.inject({ method: 'PUT', url, headers: adminHeaders,
+    payload: { action: 'offer_schedule', version, fulfillmentDate: '2099-06-15', fulfillmentTime, fulfillmentTimeEnd: '18:00' } });
+  const card = async () => (await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders })).json().orders[0];
+  const click = (version, action, messageId, from = 301) => hook({ callback_query: {
+    id: 'schedule-click', from: { id: from, language_code: 'ru' }, message: { chat: chat(301), message_id: messageId },
+    data: `bgtime:${action}:${guest.id}:${version}`
+  } });
+  const respond = (text, prompt, from = 301) => hook({ message: incoming(from, { text, reply_to_message: { message_id: prompt } }) });
+  const deliver = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['buyer_telegram', 'admin_telegram'], sendTelegram: deliver, adminChat: config.adminChat });
+
+  const first = await propose(guest.version, '12:00');
+  expect(first.statusCode).toBe(200);
+  expect(first.json().scheduleOffer).toMatchObject({ state: 'pending', notifications: { buyer_telegram: 'pending' } });
+  const version = first.json().version;
+  await dispatch();
+  expect((await card()).scheduleOffer.notifications.buyer_telegram).toBe('sent');
+  expect(deliver).toHaveBeenLastCalledWith('301', 'Доставка · 15 июня 2099 г. · 12:00–18:00 (по Белграду)\nПодходит ли вам это время получения?', {
+    inline_keyboard: [[
+      { text: 'Подходит', callback_data: `bgtime:yes:${guest.id}:${version}` },
+      { text: 'Предложить другое время', callback_data: `bgtime:no:${guest.id}:${version}` }
+    ]]
+  });
+
+  await click(version, 'no', 10, 302);
+  expect(send).not.toHaveBeenCalled();
+  expect((await click(version, 'no', 10)).json().text).toBe('Вы выбрали «Предложить другое время».');
+  expect(send).toHaveBeenCalledWith('sendMessage', expect.objectContaining({
+    reply_markup: { force_reply: true }, reply_parameters: { message_id: 10, allow_sending_without_reply: true }
+  }));
+  expect(send).toHaveBeenLastCalledWith('editMessageText', {
+    chat_id: '301', message_id: 10, text: 'Вы выбрали «Предложить другое время».', reply_markup: { inline_keyboard: [] }
+  });
+  expect((await click(version, 'yes', 10)).json().text).toBe('Вы выбрали «Предложить другое время».');
+  expect(send.mock.calls.filter(([method]) => method === 'sendMessage')).toHaveLength(1);
+  expect((await card()).scheduleOffer.state).toBe('awaiting_buyer_time');
+  expect((await respond('15.06.2099 14:30', 100, 302)).json()).toEqual({ ok: true });
+  expect((await respond('31.06.2099 14:30', 100)).json().text).toContain('Укажите будущую дату и время');
+  expect((await respond('15.06.2099 14:30–16:00', 100)).json().text).toBe('Ваше время отправлено. Ждём подтверждения кухни.');
+  await respond('15.06.2099 14:30–16:00', 100);
+  expect((await card()).scheduleOffer).toMatchObject({ state: 'buyer_proposed', buyerDate: '2099-06-15', buyerStart: '14:30', buyerEnd: '16:00' });
+  await dispatch();
+  expect(deliver.mock.calls.filter(([id]) => id === config.adminChat)).toHaveLength(1);
+  expect(deliver.mock.lastCall[1]).toContain('Покупатель предложил время (Белград) · 2099-06-15 14:30–16:00');
+
+  const second = (await propose(version + 1, '15:00')).json();
+  expect((await respond('15.06.2099 15:30', 100)).json().text).toBe('Это предложение больше недоступно.');
+  send.mockResolvedValueOnce({ message_id: 101 });
+  await click(second.version, 'no', 11);
+  await respond('15.06.2099 16:00', 101);
+  const third = (await propose(second.version + 1, '17:00')).json();
+  expect((await click(third.version, 'yes', 12)).json().text).toBe('Спасибо! Время согласовано, заказ подтверждён.');
+  expect(send).toHaveBeenLastCalledWith('editMessageText', {
+    chat_id: '301', message_id: 12, text: 'Спасибо! Время согласовано, заказ подтверждён.', reply_markup: { inline_keyboard: [] }
+  });
+  expect((await click(third.version, 'no', 12)).json().text).toBe('Спасибо! Время согласовано, заказ подтверждён.');
+  expect(await card()).toMatchObject({ status: 'confirmed', fulfillmentTime: '17:00', fulfillmentTimeEnd: '18:00' });
+});
+
+it('lets the admin accept the exact time proposed on the private order page', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  const url = ordersPath + '/' + guest.id;
+  const first = await app.inject({ method: 'PUT', url, headers: adminHeaders, payload: { action: 'offer_schedule', version: guest.version,
+    fulfillmentDate: '2099-06-15', fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' } });
+  expect(first.statusCode).toBe(200);
+  const { version } = first.json();
+  const reply = counter => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
+    payload: { token: guest.tracking_token, version, accept: false, counter } });
+  expect((await reply({ date: '2099-06-15', start: '16:15', end: '14:30' })).statusCode).toBe(400);
+  const counter = { date: '2099-06-16', start: '16:15' };
+  expect((await reply(counter)).json()).toEqual({ outcome: 'buyer_proposed' });
+  expect((await reply(counter)).json()).toEqual({ outcome: 'buyer_proposed' });
+  expect((await reply({ ...counter, start: '17:00' })).statusCode).toBe(409);
+  const view = async () => (await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status',
+    payload: { token: guest.tracking_token } })).json();
+  expect(await view()).toMatchObject({ buyerSchedule: { ...counter, end: null }, scheduleOffer: null });
+  const accept = (orderVersion) => app.inject({ method: 'PUT', url, headers: adminHeaders,
+    payload: { action: 'accept_buyer_schedule', version: orderVersion } });
+  expect((await accept(version)).statusCode).toBe(409);
+  expect((await accept(version + 1)).statusCode).toBe(200);
+  expect(await view()).toMatchObject({ status: 'confirmed', fulfillmentDate: counter.date, fulfillmentTime: counter.start,
+    fulfillmentTimeEnd: null, scheduleOffer: null, buyerSchedule: null, deliveryFeeRsd: 200 });
+});
+
 const button = (id, action, orderId, fromId = id) => hook({ callback_query: {
   id: 'click', from: { id: fromId }, message: { chat: chat(id) }, data: 'bgcourier:' + action + ':' + orderId
 } });

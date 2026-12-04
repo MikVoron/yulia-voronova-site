@@ -5,8 +5,12 @@
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
       completed: 'Выдан', cancelled: 'Отменён', pending: 'Уточняется',
       deliveryOffer: 'Время и дата доставки', pickupOffer: 'Время и дата самовывоза',
-      accept: 'Подтвердить', decline: 'Предложить другое', accepted: 'Время подтверждено.',
-      declined: 'Просьба отправлена.', waitingForNewTime: 'Ожидает нового времени',
+      accept: 'Подходит', decline: 'Предложить другое время', accepted: 'Время согласовано, заказ подтверждён.',
+      counterHint: 'Укажите удобное время по Белграду.', date: 'Дата', start: 'Время с', end: 'До (необязательно)',
+      sendCounter: 'Отправить время', back: 'Назад', yourTime: 'Ваше время по Белграду',
+      buyer_proposed: 'Ваше время отправлено. Ждём подтверждения кухни.', awaitingKitchen: 'Ждём подтверждения кухни',
+      invalidTime: 'Укажите будущую дату и время. Если указали интервал, окончание должно быть позже начала.',
+      waitingForNewTime: 'Ожидает нового времени',
       conflict: 'Это предложение уже изменилось. Проверьте актуальное время.',
       copy: 'Скопировать ссылку', copied: 'Ссылка скопирована.', telegram: 'Уведомления в Telegram',
       help: 'Вопрос по заказу?', email: 'Почта', reference: 'Заказ №', retry: 'Обновить',
@@ -19,7 +23,11 @@
       completed: 'Uručena', cancelled: 'Otkazana', pending: 'Biće potvrđeno',
       deliveryOffer: 'Datum i vreme dostave', pickupOffer: 'Datum i vreme preuzimanja',
       accept: 'Potvrdi', decline: 'Predloži drugi termin', accepted: 'Termin je potvrđen.',
-      declined: 'Zahtev je poslat.', waitingForNewTime: 'Čeka novi termin', conflict: 'Predlog je promenjen. Proverite trenutni termin.',
+      counterHint: 'Unesite termin po beogradskom vremenu.', date: 'Datum', start: 'Vreme od', end: 'Do (opciono)',
+      sendCounter: 'Pošalji termin', back: 'Nazad', yourTime: 'Vaš termin po beogradskom vremenu',
+      buyer_proposed: 'Vaš predlog je poslat. Čekamo potvrdu kuhinje.', awaitingKitchen: 'Čeka potvrdu kuhinje',
+      invalidTime: 'Unesite budući datum i vreme. Kraj intervala mora biti posle početka.',
+      waitingForNewTime: 'Čeka novi termin', conflict: 'Predlog je promenjen. Proverite trenutni termin.',
       copy: 'Kopiraj link', copied: 'Link je kopiran.', telegram: 'Obaveštenja na Telegramu',
       help: 'Pitanje o porudžbini?', email: 'E-pošta', reference: 'Porudžbina br. ', retry: 'Osveži',
       loading: 'Učitavanje porudžbine…', missing: 'Porudžbina nije pronađena. Otvorite link iz mejla ili poruke o porudžbini.',
@@ -31,7 +39,11 @@
       completed: 'Handed over', cancelled: 'Cancelled', pending: 'To be confirmed',
       deliveryOffer: 'Delivery date and time', pickupOffer: 'Pickup date and time',
       accept: 'Confirm', decline: 'Suggest another time', accepted: 'Your time is confirmed.',
-      declined: 'Request sent.', waitingForNewTime: 'Awaiting a new time', conflict: 'The offer has changed. Check the latest time.',
+      counterHint: 'Enter a time that suits you in Belgrade time.', date: 'Date', start: 'Start time', end: 'End time (optional)',
+      sendCounter: 'Send proposed time', back: 'Back', yourTime: 'Your proposed time in Belgrade',
+      buyer_proposed: 'Your proposed time was sent. We’re waiting for the kitchen to confirm.', awaitingKitchen: 'Awaiting kitchen confirmation',
+      invalidTime: 'Enter a date and time in the future. The end time must be after the start time.',
+      waitingForNewTime: 'Awaiting a new time', conflict: 'The offer has changed. Check the latest time.',
       copy: 'Copy link', copied: 'Link copied.', telegram: 'Telegram updates',
       help: 'Questions about your order?', email: 'Email', reference: 'Order #', retry: 'Refresh',
       loading: 'Loading your order…', missing: 'Order not found. Open the link from your order email or message.',
@@ -46,7 +58,11 @@
   const summary = select('.belgrade-order-summary');
   const help = select('.belgrade-order-help');
   const retry = select('[data-retry]');
-  const replyButtons = [...main.querySelectorAll('[data-reply]')];
+  const offerActions = select('[data-offer-actions]');
+  const acceptButton = select('[data-accept]');
+  const openCounter = select('[data-counter-open]');
+  const closeCounter = select('[data-counter-close]');
+  const counterForm = select('.belgrade-order-counter');
   const token = location.hash.slice(1);
   let locale = 'ru';
   let order;
@@ -74,6 +90,7 @@
   }
 
   function render(data) {
+    const changedOffer = order?.scheduleOffer?.version !== data.scheduleOffer?.version;
     order = data;
     locale = Object.hasOwn(copy, data.locale) ? data.locale : 'ru';
     const text = copy[locale];
@@ -83,7 +100,7 @@
     retry.textContent = text.retry;
     const reference = text.reference + data.orderNumber;
     select('#order-reference').textContent = reference;
-    select('[data-status]').textContent = text[data.waitingForNewTime ? 'waitingForNewTime' : data.status];
+    select('[data-status]').textContent = text[data.buyerSchedule ? 'awaitingKitchen' : data.waitingForNewTime ? 'waitingForNewTime' : data.status];
     select('[data-fulfillment]').textContent = text[data.fulfillment];
     const money = value => value === null ? text.pending : new Intl.NumberFormat(locale).format(value) + ' RSD';
     select('[data-fee]').textContent = money(data.deliveryFeeRsd);
@@ -93,11 +110,19 @@
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
     select('[data-scheduled]').hidden = !scheduled;
     if (scheduled) select('[data-time]').textContent = windowText(data.fulfillmentDate, data.fulfillmentTime, data.fulfillmentTimeEnd);
+    select('[data-buyer-scheduled]').hidden = !data.buyerSchedule;
+    if (data.buyerSchedule) {
+      const { date, start, end } = data.buyerSchedule;
+      select('[data-buyer-time]').textContent = windowText(date, start, end);
+    }
     offer.hidden = !data.scheduleOffer;
     if (data.scheduleOffer) {
-      const { date, start, end } = data.scheduleOffer;
+      const { date, start, end, canAccept } = data.scheduleOffer;
       select('#order-offer-title').textContent = data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
       select('[data-offer-time]').textContent = windowText(date, start, end);
+      closeCounter.hidden = canAccept === false;
+      if (changedOffer) counterForm.reset();
+      if (changedOffer || canAccept === false) showCounter(canAccept === false);
     }
     const draft = encodeURIComponent(reference);
     const whatsapp = data.contacts.whatsapp;
@@ -107,7 +132,9 @@
     setLink('[data-telegram]', /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
     select('[data-email]').href = 'mailto:hello@voronova.online?subject=' + draft;
     summary.hidden = help.hidden = false;
-    showMessage(['loading', 'error', 'missing'].includes(message) ? '' : message);
+    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && message === 'invalidTime') ||
+      (message === 'buyer_proposed' && !data.buyerSchedule);
+    showMessage(clearFeedback ? '' : message);
   }
 
   function post(path, body) {
@@ -142,26 +169,50 @@
     }
   }
 
-  for (const button of replyButtons) {
-    button.addEventListener('click', async () => {
-      if (loading || replying || !order?.scheduleOffer) return;
-      replying = true;
-      for (const action of replyButtons) action.disabled = true;
-      try {
-        const response = await post('/schedule', { version: order.scheduleOffer.version, accept: button.dataset.reply === 'yes' });
-        if (response.status === 409) showMessage('conflict');
-        else if (response.ok) showMessage((await response.json()).outcome);
-        else throw new Error();
-        offer.hidden = true;
-      } catch {
-        showMessage('error');
-      } finally {
-        replying = false;
-        for (const action of replyButtons) action.disabled = false;
-      }
-      if (offer.hidden) await refresh();
-    });
+  function showCounter(visible) {
+    offerActions.hidden = visible;
+    counterForm.hidden = !visible;
   }
+
+  async function sendSchedule(counter) {
+    if (loading || replying || !order?.scheduleOffer || offer.hidden) return;
+    replying = true;
+    const controls = [...offer.querySelectorAll('button, input')];
+    for (const control of controls) control.disabled = true;
+    try {
+      const response = await post('/schedule', { version: order.scheduleOffer.version, accept: !counter, counter });
+      if (response.status === 400 && counter) {
+        showMessage('invalidTime');
+        return;
+      }
+      if (response.status === 409) showMessage('conflict');
+      else if (response.ok) showMessage((await response.json()).outcome);
+      else throw new Error();
+      offer.hidden = true;
+    } catch {
+      showMessage('error');
+    } finally {
+      replying = false;
+      for (const control of controls) control.disabled = false;
+    }
+    if (offer.hidden) await refresh();
+  }
+
+  acceptButton.addEventListener('click', () => sendSchedule());
+  openCounter.addEventListener('click', () => {
+    showCounter(true);
+    counterForm.elements.date.focus();
+  });
+  closeCounter.addEventListener('click', () => {
+    showCounter(false);
+    showMessage('');
+    openCounter.focus();
+  });
+  counterForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const { date, start, end } = counterForm.elements;
+    void sendSchedule({ date: date.value, start: start.value, ...(end.value && { end: end.value }) });
+  });
 
   select('[data-copy-order]').addEventListener('click', async () => {
     try {

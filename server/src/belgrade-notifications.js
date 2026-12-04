@@ -1,5 +1,5 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
-const { respondToSchedule } = require('./belgrade-schedule');
+const { respondToSchedule, scheduleTimePattern } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 
@@ -13,10 +13,17 @@ const copy = {
     offerContact: 'Напишите нам в Telegram, чтобы подтвердить сумму: https://t.me/+380631666403',
     schedule: 'Дата и время получения (Белград)', pickup: 'Самовывоз', delivery: 'Доставка',
     scheduleQuestion: 'Подходит ли вам это время получения?',
-    scheduleYes: 'Подходит', scheduleNo: 'Нужно другое время',
+    scheduleYes: 'Подходит', scheduleNo: 'Предложить другое время',
+    schedulePrompt: 'Укажите дату и время по Белграду в формате ДД.ММ.ГГГГ ЧЧ:ММ. Можно указать интервал через тире, например 15:30–17:00.',
+    scheduleRetry: 'Отправьте исправленное время ответом на исходный запрос.',
+    scheduleZone: 'по Белграду',
     scheduleResults: {
       accepted: 'Спасибо! Время согласовано, заказ подтверждён.',
-      declined: 'Спасибо! Предложим другое время.',
+      declined: 'Вы уже запросили другое время.',
+      awaiting_buyer_time: 'Вы выбрали «Предложить другое время».',
+      buyer_proposed: 'Ваше время отправлено. Ждём подтверждения кухни.',
+      buyer_accepted: 'Предложенное вами время согласовано, заказ подтверждён.',
+      invalid_time: 'Укажите будущую дату и время. Если указываете интервал, время окончания должно быть позже начала.',
       unavailable: 'Это предложение больше недоступно.'
     },
     telegramClosing: {
@@ -35,10 +42,17 @@ const copy = {
     offerContact: 'Pišite nam na Telegramu da potvrdite iznos: https://t.me/+380631666403',
     schedule: 'Datum i vreme preuzimanja (Beograd)', pickup: 'Lično preuzimanje', delivery: 'Dostava',
     scheduleQuestion: 'Da li vam odgovara ovaj termin?',
-    scheduleYes: 'Odgovara mi', scheduleNo: 'Potreban mi je drugi termin',
+    scheduleYes: 'Odgovara mi', scheduleNo: 'Predloži drugi termin',
+    schedulePrompt: 'Unesite datum i vreme po Beogradu u formatu DD.MM.GGGG ČČ:MM. Možete uneti i interval, na primer 15:30–17:00.',
+    scheduleRetry: 'Pošaljite ispravljeni termin kao odgovor na prvobitnu poruku.',
+    scheduleZone: 'po Beogradu',
     scheduleResults: {
       accepted: 'Hvala! Termin je dogovoren i porudžbina je potvrđena.',
-      declined: 'Hvala! Predložićemo vam drugi termin.',
+      declined: 'Već ste zatražili drugi termin.',
+      awaiting_buyer_time: 'Izabrali ste da predložite drugi termin.',
+      buyer_proposed: 'Vaš predlog je poslat. Čekamo potvrdu kuhinje.',
+      buyer_accepted: 'Vaš termin je prihvaćen i porudžbina je potvrđena.',
+      invalid_time: 'Unesite budući datum i vreme. Ako predlažete interval, kraj mora biti posle početka.',
       unavailable: 'Ovaj termin više nije dostupan.'
     },
     telegramClosing: {
@@ -57,10 +71,17 @@ const copy = {
     offerContact: 'Message us on Telegram to confirm the amount: https://t.me/+380631666403',
     schedule: 'Collection or delivery time (Belgrade)', pickup: 'Pickup', delivery: 'Delivery',
     scheduleQuestion: 'Does this time work for you?',
-    scheduleYes: 'Works for me', scheduleNo: 'I need a different time',
+    scheduleYes: 'Works for me', scheduleNo: 'Suggest another time',
+    schedulePrompt: 'Enter a date and time in Belgrade time using DD.MM.YYYY HH:MM. You can also enter a time range, for example 15:30–17:00.',
+    scheduleRetry: 'Reply to the original prompt with the corrected time.',
+    scheduleZone: 'Belgrade time',
     scheduleResults: {
       accepted: 'Thank you! The time is agreed and your order is confirmed.',
-      declined: 'Thank you! We’ll suggest another time.',
+      declined: 'You already requested a different time.',
+      awaiting_buyer_time: 'You chose to suggest another time.',
+      buyer_proposed: 'Your proposed time was sent. We’re waiting for the kitchen to confirm.',
+      buyer_accepted: 'Your proposed time was accepted and your order is confirmed.',
+      invalid_time: 'Enter a date and time in the future. If you enter a time window, the end must be after the start.',
       unavailable: 'This offer is no longer available.'
     },
     telegramClosing: {
@@ -139,7 +160,7 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
     }
     const courierResult = await handleCourierUpdate(db, request.body, send, enqueueHandover);
     if (courierResult) return courierResult;
-    if (request.body?.callback_query) return scheduleCallback(db, request.body.callback_query);
+    if (request.body?.callback_query) return scheduleCallback(db, request.body.callback_query, send);
     const message = request.body?.message;
     if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.chat.id) || message.chat.id <= 0 ||
         message.from?.id !== message.chat.id || typeof message.text !== 'string') return { ok: true };
@@ -151,7 +172,7 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
       return { ok: true };
     }
     const match = /^\/start (BG-[0-9A-F]{12}|[1-9][0-9]{0,17})_([A-Za-z0-9_-]{43})$/.exec(message.text.trim());
-    if (!match) return { ok: true };
+    if (!match) return scheduleReply(db, chatId, message);
     const [, reference, supplied] = match;
     const column = reference.startsWith('BG-') ? 'public_code' : 'id';
     const username = /^[A-Za-z0-9_]{5,32}$/.test(message.from.username ?? '') ? message.from.username : null;
@@ -178,31 +199,74 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
   });
 }
 
-async function scheduleCallback(db, callback) {
+async function scheduleCallback(db, callback, send) {
   const match = /^bgtime:(yes|no):([1-9][0-9]{0,17}):([1-9][0-9]{0,9})$/.exec(callback.data ?? '');
   if (typeof callback.id !== 'string' || !match) return { ok: true };
   const [, action, id, rawVersion] = match;
-  const chat = callback.message?.chat;
+  const { chat, message_id: messageId } = callback.message ?? {};
   const version = Number(rawVersion);
   let result = { outcome: 'unavailable' };
   if (chat?.type === 'private' && Number.isSafeInteger(chat.id) && chat.id > 0 && callback.from?.id === chat.id &&
-      version <= 2147483647) {
-    const client = await db.pool.connect();
-    try {
-      await client.query('BEGIN');
-      result = await respondToSchedule(client, { id, version, chatId: String(chat.id), accept: action === 'yes' });
-      if (result.confirmed) await enqueue(client, id, ['email', 'buyer_telegram']);
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw error;
-    } finally {
-      client.release();
+      Number.isSafeInteger(messageId) && messageId > 0 && version <= 2147483647) {
+    const chatId = String(chat.id);
+    result = await recordTelegramSchedule(db, { id, version, chatId, accept: action === 'yes',
+      promptBuyer: action === 'no' ? async locale => {
+        const prompt = await send('sendMessage', {
+          chat_id: chatId, text: copy[locale].schedulePrompt, reply_markup: { force_reply: true },
+          reply_parameters: { message_id: messageId, allow_sending_without_reply: true }
+        });
+        if (!Number.isSafeInteger(prompt?.message_id) || prompt.message_id <= 0) throw new Error('Telegram schedule prompt was not created');
+        return prompt.message_id;
+      } : undefined
+    });
+    if (result.found) {
+      try {
+        await send('editMessageText', {
+          chat_id: chatId, message_id: messageId, text: copy[result.locale].scheduleResults[result.outcome],
+          reply_markup: { inline_keyboard: [] }
+        });
+      } catch (error) {
+        if (!error.telegramUnchanged) throw error;
+      }
     }
   }
   const fallback = { ru: 'ru', sr: 'sr-Latn' }[callback.from?.language_code] ?? 'en';
   return { method: 'answerCallbackQuery', callback_query_id: callback.id,
     text: copy[result.locale ?? fallback].scheduleResults[result.outcome] };
+}
+
+const replyTime = new RegExp('^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(' + scheduleTimePattern +
+  ')(?:\\s*[-–—]\\s*(' + scheduleTimePattern + '))?$');
+
+async function scheduleReply(db, chatId, message) {
+  const promptMessageId = message.reply_to_message?.message_id;
+  if (!Number.isSafeInteger(promptMessageId) || promptMessageId <= 0) return { ok: true };
+  const match = replyTime.exec(message.text.trim());
+  const counter = match ? { date: `${match[3]}-${match[2]}-${match[1]}`, start: match[4], end: match[5] } : {};
+  const result = await recordTelegramSchedule(db, { chatId, promptMessageId, counter });
+  if (!result.found) return { ok: true };
+  const text = copy[result.locale];
+  return { method: 'sendMessage', chat_id: chatId,
+    text: result.outcome === 'invalid_time'
+      ? [text.scheduleResults.invalid_time, text.schedulePrompt, text.scheduleRetry].join('\n\n')
+      : text.scheduleResults[result.outcome],
+    reply_parameters: { message_id: promptMessageId, allow_sending_without_reply: true } };
+}
+
+async function recordTelegramSchedule(db, response) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await respondToSchedule(client, response);
+    if (result.confirmed) await enqueue(client, result.id, ['email']);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function scheduleWindow(row) {
@@ -311,8 +375,9 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
             'Курьер сообщил, что заказ вручён. Откройте заказ и отметьте его выданным.',
             'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id
           ].join('\n'));
-        } else if (row.event_kind === 'schedule_accepted' || row.event_kind === 'schedule_declined') {
-          const status = row.event_kind === 'schedule_accepted' ? 'Покупатель подтвердил время' : 'Покупатель просит другое время';
+        } else if (['schedule_accepted', 'schedule_declined', 'schedule_countered'].includes(row.event_kind)) {
+          const status = { schedule_accepted: 'Покупатель подтвердил время', schedule_declined: 'Покупатель просит другое время',
+            schedule_countered: 'Покупатель предложил время (Белград)' }[row.event_kind];
           await sendTelegram(adminChat, ['Заказ №' + row.public_code, status + ' · ' + scheduleWindow(row),
             'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id].join('\n'));
         } else if (row.channel === 'admin_telegram') {
@@ -334,10 +399,12 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
               row.current_status !== 'pending_confirmation' || !row.upcoming) {
             state = 'skipped';
           } else {
-            const { title, lines } = customerMessage(row);
             const text = copy[row.locale];
             const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
-            await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token)].join('\n'), { inline_keyboard: [[
+            const time = new Intl.DateTimeFormat(row.locale, { dateStyle: 'long', timeZone: 'UTC' })
+              .format(new Date(row.fulfillment_date + 'T00:00:00Z')) + ' · ' + row.fulfillment_time +
+              (row.fulfillment_time_end ? '–' + row.fulfillment_time_end : '');
+            await sendTelegram(row.telegram_chat_id, [text[row.fulfillment] + ' · ' + time + ' (' + text.scheduleZone + ')', text.scheduleQuestion].join('\n'), { inline_keyboard: [[
               { text: text.scheduleYes, callback_data: callbackData('yes') },
               { text: text.scheduleNo, callback_data: callbackData('no') }
             ]] });

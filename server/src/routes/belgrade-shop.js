@@ -4,7 +4,7 @@ const { checkoutQuote, readConfig } = require('../belgrade-delivery');
 const { findRegisteredAddress, suggestAddresses } = require('../belgrade-addresses');
 const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
-const { respondToSchedule } = require('../belgrade-schedule');
+const { respondToSchedule, scheduleDateField, scheduleTimeField } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks } = require('../belgrade-order-tracking');
 
 const freeDeliveryAtRsd = 5000;
@@ -161,10 +161,14 @@ async function belgradeShopRoutes(fastify, options) {
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
       (SELECT jsonb_build_object('version', s.order_version, 'date', s.fulfillment_date,
         'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
-        'deliveryFeeRsd', s.delivery_fee_rsd)
+        'deliveryFeeRsd', s.delivery_fee_rsd, 'canAccept', s.telegram_prompt_message_id IS NULL)
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version
           AND s.state='pending' AND o.status='pending_confirmation'
-          AND ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now()) AS schedule_offer,
+          AND (s.telegram_prompt_message_id IS NOT NULL OR
+            ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now())) AS schedule_offer,
+      (SELECT jsonb_build_object('date', s.buyer_date, 'start', left(s.buyer_time::text, 5), 'end', left(s.buyer_time_end::text, 5))
+        FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version-1
+          AND s.state='buyer_proposed' AND o.status='pending_confirmation') AS buyer_schedule,
       o.status='pending_confirmation' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
         WHERE s.order_id=o.id AND s.order_version=o.version-1 AND s.state='declined') AS waiting_for_new_time
       FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token]);
@@ -173,7 +177,7 @@ async function belgradeShopRoutes(fastify, options) {
       (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
     return { orderNumber: order.public_code, locale: order.locale, status: order.status,
       fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
-      deliveryFeeRsd, scheduleOffer: order.schedule_offer, waitingForNewTime: order.waiting_for_new_time,
+      deliveryFeeRsd, scheduleOffer: order.schedule_offer, buyerSchedule: order.buyer_schedule, waitingForNewTime: order.waiting_for_new_time,
       fulfillmentDate: order.fulfillment_date,
       fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
       telegramLink: buyerLink(order, order.request_id, config), contacts };
@@ -184,20 +188,23 @@ async function belgradeShopRoutes(fastify, options) {
     config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['token', 'version', 'accept'],
       properties: { token: trackingTokenSchema, version: { type: 'integer', minimum: 1, maximum: 2147483647 },
-        accept: { type: 'boolean' } } } }
+        accept: { type: 'boolean' }, counter: { type: 'object', additionalProperties: false, required: ['date', 'start'],
+          properties: { date: scheduleDateField, start: scheduleTimeField, end: scheduleTimeField } } } } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
-    const { token, version, accept } = request.body;
+    const { token, version, accept, counter } = request.body;
+    if (accept && counter) return reply.code(400).send({ error: 'INVALID_SCHEDULE_ACTION' });
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await respondToSchedule(client, { trackingToken: token, version, accept });
+      const result = await respondToSchedule(client, { trackingToken: token, version, accept, counter });
       if (result.confirmed) await enqueue(client, result.id, ['email', 'buyer_telegram']);
       await client.query('COMMIT');
-      if (result.outcome !== (accept ? 'accepted' : 'declined')) {
+      if (result.outcome === 'invalid_time') return reply.code(400).send({ error: 'INVALID_SCHEDULE_TIME' });
+      if (counter ? !result.sameCounter : result.outcome !== (accept ? 'accepted' : 'declined')) {
         return reply.code(409).send({ error: 'SCHEDULE_UNAVAILABLE' });
       }
-      return { outcome: result.outcome };
+      return { outcome: counter ? 'buyer_proposed' : result.outcome };
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;

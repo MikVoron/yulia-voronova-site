@@ -1,5 +1,21 @@
 const { lockAddress } = require('./belgrade-promotion');
 
+const scheduleDateField = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' };
+const scheduleTimePattern = '(?:[01][0-9]|2[0-3]):[0-5][0-9]';
+const scheduleTimeField = { type: 'string', pattern: '^' + scheduleTimePattern + '$' };
+const validTime = new RegExp(scheduleTimeField.pattern);
+
+function validDate(date) {
+  if (!date || date.startsWith('0000-')) return false;
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
+async function scheduleIsUpcoming(client, date, time) {
+  const { rows: [clock] } = await client.query(`SELECT (($1::date + $2::time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming`, [date, time]);
+  return clock.upcoming;
+}
+
 async function productsAllowFulfillment(client, id, fulfillment) {
   const { rows } = await client.query(`SELECT p.pickup_allowed, p.delivery_allowed
     FROM belgrade_shop_products p JOIN belgrade_shop_order_lines l ON l.product_id=p.id
@@ -8,19 +24,53 @@ async function productsAllowFulfillment(client, id, fulfillment) {
   return rows.every(product => product[method]);
 }
 
-async function respondToSchedule(client, { id: telegramOrderId = null, chatId = null, trackingToken = null, version, accept }) {
-  const { rows: [offer] } = await client.query(`SELECT o.id, s.state, s.proposed_by, s.delivery_fee_rsd, s.record_delivery_agreement,
+async function respondToSchedule(client, {
+  id: telegramOrderId = null, chatId = null, trackingToken = null, version = null, accept,
+  promptBuyer, promptMessageId = null, counter
+}) {
+  const { rows: [offer] } = await client.query(`SELECT o.id, s.order_version, s.state, s.proposed_by, s.delivery_fee_rsd, s.record_delivery_agreement,
       s.fulfillment_date::text, s.fulfillment_time::text, s.fulfillment_time_end::text,
+      s.telegram_prompt_message_id, s.buyer_date::text, left(s.buyer_time::text,5) AS buyer_time,
+      left(s.buyer_time_end::text,5) AS buyer_time_end,
       o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key,
       ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
-    WHERE s.order_version=$2 AND ((o.id=$1 AND o.telegram_chat_id=$3) OR o.tracking_token=$4)
-    FOR UPDATE OF o, s`, [telegramOrderId, version, chatId, trackingToken]);
-  if (!offer || offer.status === 'cancelled') return { outcome: 'unavailable', locale: offer?.locale };
+    WHERE (s.order_version=$2 AND ((o.id=$1 AND o.telegram_chat_id=$3) OR o.tracking_token=$4))
+      OR (s.telegram_prompt_message_id=$5 AND o.telegram_chat_id=$3)
+    FOR UPDATE OF o, s`, [telegramOrderId, version, chatId, trackingToken, promptMessageId]);
+  if (!offer || offer.status === 'cancelled') return { outcome: 'unavailable', locale: offer?.locale, found: Boolean(offer) };
   const { id, locale } = offer;
-  if (offer.state !== 'pending') return { outcome: offer.state, locale };
-  if (offer.status !== 'pending_confirmation' || offer.version !== version || !offer.upcoming) {
-    return { outcome: 'unavailable', locale };
+  const originalVersion = offer.order_version;
+  if (offer.state === 'buyer_proposed' && (offer.version !== originalVersion + 1 || offer.status !== 'pending_confirmation')) {
+    return { outcome: 'unavailable', locale, found: true };
+  }
+  if (offer.state !== 'pending') {
+    const sameCounter = counter && offer.buyer_date === counter.date && offer.buyer_time === counter.start &&
+      offer.buyer_time_end === (counter.end ?? null);
+    return { outcome: offer.state, locale, found: true, sameCounter };
+  }
+  if (offer.status !== 'pending_confirmation' || offer.version !== originalVersion ||
+      (!offer.upcoming && !offer.telegram_prompt_message_id)) {
+    return { outcome: 'unavailable', locale, found: true };
+  }
+  if (promptBuyer || (accept && offer.telegram_prompt_message_id)) {
+    if (!offer.telegram_prompt_message_id) {
+      const messageId = await promptBuyer(locale);
+      await client.query(`UPDATE belgrade_shop_schedule_offers SET telegram_prompt_message_id=$3
+        WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, messageId]);
+    }
+    return { outcome: 'awaiting_buyer_time', locale, found: true };
+  }
+
+  if (counter) {
+    const { date, start, end } = counter;
+    if (!validDate(date) || !validTime.test(start) || (end && (!validTime.test(end) || end <= start)) ||
+        !await scheduleIsUpcoming(client, date, start)) return { outcome: 'invalid_time', locale, found: true };
+    await client.query('UPDATE belgrade_shop_orders SET version=version+1, updated_at=now() WHERE id=$1', [id]);
+    await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_proposed', buyer_date=$3, buyer_time=$4, buyer_time_end=$5
+      WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, date, start, end ?? null]);
+    await notifyAdmin(client, id, offer.delivery_fee_rsd, date, start, end ?? null, 'schedule_countered');
+    return { outcome: 'buyer_proposed', locale, found: true, sameCounter: true };
   }
 
   if (accept) {
@@ -40,14 +90,17 @@ async function respondToSchedule(client, { id: telegramOrderId = null, chatId = 
     await client.query('UPDATE belgrade_shop_orders SET version=version+1, updated_at=now() WHERE id=$1', [id]);
   }
   const outcome = accept ? 'accepted' : 'declined';
-  await client.query('UPDATE belgrade_shop_schedule_offers SET state=$3 WHERE order_id=$1 AND order_version=$2', [id, version, outcome]);
-  await client.query(`INSERT INTO belgrade_shop_notifications
-    (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
-    SELECT o.id, o.version, 'admin_telegram', o.status, s.delivery_fee_rsd,
-      s.fulfillment_date, s.fulfillment_time, s.fulfillment_time_end, $3
-    FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
-    WHERE o.id=$1 AND s.order_version=$2`, [id, version, 'schedule_' + outcome]);
-  return { outcome, locale, id, confirmed: accept };
+  await client.query('UPDATE belgrade_shop_schedule_offers SET state=$3 WHERE order_id=$1 AND order_version=$2', [id, originalVersion, outcome]);
+  await notifyAdmin(client, id, offer.delivery_fee_rsd, offer.fulfillment_date, offer.fulfillment_time,
+    offer.fulfillment_time_end, 'schedule_' + outcome);
+  return { outcome, locale, id, found: true, confirmed: accept };
 }
 
-module.exports = { productsAllowFulfillment, respondToSchedule };
+async function notifyAdmin(client, id, fee, date, start, end, event) {
+  await client.query(`INSERT INTO belgrade_shop_notifications
+    (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
+    SELECT id, version, 'admin_telegram', status, $2, $3, $4, $5, $6 FROM belgrade_shop_orders WHERE id=$1`,
+  [id, fee, date, start, end, event]);
+}
+
+module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, scheduleTimePattern };
