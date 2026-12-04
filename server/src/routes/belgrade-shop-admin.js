@@ -3,7 +3,8 @@ const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-n
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
-  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification } = require('../belgrade-schedule');
+  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification,
+  withinDeliveryPreference } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -384,6 +385,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         recordAgreement = proposal.record_delivery_agreement;
         if (order.deliveryDateRequired && date !== order.deliveryDate) return await reject(409, 'DELIVERY_DATE_CHANGED');
         if (!withinDeliveryHours(order.fulfillment, time, timeEnd)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
+        if (order.deliveryDateRequired && !withinDeliveryPreference(order.deliveryPreference, time, timeEnd)) {
+          return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
+        }
         if (!await scheduleIsUpcoming(client, date, time)) return await reject(400, 'SCHEDULE_IN_PAST');
         await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_accepted'
           WHERE order_id=$1 AND order_version=$2-1`, [id, version]);
@@ -398,11 +402,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (!withinDeliveryHours(order.fulfillment, fulfillmentTime, fulfillmentTimeEnd)) {
           return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
         }
-        if (order.deliveryDateRequired) {
-          const bounds = deliveryPreferenceWindow(order.deliveryPreference);
-          if (fulfillmentTime < bounds.start || fulfillmentTimeEnd > bounds.end) {
-            return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
-          }
+        if (order.deliveryDateRequired && !withinDeliveryPreference(order.deliveryPreference, fulfillmentTime, fulfillmentTimeEnd)) {
+          return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
         }
         const manualFee = needsDeliveryFee(order);
         if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');

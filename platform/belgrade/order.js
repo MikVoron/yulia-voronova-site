@@ -14,6 +14,7 @@
       deliveryDate: 'Дата доставки', chooseDeliveryDate: 'Выберите дату доставки', dateUnavailable: 'Эта дата больше недоступна.',
       exactTime: 'Время',
       windowEnd: 'До',
+      withinHalf: ({ start, end }) => `Выберите интервал в пределах ${start}–${end} по Белграду.`,
       counterWindow: duration => `Укажите начало и конец нового интервала. Его длительность должна остаться прежней (${duration}).`,
       deliveryHours: ({ start, end }) => `Доставка доступна с ${start} до ${end} по Белграду.`,
       preferenceTitle: 'Когда вам удобнее принять доставку?', preferenceAny: 'Любое время',
@@ -40,6 +41,7 @@
       deliveryDate: 'Datum dostave', chooseDeliveryDate: 'Izaberite datum dostave', dateUnavailable: 'Ovaj datum više nije dostupan.',
       exactTime: 'Vreme',
       windowEnd: 'Do',
+      withinHalf: ({ start, end }) => `Izaberite interval od ${start} do ${end} po beogradskom vremenu.`,
       counterWindow: duration => `Unesite početak i kraj novog intervala istog trajanja (${duration}).`,
       deliveryHours: ({ start, end }) => `Dostava od ${start} do ${end} po Beogradu.`,
       preferenceTitle: 'Kada vam više odgovara dostava?', preferenceAny: 'Bilo koje vreme',
@@ -65,6 +67,7 @@
       deliveryDate: 'Delivery date', chooseDeliveryDate: 'Choose a delivery date', dateUnavailable: 'This date is no longer available.',
       exactTime: 'Time',
       windowEnd: 'End time',
+      withinHalf: ({ start, end }) => `Choose a window between ${start} and ${end} Belgrade time.`,
       counterWindow: duration => `Enter a new start and end time for a window of the same length (${duration}).`,
       deliveryHours: ({ start, end }) => `Delivery is available from ${start} to ${end} Belgrade time.`,
       preferenceTitle: 'What time of day works best for delivery?', preferenceAny: 'Any time',
@@ -107,6 +110,7 @@
   function showMessage(key) {
     message = key;
     const text = key === 'outsideDeliveryHours' && order?.deliveryHours ? copy[locale].deliveryHours(order.deliveryHours) :
+      key === 'outsideHalf' && order?.scheduleOffer?.counterBounds ? copy[locale].withinHalf(order.scheduleOffer.counterBounds) :
       key === 'invalidDuration' ? counterWindowHint(copy[locale], order.scheduleOffer.counterDurationMinutes) : copy[locale][key] ?? '';
     if (feedback.textContent !== text) feedback.textContent = text;
   }
@@ -175,14 +179,16 @@
       if (changedOffer || canAccept === false) showCounter(canAccept === false);
     }
     const hours = data.deliveryHours;
+    const bounds = data.scheduleOffer?.counterBounds;
     for (const input of [counterForm.elements.start, counterForm.elements.end]) {
-      input.min = hours?.start ?? '';
-      input.max = hours?.end ?? '';
+      input.min = bounds?.start ?? hours?.start ?? '';
+      input.max = bounds?.end ?? hours?.end ?? '';
     }
-    if (hours) select('[data-text="counterHint"]').textContent = text.deliveryHours(hours);
+    const hoursHint = bounds ? text.withinHalf(bounds) : hours ? text.deliveryHours(hours) : '';
+    if (hoursHint) select('[data-text="counterHint"]').textContent = hoursHint;
     const duration = data.scheduleOffer?.counterDurationMinutes;
     if (duration) select('[data-text="counterHint"]').textContent = [counterWindowHint(text, duration),
-      ...(hours ? [text.deliveryHours(hours)] : [])].join(' ');
+      hoursHint].filter(Boolean).join(' ');
     const deliveryDates = data.deliveryDates ?? [];
     datesPanel.hidden = !deliveryDates.length;
     dateActions.replaceChildren(...deliveryDates.map(date => {
@@ -215,7 +221,7 @@
     setLink('[data-telegram]', /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
     select('[data-email]').href = 'mailto:hello@voronova.online?subject=' + draft;
     summary.hidden = help.hidden = false;
-    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime', 'invalidDuration'].includes(message)) ||
+    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime', 'invalidDuration', 'outsideHalf'].includes(message)) ||
       (message === 'buyer_proposed' && !data.buyerSchedule);
     showMessage(clearFeedback ? '' : message);
   }
@@ -271,6 +277,7 @@
       if (response.status === 400) {
         const { error } = await response.json();
         showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' :
+          error === 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE' ? 'outsideHalf' :
           error === 'SCHEDULE_COUNTER_DURATION_REQUIRED' ? 'invalidDuration' :
           order.scheduleOffer.timeOnly ? 'invalidExactTime' : 'invalidTime');
         return;

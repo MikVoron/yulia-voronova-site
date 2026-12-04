@@ -6,7 +6,7 @@ const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
 const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, withinDeliveryHours, deliveryPreferences,
   deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate,
-  timeWindowMinutes } = require('../belgrade-schedule');
+  timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks } = require('../belgrade-order-tracking');
 
 const freeDeliveryAtRsd = 5000;
@@ -182,6 +182,7 @@ async function belgradeShopRoutes(fastify, options) {
     if (order.schedule_offer?.timeOnly) {
       const offer = order.schedule_offer;
       offer.counterDurationMinutes = timeWindowMinutes(offer.start, offer.end);
+      offer.counterBounds = deliveryPreferenceWindow(order.delivery_preference);
     }
     if (order.schedule_offer && !withinDeliveryHours(order.fulfillment, order.schedule_offer.start, order.schedule_offer.end)) {
       order.schedule_offer.canAccept = false;
@@ -250,6 +251,7 @@ async function belgradeShopRoutes(fastify, options) {
         return reply.code(400).send({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
       }
       if (result.reason === 'duration') return reply.code(400).send({ error: 'SCHEDULE_COUNTER_DURATION_REQUIRED' });
+      if (result.reason === 'deliveryPreference') return reply.code(400).send({ error: 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE' });
       if (result.outcome === 'invalid_time') return reply.code(400).send({ error: 'INVALID_SCHEDULE_TIME' });
       if (counter ? !result.sameCounter : result.outcome !== (accept ? 'accepted' : 'declined')) {
         return reply.code(409).send({ error: 'SCHEDULE_UNAVAILABLE' });

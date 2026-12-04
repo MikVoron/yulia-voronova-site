@@ -1,7 +1,7 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHours,
   deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates,
-  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes } = require('./belgrade-schedule');
+  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
@@ -18,7 +18,9 @@ const copy = {
     dateUnavailable: 'Этот вариант даты больше недоступен. Проверьте последнее сообщение или откройте страницу заказа.',
     exactTimePrompt: 'Какое время вам подойдёт? Отправьте время по Белграду, например 18:00.',
     exactTimeFormat: 'Введите только время, например 18:00.',
-    windowPrompt: (duration, example) => `Предложите другой интервал такой же длительности (${duration}) по Белграду, например ${example}.`,
+    windowPrompt: (duration, example, dotted) =>
+      `Предложите интервал такой же длительности (${duration}). Напишите начало и конец через дефис, например ${dotted} или ${example}.`,
+    withinHalf: ({ start, end }) => `Весь интервал должен быть в пределах выбранной половины дня: ${start}–${end} по Белграду.`,
     exactTimeSent: 'Ваше время отправлено на согласование. Скоро ответим здесь.',
     courierUpdates: 'Здесь появится геопозиция курьера или сообщение, что он будет у вас примерно через 15 минут.',
     preferencePrompt: 'В какое время вам удобнее принять доставку? Время по Белграду.',
@@ -76,7 +78,8 @@ const copy = {
     dateUnavailable: 'Ovaj datum više nije dostupan. Proverite poslednju poruku ili stranicu porudžbine.',
     exactTimePrompt: 'Koje vam vreme odgovara? Pošaljite vreme po Beogradu, na primer 18:00.',
     exactTimeFormat: 'Unesite samo vreme, na primer 18:00.',
-    windowPrompt: (duration, example) => `Predložite drugi interval istog trajanja (${duration}) po beogradskom vremenu, na primer ${example}.`,
+    windowPrompt: (duration, example, dotted) => `Predložite interval istog trajanja (${duration}). Razdvojite početak i kraj crticom, na primer ${dotted} ili ${example}.`,
+    withinHalf: ({ start, end }) => `Ceo interval mora biti u izabranom delu dana: ${start}–${end} po beogradskom vremenu.`,
     exactTimeSent: 'Vaš predlog vremena je poslat na potvrdu. Uskoro ćemo vam se javiti ovde.',
     courierUpdates: 'Ovde ćemo vam poslati lokaciju kurira ili poruku da stiže za oko 15 minuta.',
     preferencePrompt: 'Kada vam više odgovara dostava? Vreme je po Beogradu.',
@@ -134,7 +137,8 @@ const copy = {
     dateUnavailable: 'This date option is no longer available. Check the latest message or open your order page.',
     exactTimePrompt: 'What time works for you? Send a time in Belgrade time, for example 18:00.',
     exactTimeFormat: 'Enter only the time, for example 18:00.',
-    windowPrompt: (duration, example) => `Suggest another window of the same length (${duration}) in Belgrade time, for example ${example}.`,
+    windowPrompt: (duration, example, dotted) => `Suggest a window of the same length (${duration}). Separate the start and end with a hyphen, for example ${dotted} or ${example}.`,
+    withinHalf: ({ start, end }) => `The entire window must fall within the part of the day you chose: ${start}–${end} Belgrade time.`,
     exactTimeSent: 'Your proposed time was sent for approval. We’ll reply here soon.',
     courierUpdates: 'You’ll see the courier’s location here or get a message when they’re about 15 minutes away.',
     preferencePrompt: 'Which time of day works best for delivery? Times are in Belgrade time.',
@@ -354,16 +358,18 @@ function numericDate(date) {
   return date.split('-').reverse().join('.');
 }
 
-function counterWindowPrompt(locale, minutes) {
+function counterWindowPrompt(locale, minutes, bounds) {
   const units = [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']];
   const duration = units.filter(([value]) => value).map(([value, unit]) =>
     new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value)).join(' ');
   const time = value => [Math.floor(value / 60), value % 60].map(part => String(part).padStart(2, '0')).join(':');
-  const start = Math.min(18 * 60, Number(deliveryHours.end.slice(0, 2)) * 60 - minutes);
+  const latestStart = Number(bounds.end.slice(0, 2)) * 60 - minutes;
+  const sampleStart = bounds.start === deliveryHours.split ? 18 * 60 : 11 * 60;
+  const start = Math.min(sampleStart, latestStart);
   const end = start + minutes;
-  const example = { ru: `с ${time(start)} до ${time(end)}`, 'sr-Latn': `od ${time(start)} do ${time(end)}`,
-    en: `from ${time(start)} to ${time(end)}` }[locale];
-  return copy[locale].windowPrompt(duration, example);
+  const example = `${time(start)}-${time(end)}`;
+  const text = copy[locale];
+  return [text.windowPrompt(duration, example, example.replaceAll(':', '.')), text.withinHalf(bounds)].join('\n');
 }
 
 async function deliveryDateCallback(db, callback, send) {
@@ -406,12 +412,12 @@ async function scheduleCallback(db, callback, send) {
   let edited = false;
   if (chatId && version <= 2147483647) {
     result = await recordTelegramSchedule(db, { id, version, chatId, accept: action === 'yes',
-      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes) => {
+      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes, bounds) => {
         const text = copy[locale];
         const prompt = await send('sendMessage', {
           chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${windowMinutes
-            ? counterWindowPrompt(locale, windowMinutes) : text.exactTimePrompt}` : text.schedulePrompt,
-            ...(fulfillment === 'delivery' ? [text.scheduleErrors.deliveryHours] : [])].join('\n'),
+            ? counterWindowPrompt(locale, windowMinutes, bounds) : text.exactTimePrompt}` : text.schedulePrompt,
+            ...(fulfillment === 'delivery' && !windowMinutes ? [bounds ? text.withinHalf(bounds) : text.scheduleErrors.deliveryHours] : [])].join('\n'),
           reply_markup: { force_reply: true },
           reply_parameters: { message_id: callback.message.message_id, allow_sending_without_reply: true }
         });
@@ -468,7 +474,8 @@ async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
     if (order.schedule_state === 'buyer_proposed') feedback = text.scheduleAlreadyProposed;
     else if (order.telegram_prompt_message_id) {
       const minutes = order.time_only && timeWindowMinutes(order.offer_start, order.offer_end);
-      feedback = minutes ? counterWindowPrompt(order.locale, minutes) : order.time_only ? text.exactTimePrompt : text.schedulePrompt;
+      feedback = minutes ? counterWindowPrompt(order.locale, minutes, deliveryPreferenceWindow(order.delivery_preference)) :
+        order.time_only ? text.exactTimePrompt : text.schedulePrompt;
     }
     else if (order.schedule_state === 'pending') feedback = text.useScheduleButtons;
     else if (order.delivery_selected_date && !order.selected_date_open) feedback = text.dateUnavailable;
@@ -517,9 +524,10 @@ async function scheduleReply(db, chatId, message) {
   }
   const invalidTime = result.outcome === 'invalid_time';
   if (invalidTime) {
-    const needsFormatHelp = ['format', 'duration'].includes(result.reason);
-    const correction = needsFormatHelp && result.windowMinutes ? counterWindowPrompt(result.locale, result.windowMinutes) :
-      result.reason === 'format' && result.fixedDate ? text.exactTimeFormat : text.scheduleErrors[result.reason];
+    const needsFormatHelp = ['format', 'duration', 'deliveryPreference'].includes(result.reason);
+    const correction = needsFormatHelp && result.windowMinutes ? counterWindowPrompt(result.locale, result.windowMinutes, result.bounds) :
+      result.reason === 'deliveryPreference' ? text.withinHalf(result.bounds) :
+        result.reason === 'format' && result.fixedDate ? text.exactTimeFormat : text.scheduleErrors[result.reason];
     feedback = [correction,
       ...(result.reason === 'format' && !result.fixedDate ? [text.schedulePrompt] : []), text.scheduleRetry].join('\n\n');
   }

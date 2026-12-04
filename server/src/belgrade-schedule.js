@@ -60,6 +60,11 @@ function deliveryPreferenceWindow(preference) {
   };
 }
 
+function withinDeliveryPreference(preference, start, end) {
+  const bounds = deliveryPreferenceWindow(preference);
+  return start.slice(0, 5) >= bounds.start && (end ?? start).slice(0, 5) <= bounds.end;
+}
+
 function validDate(date) {
   if (!date || date.startsWith('0000-')) return false;
   const parsed = new Date(date + 'T00:00:00Z');
@@ -143,7 +148,7 @@ async function respondToSchedule(client, {
       s.fulfillment_date::text, s.fulfillment_time::text, s.fulfillment_time_end::text,
       s.telegram_prompt_message_id, s.time_only, s.buyer_date::text, left(s.buyer_time::text,5) AS buyer_time,
       left(s.buyer_time_end::text,5) AS buyer_time_end,
-      o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key,
+      o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key, o.delivery_preference,
       ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
     WHERE (s.order_version=$2 AND ((o.id=$1 AND o.telegram_chat_id=$3) OR o.tracking_token=$4))
@@ -152,10 +157,11 @@ async function respondToSchedule(client, {
   if (!offer || offer.status === 'cancelled') return { outcome: 'unavailable', locale: offer?.locale, found: Boolean(offer) };
   const { id, locale, time_only: timeOnly } = offer;
   const fixedDate = timeOnly ? offer.fulfillment_date : null;
+  const bounds = timeOnly ? deliveryPreferenceWindow(offer.delivery_preference) : null;
   const windowMinutes = timeOnly ? timeWindowMinutes(offer.fulfillment_time, offer.fulfillment_time_end) : null;
   if (counter && typeof counter === 'function') counter = counter(timeOnly);
   const counterDate = fixedDate ?? counter?.date;
-  const invalid = reason => ({ outcome: 'invalid_time', reason, locale, found: true, fixedDate, windowMinutes });
+  const invalid = reason => ({ outcome: 'invalid_time', reason, locale, found: true, fixedDate, windowMinutes, bounds });
   if (timeOnly && (counter?.date || (!windowMinutes && counter?.end))) return invalid('format');
   const originalVersion = offer.order_version;
   if (offer.state === 'buyer_proposed' && (offer.version !== originalVersion + 1 || offer.status !== 'pending_confirmation')) {
@@ -174,7 +180,7 @@ async function respondToSchedule(client, {
   }
   if (promptBuyer || (accept && offer.telegram_prompt_message_id)) {
     if (!offer.telegram_prompt_message_id) {
-      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes);
+      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes, bounds);
       await client.query(`UPDATE belgrade_shop_schedule_offers SET telegram_prompt_message_id=$3
         WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, messageId]);
     }
@@ -189,6 +195,7 @@ async function respondToSchedule(client, {
     if (!validDate(date)) return invalid('date');
     if (end && end <= start) return invalid('window');
     if (!withinDeliveryHours(offer.fulfillment, start, end)) return invalid('deliveryHours');
+    if (timeOnly && !withinDeliveryPreference(offer.delivery_preference, start, end)) return invalid('deliveryPreference');
     if (!await scheduleIsUpcoming(client, date, start)) return invalid('past');
     await client.query('UPDATE belgrade_shop_orders SET version=version+1, updated_at=now() WHERE id=$1', [id]);
     await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_proposed', buyer_date=$3, buyer_time=$4, buyer_time_end=$5
@@ -235,4 +242,4 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
 module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
   scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference,
   deliveryDateRequired, deliveryDateOptions, openDeliveryDates, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate,
-  deliveryPreferenceWindow, timeWindowMinutes, deliveryDatesNotification };
+  deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification };
