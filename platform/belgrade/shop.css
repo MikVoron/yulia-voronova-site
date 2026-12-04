@@ -512,11 +512,22 @@ body { margin: 0; }
   #belgrade-shop .reference-pitch { padding-block: 23px 18px; }
   #belgrade-shop .reference-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #belgrade-shop .reference-benefits li { max-width: none; align-content: start; }
-  #belgrade-shop .reference-photo { min-height: 0; margin-inline: -28px; }
-  #belgrade-shop .reference-photo::before { content: none; }
+  #belgrade-shop .reference-photo {
+    --portrait-top-strip: 0.65cqw;
+    min-height: 0; margin-inline: -28px;
+    margin-block-start: calc(var(--portrait-top-strip) * 12);
+  }
+  #belgrade-shop .reference-photo::before {
+    /* Reflect the top edge above the photo and overlap it to cover the seam. */
+    inset: 2px 0 auto; width: auto; height: var(--portrait-top-strip);
+    background-position: center top; background-size: 100% auto;
+    mask-image: linear-gradient(to bottom, #000 0%, #000f 8%, #000c 36%, #0004 70%, transparent 100%);
+    mask-composite: add;
+    transform: scaleY(-12); transform-origin: center top;
+  }
   #belgrade-shop .reference-photo img {
     position: static; width: 100%; height: auto; aspect-ratio: 1 / 1.15;
-    mask-image: linear-gradient(to bottom,transparent 0%,#000 7%);
+    mask-image: none;
   }
   #belgrade-shop .reference-bio { padding: 15px; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: minmax(0,1fr); gap: 16px; overflow-wrap: anywhere; }
