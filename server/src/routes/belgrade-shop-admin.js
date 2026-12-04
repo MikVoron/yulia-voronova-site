@@ -3,7 +3,7 @@ const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-n
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
-  openDeliveryDates, enqueueDeliveryDates } = require('../belgrade-schedule');
+  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -201,6 +201,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         const canOfferDeliveryDates = order.deliveryDateRequired && !order.offeredDeliveryDates.includes(order.deliveryDate);
         return { ...order, needsDeliveryFee: needsDeliveryFee(order), deliveryHours: order.fulfillment === 'delivery' ? deliveryHours : null,
+          deliveryScheduleWindow: order.deliveryDateRequired && order.deliveryPreference
+            ? deliveryPreferenceWindow(order.deliveryPreference) : null,
           canOfferDeliveryDates, deliveryDateOptions: canOfferDeliveryDates ? dateOptions : null,
           trackingUrl: trackingUrl(trackingToken), canInviteCourier: config.buyerEnabled, items: byOrder.get(order.orderNumber) };
       }),
@@ -382,11 +384,16 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         date = order.deliveryDateRequired ? order.deliveryDate : fulfillmentDate;
         if (!validDate(date) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
-        if (order.deliveryDateRequired && fulfillmentTimeEnd) return await reject(400, 'SCHEDULE_SINGLE_TIME_REQUIRED');
-        if ((action === 'offer_schedule' && !order.deliveryDateRequired && !fulfillmentTimeEnd) ||
+        if ((action === 'offer_schedule' && !fulfillmentTimeEnd) ||
             (fulfillmentTimeEnd && fulfillmentTimeEnd <= fulfillmentTime)) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         if (!withinDeliveryHours(order.fulfillment, fulfillmentTime, fulfillmentTimeEnd)) {
           return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
+        }
+        if (order.deliveryDateRequired) {
+          const bounds = deliveryPreferenceWindow(order.deliveryPreference);
+          if (fulfillmentTime < bounds.start || fulfillmentTimeEnd > bounds.end) {
+            return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
+          }
         }
         const manualFee = needsDeliveryFee(order);
         if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
@@ -409,7 +416,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
           order.deliveryDateRequired]);
         const channels = config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email'];
-        await enqueueScheduleOffer(client, id, channels);
+        if (!await enqueueScheduleOffer(client, id, channels)) {
+          return await reject(409, 'SCHEDULE_NOTIFICATION_NOT_QUEUED');
+        }
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version,
           scheduleOffer: { state: 'pending', date, start: time, end: timeEnd,

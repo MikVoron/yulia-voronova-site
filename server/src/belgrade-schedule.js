@@ -48,6 +48,13 @@ function withinDeliveryHours(fulfillment, start, end) {
   return withinHours(start) && (!end || withinHours(end));
 }
 
+function deliveryPreferenceWindow(preference) {
+  return {
+    start: preference === 'second' ? deliveryHours.split : deliveryHours.start,
+    end: preference === 'first' ? deliveryHours.split : deliveryHours.end
+  };
+}
+
 function validDate(date) {
   if (!date || date.startsWith('0000-')) return false;
   const parsed = new Date(date + 'T00:00:00Z');
@@ -152,6 +159,7 @@ async function respondToSchedule(client, {
     const sameCounter = counter && offer.buyer_date === counterDate && offer.buyer_time === counter.start &&
       offer.buyer_time_end === (counter.end ?? null);
     return { outcome: offer.state, locale, found: true, sameCounter, fixedDate, start: offer.fulfillment_time.slice(0, 5),
+      end: offer.fulfillment_time_end?.slice(0, 5),
       alreadyProposed: offer.state === 'buyer_proposed' };
   }
   if (offer.status !== 'pending_confirmation' || offer.version !== originalVersion ||
@@ -207,7 +215,7 @@ async function respondToSchedule(client, {
   await notifyAdmin(client, id, offer.delivery_fee_rsd, offer.fulfillment_date, offer.fulfillment_time,
     offer.fulfillment_time_end, 'schedule_' + outcome);
   return { outcome, locale, id, found: true, confirmed: accept,
-    fixedDate, start: offer.fulfillment_time.slice(0, 5) };
+    fixedDate, start: offer.fulfillment_time.slice(0, 5), end: offer.fulfillment_time_end?.slice(0, 5) };
 }
 
 async function notifyAdmin(client, id, fee, date, start, end, event) {
@@ -219,4 +227,5 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
 
 module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
   scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference,
-  deliveryDateRequired, deliveryDateOptions, openDeliveryDates, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate };
+  deliveryDateRequired, deliveryDateOptions, openDeliveryDates, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate,
+  deliveryPreferenceWindow };
