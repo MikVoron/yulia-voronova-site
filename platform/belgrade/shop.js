@@ -682,6 +682,8 @@
     let addressSuggestions = false;
     let quote = null;
     let quoteInput = '';
+    // Confirm the apartment for promotion eligibility when continuing from delivery.
+    let quoteApartment = '';
     let quoteTimer;
     let quoteVersion = 0;
     const endpoint = root.dataset.orderEndpoint;
@@ -912,6 +914,11 @@
         const fields = zonedDelivery
           ? ['deliveryArea', 'deliveryStreet', 'deliveryHouse'].map(name => checkout.elements[name]) : [address];
         if (!fields.every(field => field.reportValidity())) return;
+        if (zonedDelivery) {
+          const apartment = checkout.elements.deliveryApartment.value.trim();
+          if (apartment !== quoteApartment && errorLabel === 'quoteChanged') errorLabel = null;
+          quoteApartment = apartment;
+        }
       }
       showStep(step + 1);
     }
@@ -1010,7 +1017,7 @@
       if (zonedAddress) zonedAddress.hidden = zonedAddress.disabled = !useQuote;
       const { area, street, house, apartment } = useQuote ? addressData() : {};
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
-        ? { area, street, house, apartment, subtotalRsd: subtotal, packs: units } : null);
+        ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units } : null);
       const manualQuote = useQuote && quote?.kind === 'manual';
       let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
       let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
@@ -1155,11 +1162,6 @@
     }
 
     zonedAddress?.addEventListener('input', event => {
-      if (event.target.name === 'deliveryApartment') {
-        if (errorLabel === 'quoteChanged') errorLabel = null;
-        render();
-        return;
-      }
       if (addressFields.some(field => field.input === event.target)) {
         if (errorLabel === 'quoteChanged') errorLabel = null;
         render();
@@ -1259,6 +1261,7 @@
           requestId = null;
           quantities.clear();
           checkout.reset();
+          quoteApartment = '';
           saveCart();
           await refreshCatalogue();
           confirmation.focus();
