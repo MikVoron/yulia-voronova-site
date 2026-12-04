@@ -104,6 +104,12 @@
         DELIVERY_AGREEMENT_REQUIRED: 'Отметьте, что покупатель согласился с предложенной суммой.',
         ADDRESS_REVIEW_REQUIRED: 'Проверьте адрес в истории доставок. Нужен один точный адрес из реестра.',
         SCHEDULE_REQUIRED: 'Проверьте дату и время получения.',
+        DELIVERY_DATES_UNAVAILABLE: 'Заказ уже изменился. Обновите его перед отправкой дат.',
+        TODAY_DELIVERY_CLOSED: 'На сегодня время доставки закончилось. Предложите даты с завтра.',
+        DELIVERY_DATE_AND_PREFERENCE_REQUIRED: 'Дождитесь, пока покупатель выберет дату и половину дня.',
+        BUYER_SCHEDULE_CONFIRMATION_REQUIRED: 'Дождитесь подтверждения времени покупателем или примите его предложение.',
+        DELIVERY_DATE_CHANGED: 'Дата доставки уже согласована. Обновите заказ.',
+        SCHEDULE_SINGLE_TIME_REQUIRED: 'Укажите одно точное время доставки.',
         SCHEDULE_WINDOW_REQUIRED: 'Укажите время окончания позже начала интервала.',
         SCHEDULE_OUTSIDE_DELIVERY_HOURS: 'Укажите время в пределах часов доставки по Белграду.',
         SCHEDULE_IN_PAST: 'Выберите время в будущем по Белграду.',
@@ -403,12 +409,21 @@
             address.hidden = !address.textContent;
         }
         const hours = order.deliveryHours;
-        if (hours && (order.deliveryPreference || order.canChooseDeliveryPreference)) {
+        if (hours && (order.deliveryDateRequired || order.deliveryPreference || order.canChooseDeliveryPreference)) {
             const preference = article.querySelector('[data-order-delivery-preference]');
             const labels = { first: `${hours.start}–${hours.split}`, second: `${hours.split}–${hours.end}`, any: 'любое время' };
             preference.hidden = false;
-            preference.textContent = order.deliveryPreference ? 'Покупателю удобно · ' + labels[order.deliveryPreference] :
-                'Покупатель ещё не указал удобный интервал доставки.';
+            const date = value => value.split('-').reverse().join('.');
+            if (order.deliveryDateRequired && order.canOfferDeliveryDates) {
+                preference.textContent = order.offeredDeliveryDates.length
+                    ? 'Ждём выбора даты · ' + order.offeredDeliveryDates.map(date).join(', ')
+                    : 'Предложите покупателю даты доставки.';
+            } else {
+                preference.textContent = [
+                    order.deliveryDate ? 'Дата доставки · ' + date(order.deliveryDate) : '',
+                    order.deliveryPreference ? 'Покупателю удобно · ' + labels[order.deliveryPreference] : 'Ждём выбора половины дня'
+                ].filter(Boolean).join(' · ');
+            }
         }
         if (delivery) {
             const fee = article.querySelector('[data-order-delivery-price]');
@@ -513,10 +528,26 @@
         form.querySelector('[value="complete"]').hidden = order.status !== 'confirmed';
         const offerButton = form.querySelector('[value="offer_schedule"]');
         const acceptBuyer = form.querySelector('[value="accept_buyer_schedule"]');
+        const dateActions = form.querySelector('[data-order-date-actions]');
         const actionStatus = form.querySelector('[data-order-action-status]');
         let submitting = false;
         offerButton.hidden = order.status !== 'pending_confirmation' || (manual && !hasOffer);
         acceptBuyer.hidden = order.scheduleOffer?.state !== 'buyer_proposed';
+        if (order.deliveryDateRequired) {
+            dateActions.hidden = !order.canOfferDeliveryDates;
+            const dateOptions = order.deliveryDateOptions;
+            form.querySelector('[value="offer_dates_today"]').hidden = !dateOptions?.dates.includes(dateOptions.today);
+            const waitingForBuyer = !order.deliveryDate || order.canOfferDeliveryDates || !order.deliveryPreference;
+            offerButton.hidden ||= waitingForBuyer;
+            acceptBuyer.hidden ||= waitingForBuyer;
+            confirm.hidden = true;
+            fulfillmentDate.value = order.deliveryDate ?? '';
+            fulfillmentDate.closest('label').hidden = fulfillmentDate.disabled = true;
+            fulfillmentTimeEnd.closest('label').hidden = fulfillmentTimeEnd.disabled = true;
+            fulfillmentTime.closest('label').hidden = fulfillmentTime.disabled = offerButton.hidden;
+            form.querySelector('[data-order-schedule-time] span').textContent = 'Точное время (Белград)';
+            form.querySelector('[data-order-delivery-hours]').hidden ||= waitingForBuyer;
+        }
         if (order.status === 'pending_confirmation') {
             const primary = !acceptBuyer.hidden ? acceptBuyer :
                 offerButton.hidden ? form.querySelector('[value="offer_delivery"]') : offerButton;
@@ -528,7 +559,7 @@
             const waiting = ['pending', 'awaiting_buyer_time'].includes(offer?.state);
             const hasNotification = Object.values(offer?.notifications ?? {}).some(state => ['pending', 'sending', 'sent', 'uncertain'].includes(state));
             const sameWindow = waiting && offer.date === fulfillmentDate.value && offer.start === fulfillmentTime.value &&
-                offer.end === fulfillmentTimeEnd.value;
+                (offer.end ?? '') === (order.deliveryDateRequired ? '' : fulfillmentTimeEnd.value);
             offerButton.disabled = sameWindow && (offer.state === 'awaiting_buyer_time' || hasNotification);
             offerButton.textContent = offerButton.disabled ? 'Ожидаем ответа покупателя' :
                 offer ? 'Предложить другое время' : 'Предложить время';
@@ -539,12 +570,15 @@
             ? 'Сохранить условия' : 'Подтвердить вручную';
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            const action = event.submitter?.value;
+            const selected = event.submitter?.value;
+            const offerDates = selected === 'offer_dates_today' || selected === 'offer_dates_tomorrow';
+            const action = offerDates ? 'offer_dates' : selected;
             if (!action || submitting) return;
             if (action === 'cancel' && !window.confirm('Отменить заказ №' + reference + '?')) return;
             if (action === 'restore_delivery' &&
                 !window.confirm('Вернуть доставку за ' + formatPrice(order.standardDeliveryFeeRsd) + '? Покупателю придёт новый итог.')) return;
             const body = { action, version: order.version };
+            if (offerDates) body.includeToday = selected === 'offer_dates_today';
             if (action === 'offer_delivery') {
                 if (!deliveryOfferRsd.value || !deliveryOfferRsd.reportValidity()) {
                     actionStatus.textContent = 'Введите стоимость доставки в RSD.';
@@ -554,14 +588,14 @@
                 body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
             }
             if (action === 'confirm' || action === 'offer_schedule') {
-                if (action === 'offer_schedule' && !fulfillmentTimeEnd.value) {
+                if (action === 'offer_schedule' && !order.deliveryDateRequired && !fulfillmentTimeEnd.value) {
                     actionStatus.textContent = 'Укажите время окончания интервала.';
                     fulfillmentTimeEnd.focus();
                     return;
                 }
-                body.fulfillmentDate = fulfillmentDate.value;
+                if (!order.deliveryDateRequired) body.fulfillmentDate = fulfillmentDate.value;
                 body.fulfillmentTime = fulfillmentTime.value;
-                if (fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
+                if (!order.deliveryDateRequired && fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
                 if (order.needsDeliveryFee) body.deliveryFeeRsd = Number(deliveryFeeRsd.value);
                 if (manual) body.deliveryAgreed = deliveryAgreed.checked;
             }
@@ -581,7 +615,9 @@
                     renderScheduleOffer(article, order.scheduleOffer);
                 }
                 if (action === 'accept_buyer_schedule') acceptBuyer.hidden = true;
-                const notice = action === 'offer_schedule' ? 'Предложение времени сохранено. Ожидаем ответа покупателя.' :
+                const notice = offerDates ? (order.telegramLinked ? 'Даты добавлены в очередь отправки в Telegram.' :
+                    'Даты доступны по ссылке на заказ. Бот отправит их после подключения.') :
+                    action === 'offer_schedule' ? 'Предложение времени сохранено. Ожидаем ответа покупателя.' :
                     action === 'accept_buyer_schedule' ? 'Время покупателя согласовано. Заказ подтверждён.' :
                     action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
                     'Заказ №' + reference + ' обновлён.';

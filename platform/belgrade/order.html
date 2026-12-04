@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Voronova Kitchen</title>
-  <link rel="stylesheet" href="shop.css?v=20261204-delivery-hours">
-  <script src="order.js?v=20261204-delivery-hours" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261204-delivery-dates">
+  <script src="order.js?v=20261204-delivery-dates" defer></script>
 </head>
 <body id="belgrade-shop">
   <div class="belgrade-order-page">
@@ -49,6 +49,7 @@
         <dl>
           <div><dt data-text="status">Статус</dt><dd data-status></dd></div>
           <div><dt data-text="fulfillment">Получение</dt><dd data-fulfillment></dd></div>
+          <div data-selected-date-row hidden><dt data-text="deliveryDate">Дата доставки</dt><dd data-selected-date></dd></div>
           <div data-scheduled hidden><dt data-text="time">Время по Белграду</dt><dd data-time></dd></div>
           <div data-buyer-scheduled hidden><dt data-text="yourTime">Ваше время по Белграду</dt><dd data-buyer-time></dd></div>
           <div data-fee-row hidden><dt data-text="delivery">Доставка</dt><dd data-fee></dd></div>
@@ -59,6 +60,10 @@
           <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
         </div>
         <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
+      </section>
+      <section class="belgrade-order-summary" data-delivery-dates aria-labelledby="delivery-dates-title" hidden>
+        <h2 id="delivery-dates-title" data-text="chooseDeliveryDate">Выберите дату доставки</h2>
+        <div class="belgrade-receipt-links" data-date-actions></div>
       </section>
       <section class="belgrade-order-summary" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
         <h2 id="delivery-preference-title" data-text="preferenceTitle">Когда вам удобнее принять доставку?</h2>

@@ -10,8 +10,12 @@
       sendCounter: 'Отправить время', back: 'Назад', yourTime: 'Ваше время по Белграду',
       buyer_proposed: 'Ваше время отправлено. Ждём подтверждения кухни.', awaitingKitchen: 'Ждём подтверждения кухни',
       invalidTime: 'Укажите будущую дату и время. Если указали интервал, окончание должно быть позже начала.',
+      invalidExactTime: 'Укажите время, которое ещё не прошло по Белграду.',
+      deliveryDate: 'Дата доставки', chooseDeliveryDate: 'Выберите дату доставки', dateUnavailable: 'Эта дата больше недоступна.',
+      exactTime: 'Время',
       deliveryHours: ({ start, end }) => `Доставка доступна с ${start} до ${end} по Белграду.`,
       preferenceTitle: 'Когда вам удобнее принять доставку?', preferenceAny: 'Любое время',
+      preferenceHalves: { first: 'Первая половина дня', second: 'Вторая половина дня' },
       preferenceSaved: 'Сохранили ваше пожелание', preferenceUnavailable: 'Мы уже начали согласовывать точное время доставки.',
       waitingForNewTime: 'Ожидает нового времени',
       conflict: 'Это предложение уже изменилось. Проверьте актуальное время.',
@@ -30,8 +34,12 @@
       sendCounter: 'Pošalji termin', back: 'Nazad', yourTime: 'Vaš termin po beogradskom vremenu',
       buyer_proposed: 'Vaš predlog je poslat. Čekamo potvrdu kuhinje.', awaitingKitchen: 'Čeka potvrdu kuhinje',
       invalidTime: 'Unesite budući datum i vreme. Kraj intervala mora biti posle početka.',
+      invalidExactTime: 'Unesite vreme koje još nije prošlo po beogradskom vremenu.',
+      deliveryDate: 'Datum dostave', chooseDeliveryDate: 'Izaberite datum dostave', dateUnavailable: 'Ovaj datum više nije dostupan.',
+      exactTime: 'Vreme',
       deliveryHours: ({ start, end }) => `Dostava od ${start} do ${end} po Beogradu.`,
       preferenceTitle: 'Kada vam više odgovara dostava?', preferenceAny: 'Bilo koje vreme',
+      preferenceHalves: { first: 'Prvi deo dana', second: 'Drugi deo dana' },
       preferenceSaved: 'Sačuvali smo vaš izbor', preferenceUnavailable: 'Već dogovaramo tačan termin dostave.',
       waitingForNewTime: 'Čeka novi termin', conflict: 'Predlog je promenjen. Proverite trenutni termin.',
       copy: 'Kopiraj link', copied: 'Link je kopiran.', telegram: 'Obaveštenja na Telegramu',
@@ -49,8 +57,12 @@
       sendCounter: 'Send proposed time', back: 'Back', yourTime: 'Your proposed time in Belgrade',
       buyer_proposed: 'Your proposed time was sent. We’re waiting for the kitchen to confirm.', awaitingKitchen: 'Awaiting kitchen confirmation',
       invalidTime: 'Enter a date and time in the future. The end time must be after the start time.',
+      invalidExactTime: 'Enter a time that is still in the future in Belgrade.',
+      deliveryDate: 'Delivery date', chooseDeliveryDate: 'Choose a delivery date', dateUnavailable: 'This date is no longer available.',
+      exactTime: 'Time',
       deliveryHours: ({ start, end }) => `Delivery is available from ${start} to ${end} Belgrade time.`,
       preferenceTitle: 'What time of day works best for delivery?', preferenceAny: 'Any time',
+      preferenceHalves: { first: 'First half of the day', second: 'Second half of the day' },
       preferenceSaved: 'We’ve saved your preference', preferenceUnavailable: 'We’ve already started arranging your exact delivery time.',
       waitingForNewTime: 'Awaiting a new time', conflict: 'The offer has changed. Check the latest time.',
       copy: 'Copy link', copied: 'Link copied.', telegram: 'Telegram updates',
@@ -72,6 +84,8 @@
   const openCounter = select('[data-counter-open]');
   const closeCounter = select('[data-counter-close]');
   const counterForm = select('.belgrade-order-counter');
+  const datesPanel = select('[data-delivery-dates]');
+  const dateActions = select('[data-date-actions]');
   const preferencePanel = select('[data-delivery-preference]');
   const preferenceActions = select('[data-preference-actions]');
   const preferenceButtons = [...preferenceActions.querySelectorAll('button')];
@@ -121,6 +135,9 @@
     select('[data-fee-row]').hidden = data.status === 'cancelled' || data.fulfillment !== 'delivery';
     select('[data-total-row]').hidden = data.status === 'cancelled';
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
+    const showDeliveryDate = data.status === 'pending_confirmation' && data.deliveryDate && !data.scheduleOffer && !data.buyerSchedule;
+    select('[data-selected-date-row]').hidden = !showDeliveryDate;
+    if (showDeliveryDate) select('[data-selected-date]').textContent = numericDate(data.deliveryDate);
     select('[data-scheduled]').hidden = !scheduled;
     if (scheduled) select('[data-time]').textContent = windowText(data.fulfillmentDate, data.fulfillmentTime, data.fulfillmentTimeEnd);
     select('[data-buyer-scheduled]').hidden = !data.buyerSchedule;
@@ -130,10 +147,14 @@
     }
     offer.hidden = !data.scheduleOffer;
     if (data.scheduleOffer) {
-      const { date, start, end, canAccept } = data.scheduleOffer;
+      const { date, start, end, canAccept, timeOnly } = data.scheduleOffer;
       select('#order-offer-title').textContent = data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
       select('[data-offer-time]').textContent = windowText(date, start, end);
       closeCounter.hidden = canAccept === false;
+      for (const field of [counterForm.elements.date, counterForm.elements.end]) {
+        field.closest('label').hidden = field.disabled = Boolean(timeOnly);
+      }
+      if (timeOnly) select('[data-text="start"]').textContent = text.exactTime;
       if (changedOffer) counterForm.reset();
       if (changedOffer || canAccept === false) showCounter(canAccept === false);
     }
@@ -143,13 +164,28 @@
       input.max = hours?.end ?? '';
     }
     if (hours) select('[data-text="counterHint"]').textContent = text.deliveryHours(hours);
+    const deliveryDates = data.deliveryDates ?? [];
+    datesPanel.hidden = !deliveryDates.length;
+    dateActions.replaceChildren(...deliveryDates.map(date => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'belgrade-order-secondary';
+      button.dataset.date = date;
+      button.textContent = numericDate(date);
+      return button;
+    }));
     const canChoosePreference = data.canChooseDeliveryPreference;
     preferencePanel.hidden = !hours || data.status !== 'pending_confirmation' || (!canChoosePreference && !data.deliveryPreference);
     preferenceActions.hidden = !canChoosePreference;
     preferenceSaved.hidden = !data.deliveryPreference;
     if (!preferencePanel.hidden) {
+      preferenceActions.querySelector('[data-preference="any"]').hidden = Boolean(data.deliveryDate);
       const labels = { first: `${hours.start}–${hours.split}`, second: `${hours.split}–${hours.end}`, any: text.preferenceAny };
-      for (const button of preferenceButtons) button.textContent = labels[button.dataset.preference];
+      for (const button of preferenceButtons) {
+        const { preference } = button.dataset;
+        button.textContent = data.deliveryDate && preference in text.preferenceHalves ?
+          text.preferenceHalves[preference] + ' · ' + labels[preference] : labels[preference];
+      }
       if (data.deliveryPreference) preferenceSaved.textContent = text.preferenceSaved + ' · ' + labels[data.deliveryPreference];
     }
     const draft = encodeURIComponent(reference);
@@ -160,7 +196,7 @@
     setLink('[data-telegram]', /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
     select('[data-email]').href = 'mailto:hello@voronova.online?subject=' + draft;
     summary.hidden = help.hidden = false;
-    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && message === 'invalidTime') ||
+    const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime'].includes(message)) ||
       (message === 'buyer_proposed' && !data.buyerSchedule);
     showMessage(clearFeedback ? '' : message);
   }
@@ -181,7 +217,7 @@
       const response = await post('');
       if (response.status === 404) {
         missing = true;
-        summary.hidden = help.hidden = offer.hidden = retry.hidden = preferencePanel.hidden = true;
+        summary.hidden = help.hidden = offer.hidden = retry.hidden = preferencePanel.hidden = datesPanel.hidden = true;
         showMessage('missing');
         return;
       }
@@ -202,6 +238,10 @@
     counterForm.hidden = !visible;
   }
 
+  function numericDate(date) {
+    return date.split('-').reverse().join('.');
+  }
+
   async function sendSchedule(counter) {
     if (loading || replying || !order?.scheduleOffer || offer.hidden) return;
     replying = true;
@@ -211,7 +251,8 @@
       const response = await post('/schedule', { version: order.scheduleOffer.version, accept: !counter, counter });
       if (response.status === 400) {
         const { error } = await response.json();
-        showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' : 'invalidTime');
+        showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' :
+          order.scheduleOffer.timeOnly ? 'invalidExactTime' : 'invalidTime');
         return;
       }
       if (response.status === 409) showMessage('conflict');
@@ -230,7 +271,7 @@
   acceptButton.addEventListener('click', () => sendSchedule());
   openCounter.addEventListener('click', () => {
     showCounter(true);
-    counterForm.elements.date.focus();
+    (order.scheduleOffer.timeOnly ? counterForm.elements.start : counterForm.elements.date).focus();
   });
   closeCounter.addEventListener('click', () => {
     showCounter(false);
@@ -240,7 +281,28 @@
   counterForm.addEventListener('submit', event => {
     event.preventDefault();
     const { date, start, end } = counterForm.elements;
-    void sendSchedule({ date: date.value, start: start.value, ...(end.value && { end: end.value }) });
+    void sendSchedule(order.scheduleOffer.timeOnly ? { start: start.value } :
+      { date: date.value, start: start.value, ...(end.value && { end: end.value }) });
+  });
+
+  dateActions.addEventListener('click', async event => {
+    const date = event.target.dataset.date;
+    if (loading || replying || !date || !order?.deliveryDates.includes(date)) return;
+    replying = true;
+    for (const button of dateActions.children) button.disabled = true;
+    try {
+      const response = await post('/delivery-date', { date, offerVersion: order.deliveryDatesVersion });
+      if (response.status === 409) showMessage('dateUnavailable');
+      else if (response.ok) showMessage('');
+      else throw new Error();
+    } catch {
+      showMessage('error');
+      return;
+    } finally {
+      replying = false;
+      for (const button of dateActions.children) button.disabled = false;
+    }
+    await refresh();
   });
 
   for (const button of preferenceButtons) {
@@ -250,7 +312,8 @@
       for (const choice of preferenceButtons) choice.disabled = true;
       let refreshOrder = false;
       try {
-        const response = await post('/delivery-preference', { preference: button.dataset.preference });
+        const response = await post('/delivery-preference', { preference: button.dataset.preference,
+          ...(order.deliveryDate && { date: order.deliveryDate }) });
         if (response.status === 409) {
           showMessage('preferenceUnavailable');
           refreshOrder = true;

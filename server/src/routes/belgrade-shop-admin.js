@@ -2,7 +2,8 @@ const { requireAdmin } = require('../middleware');
 const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
-  withinDeliveryHours, deliveryPreferenceAvailable } = require('../belgrade-schedule');
+  withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
+  openDeliveryDates, enqueueDeliveryDates } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -162,6 +163,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
       o.delivery_preference AS "deliveryPreference",
       (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
+      (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
+      (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
       (SELECT jsonb_build_object(
         'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
@@ -182,6 +185,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         AND ($3::bigint IS NULL OR id = $3)
       ORDER BY id DESC LIMIT 26`, [status ?? null, before ?? null, order ?? null]);
     const orders = result.rows.slice(0, 25);
+    const dateOptions = orders.some(order => order.deliveryDateRequired) ? await deliveryDateOptions(db) : null;
     const lines = await db.query(`SELECT order_id::text AS "orderNumber", product_id AS "productId",
       quantity, unit_price_rsd AS "unitPriceRsd", reserved_packs AS "reservedPacks", product_names AS "productNames"
       FROM belgrade_shop_order_lines WHERE order_id = ANY($1::bigint[]) ORDER BY order_id, product_id`,
@@ -195,7 +199,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
             (offer?.state === 'buyer_proposed' && !withinDeliveryHours(order.fulfillment, offer.buyerStart, offer.buyerEnd))) {
           offer.state = 'outside_hours';
         }
+        const canOfferDeliveryDates = order.deliveryDateRequired && !order.offeredDeliveryDates.includes(order.deliveryDate);
         return { ...order, needsDeliveryFee: needsDeliveryFee(order), deliveryHours: order.fulfillment === 'delivery' ? deliveryHours : null,
+          canOfferDeliveryDates, deliveryDateOptions: canOfferDeliveryDates ? dateOptions : null,
           trackingUrl: trackingUrl(trackingToken), canInviteCourier: config.buyerEnabled, items: byOrder.get(order.orderNumber) };
       }),
       next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
@@ -233,10 +239,12 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       body: {
         type: 'object', additionalProperties: false, required: ['action', 'version'],
         properties: {
-          action: { enum: ['confirm', 'cancel', 'complete', 'offer_delivery', 'waive_delivery', 'restore_delivery', 'review_address', 'offer_schedule', 'accept_buyer_schedule'] },
+          action: { enum: ['confirm', 'cancel', 'complete', 'offer_delivery', 'waive_delivery', 'restore_delivery', 'review_address',
+            'offer_dates', 'offer_schedule', 'accept_buyer_schedule'] },
           version: { type: 'integer', minimum: 1 },
           deliveryFeeRsd: { type: 'integer', minimum: 0, maximum: 100000 },
           deliveryAgreed: { const: true },
+          includeToday: booleanField,
           fulfillmentDate: scheduleDateField,
           fulfillmentTime: scheduleTimeField,
           fulfillmentTimeEnd: scheduleTimeField,
@@ -254,8 +262,10 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await client.query(`SELECT ${orderColumns}, delivery_house_key AS "deliveryHouseKey"
-        FROM belgrade_shop_orders WHERE id = $1 FOR UPDATE`, [id]);
+      const result = await client.query(`SELECT ${orderColumns}, delivery_house_key AS "deliveryHouseKey",
+          (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
+          o.delivery_preference AS "deliveryPreference", (${openDeliveryDates})::text[] AS "offeredDeliveryDates"
+        FROM belgrade_shop_orders o WHERE id = $1 FOR UPDATE`, [id]);
       const order = result.rows[0];
       const reject = async (status, error) => {
         await client.query('ROLLBACK');
@@ -269,6 +279,22 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         return { orderNumber: id, status: order.status, version: order.version };
       }
       if (order.version !== version) return await reject(409, 'ORDER_CHANGED');
+      if (action === 'offer_dates') {
+        if (!order.deliveryDateRequired || order.offeredDeliveryDates.includes(order.deliveryDate)) {
+          return await reject(409, 'DELIVERY_DATES_UNAVAILABLE');
+        }
+        const { includeToday } = request.body;
+        if (includeToday === undefined) return await reject(400, 'DELIVERY_DATES_REQUIRED');
+        const { today, dates } = await deliveryDateOptions(client);
+        if (includeToday && !dates.includes(today)) return await reject(409, 'TODAY_DELIVERY_CLOSED');
+        const offeredDates = dates.filter(date => includeToday || date !== today);
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders SET delivery_dates=$2::date[],
+            delivery_dates_version=version+1, delivery_selected_date=NULL, delivery_preference=NULL,
+            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id, offeredDates]);
+        await enqueueDeliveryDates(client, id);
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, version: updated.version, offeredDeliveryDates: offeredDates };
+      }
       if (order.deliveryHouseKey) await lockAddress(client, { house: order.deliveryHouseKey });
       if (action === 'review_address') {
         if (order.fulfillment !== 'delivery' || order.hasAddressHistory) return await reject(409, 'INVALID_STATUS');
@@ -319,6 +345,11 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       if (['offer_schedule', 'accept_buyer_schedule'].includes(action) && order.status !== 'pending_confirmation') {
         return await reject(409, 'INVALID_STATUS');
       }
+      if (order.deliveryDateRequired && action === 'confirm') return await reject(409, 'BUYER_SCHEDULE_CONFIRMATION_REQUIRED');
+      if (order.deliveryDateRequired && ['offer_schedule', 'accept_buyer_schedule'].includes(action) &&
+          (!order.offeredDeliveryDates.includes(order.deliveryDate) || !order.deliveryPreference)) {
+        return await reject(409, 'DELIVERY_DATE_AND_PREFERENCE_REQUIRED');
+      }
       if (['confirm', 'complete', 'offer_schedule', 'accept_buyer_schedule'].includes(action) &&
           !await productsAllowFulfillment(client, id, order.fulfillment)) {
         return await reject(409, 'PRODUCT_FULFILLMENT_UNAVAILABLE');
@@ -340,13 +371,19 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         timeEnd = proposal.buyer_time_end;
         fee = proposal.delivery_fee_rsd;
         recordAgreement = proposal.record_delivery_agreement;
+        if (order.deliveryDateRequired && date !== order.deliveryDate) return await reject(409, 'DELIVERY_DATE_CHANGED');
         if (!withinDeliveryHours(order.fulfillment, time, timeEnd)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
         if (!await scheduleIsUpcoming(client, date, time)) return await reject(400, 'SCHEDULE_IN_PAST');
         await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_accepted'
           WHERE order_id=$1 AND order_version=$2-1`, [id, version]);
       } else if (setsSchedule) {
-        if (!validDate(fulfillmentDate) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
-        if ((action === 'offer_schedule' && !fulfillmentTimeEnd) ||
+        if (order.deliveryDateRequired && fulfillmentDate && fulfillmentDate !== order.deliveryDate) {
+          return await reject(409, 'DELIVERY_DATE_CHANGED');
+        }
+        date = order.deliveryDateRequired ? order.deliveryDate : fulfillmentDate;
+        if (!validDate(date) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
+        if (order.deliveryDateRequired && fulfillmentTimeEnd) return await reject(400, 'SCHEDULE_SINGLE_TIME_REQUIRED');
+        if ((action === 'offer_schedule' && !order.deliveryDateRequired && !fulfillmentTimeEnd) ||
             (fulfillmentTimeEnd && fulfillmentTimeEnd <= fulfillmentTime)) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         if (!withinDeliveryHours(order.fulfillment, fulfillmentTime, fulfillmentTimeEnd)) {
           return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
@@ -359,7 +396,6 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           if (deliveryAgreed !== true) return await reject(400, 'DELIVERY_AGREEMENT_REQUIRED');
           fee = order.deliveryOfferRsd;
         } else fee = manualFee ? deliveryFeeRsd : order.deliveryFeeRsd ?? 0;
-        date = fulfillmentDate;
         time = fulfillmentTime;
         timeEnd = fulfillmentTimeEnd ?? null;
       }
@@ -368,8 +404,10 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id]);
         await client.query(`INSERT INTO belgrade_shop_schedule_offers
-          (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd, record_delivery_agreement)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement]);
+          (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd,
+           record_delivery_agreement, time_only)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
+          order.deliveryDateRequired]);
         const channels = config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email'];
         await enqueueScheduleOffer(client, id, channels);
         await client.query('COMMIT');
