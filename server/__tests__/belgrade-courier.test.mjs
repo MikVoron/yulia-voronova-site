@@ -623,7 +623,6 @@ it('relays only fresh live locations to the selected order and stops after compl
   await assign(other);
   const olderUpdate = updateId;
   expect((await button(401, 'track', row.id)).json().show_alert).toBe(true);
-  expect((await button(401, 'track', other.id)).json().text).toContain('другого заказа');
   await point(402);
   await point(401, { update: olderUpdate });
   await point(401, { period: 0 });
@@ -647,6 +646,57 @@ it('relays only fresh live locations to the selected order and stops after compl
   expect(send).toHaveBeenCalledTimes(3);
   expect(send).toHaveBeenLastCalledWith('stopMessageLiveLocation', { chat_id: '301', message_id: 100 });
   expect((await button(401, 'track', other.id)).json().show_alert).toBe(true);
+});
+
+it('switches to the next order even when Telegram never delivered a stop update for the previous map', async () => {
+  const previous = await order({ chat: 301 });
+  const next = await order({ chat: 302 });
+  await assign(previous);
+  await assign(next);
+  await button(401, 'track', previous.id);
+  const previousTrackingUpdate = updateId;
+  await point(401, { messageId: 10, period: 2147483647 });
+
+  expect((await button(401, 'track', next.id, 402)).json().text).toContain('недоступен');
+  expect((await button(401, 'track', next.id)).json().text).toContain('Начните новую трансляцию');
+  expect((await query(`SELECT order_id::text FROM belgrade_shop_couriers
+    WHERE courier_chat_id=401 AND tracking_requested_at IS NOT NULL`)).rows).toEqual([{ order_id: String(next.id) }]);
+
+  const stale = await hook({ update_id: previousTrackingUpdate, callback_query: {
+    id: 'old-track', from: { id: 401 }, message: { chat: chat(401) }, data: 'bgcourier:track:' + previous.id
+  } });
+  expect(stale.json().text).toContain('более новая команда');
+  await point(401, { edited: true, messageId: 10, period: 0 });
+  await point(401, { edited: true, messageId: 10 });
+  expect(send).toHaveBeenCalledTimes(1);
+
+  send.mockRejectedValueOnce(new Error('Telegram temporarily unavailable'));
+  await closeCourierTracking(db, send);
+  const relayed = (await point(401, { messageId: 11 })).json();
+  expect(relayed.text).toContain(next.public_code);
+  await point(401, { edited: true, messageId: 10 });
+  await closeCourierTracking(db, send);
+  expect(send.mock.calls).toEqual([
+    ['sendLocation', expect.objectContaining({ chat_id: '301', live_period: 3600 })],
+    ['stopMessageLiveLocation', { chat_id: '301', message_id: 100 }],
+    ['sendLocation', expect.objectContaining({ chat_id: '302' })],
+    ['stopMessageLiveLocation', { chat_id: '301', message_id: 100 }]
+  ]);
+});
+
+it('restarts a live map for the same order after a native stop with no webhook update', async () => {
+  const delivery = await order();
+  await assign(delivery);
+  await button(401, 'track', delivery.id);
+  await point(401, { messageId: 10 });
+  expect((await button(401, 'track', delivery.id)).json().text).toContain('Начните новую трансляцию');
+  await point(401, { edited: true, messageId: 10, period: 0 });
+  expect((await point(401, { messageId: 11 })).json().text).toContain('Покупатель видит вашу геопозицию');
+  expect(send.mock.calls).toEqual([
+    ['sendLocation', expect.objectContaining({ chat_id: '301' })],
+    ['stopMessageLiveLocation', { chat_id: '301', message_id: 100 }],
+    ['sendLocation', expect.objectContaining({ chat_id: '301' })]
+  ]);
 });
 
 it('keeps courier location feedback separate from a completed purchase in the same Telegram chat', async () => {
