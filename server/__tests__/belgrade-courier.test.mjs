@@ -172,7 +172,9 @@ it('negotiates several Telegram time offers and closes the buttons with the reco
     id: 'schedule-click', from: { id: from, language_code: 'ru' }, message: { chat: chat(301), message_id: messageId },
     data: `bgtime:${action}:${guest.id}:${version}`
   } });
-  const respond = (text, prompt, from = 301) => hook({ message: incoming(from, { text, reply_to_message: { message_id: prompt } }) });
+  const respond = (text, prompt, from = 301, edited = false) => hook({ [edited ? 'edited_message' : 'message']: incoming(from, {
+    text, message_id: 200, ...(prompt && { reply_to_message: { message_id: prompt } })
+  }) });
   const deliver = vi.fn();
   const dispatch = createDispatcher({ database: db, channels: ['buyer_telegram', 'admin_telegram'], sendTelegram: deliver, adminChat: config.adminChat });
 
@@ -202,8 +204,14 @@ it('negotiates several Telegram time offers and closes the buttons with the reco
   expect(send.mock.calls.filter(([method]) => method === 'sendMessage')).toHaveLength(1);
   expect((await card()).scheduleOffer.state).toBe('awaiting_buyer_time');
   expect((await respond('15.06.2099 14:30', 100, 302)).json()).toEqual({ ok: true });
-  expect((await respond('31.06.2099 14:30', 100)).json().text).toContain('Укажите будущую дату и время');
-  expect((await respond('15.06.2099 14:30–16:00', 100)).json().text).toBe('Ваше время отправлено. Ждём подтверждения кухни.');
+  expect((await respond('15.06.2099 14,30', 100)).json().text).toContain('Не удалось прочитать дату или время');
+  expect((await respond('31.06.2099 14:30', 100)).json().text).toContain('Такой даты нет в календаре');
+  expect((await respond('15.06.2099 16.00-14.30', 100)).json().text).toContain('Конец интервала должен быть позже начала');
+  expect((await respond('15.06.2000 14.30-16.00', 100)).json().text).toContain('Это время уже прошло по Белграду');
+  expect((await respond('15.06.2099 14.30-16.00', 110)).json()).toMatchObject({
+    method: 'sendMessage', text: 'Спасибо, получили ваше время! Сейчас всё проверим и ответим здесь.',
+    reply_parameters: { message_id: 200 }
+  });
   await respond('15.06.2099 14:30–16:00', 100);
   expect((await card()).scheduleOffer).toMatchObject({ state: 'buyer_proposed', buyerDate: '2099-06-15', buyerStart: '14:30', buyerEnd: '16:00' });
   await dispatch();
@@ -214,7 +222,8 @@ it('negotiates several Telegram time offers and closes the buttons with the reco
   expect((await respond('15.06.2099 15:30', 100)).json().text).toBe('Это предложение больше недоступно.');
   send.mockResolvedValueOnce({ message_id: 101 });
   await click(second.version, 'no', 11);
-  await respond('15.06.2099 16:00', 101);
+  expect((await respond('15.06.2099 16:00', null, 301, true)).json().text).toContain('Спасибо, получили ваше время!');
+  expect((await card()).scheduleOffer).toMatchObject({ state: 'buyer_proposed', buyerStart: '16:00' });
   const third = (await propose(second.version + 1, '17:00')).json();
   expect((await click(third.version, 'yes', 12)).json().text).toBe('Спасибо! Время согласовано, заказ подтверждён.');
   expect(send).toHaveBeenLastCalledWith('editMessageText', {

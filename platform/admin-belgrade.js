@@ -224,7 +224,11 @@
         const reference = order.publicCode ?? order.orderNumber;
         const manual = order.deliveryFeeSource === 'manual' && order.status === 'pending_confirmation';
         const hasOffer = manual && Number.isInteger(order.deliveryOfferRsd);
-        const orderStatus = manual ? (hasOffer ? 'Ожидает согласия на доставку' : 'Нужно рассчитать доставку') : statuses[order.status];
+        const scheduleStatus = order.status === 'pending_confirmation' && {
+            pending: 'Ожидаем ответа покупателя', awaiting_buyer_time: 'Ждём время от покупателя',
+            buyer_proposed: 'Покупатель предложил новое время'
+        }[order.scheduleOffer?.state];
+        const orderStatus = scheduleStatus || (manual ? (hasOffer ? 'Ожидает согласия на доставку' : 'Нужно рассчитать доставку') : statuses[order.status]);
         const title = article.querySelector('[data-order-title]');
         title.textContent = '№' + reference + ' · ' + orderStatus;
         if (order.status === 'pending_confirmation') {

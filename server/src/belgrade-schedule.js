@@ -1,8 +1,8 @@
 const { lockAddress } = require('./belgrade-promotion');
 
 const scheduleDateField = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' };
-const scheduleTimePattern = '(?:[01][0-9]|2[0-3]):[0-5][0-9]';
-const scheduleTimeField = { type: 'string', pattern: '^' + scheduleTimePattern + '$' };
+const scheduleTimePattern = (separator = ':') => '(?:[01][0-9]|2[0-3])' + separator + '[0-5][0-9]';
+const scheduleTimeField = { type: 'string', pattern: '^' + scheduleTimePattern() + '$' };
 const validTime = new RegExp(scheduleTimeField.pattern);
 
 function validDate(date) {
@@ -64,8 +64,11 @@ async function respondToSchedule(client, {
 
   if (counter) {
     const { date, start, end } = counter;
-    if (!validDate(date) || !validTime.test(start) || (end && (!validTime.test(end) || end <= start)) ||
-        !await scheduleIsUpcoming(client, date, start)) return { outcome: 'invalid_time', locale, found: true };
+    const invalid = reason => ({ outcome: 'invalid_time', reason, locale, found: true });
+    if (!date || !validTime.test(start) || (end && !validTime.test(end))) return invalid('format');
+    if (!validDate(date)) return invalid('date');
+    if (end && end <= start) return invalid('window');
+    if (!await scheduleIsUpcoming(client, date, start)) return invalid('past');
     await client.query('UPDATE belgrade_shop_orders SET version=version+1, updated_at=now() WHERE id=$1', [id]);
     await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_proposed', buyer_date=$3, buyer_time=$4, buyer_time_end=$5
       WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, date, start, end ?? null]);

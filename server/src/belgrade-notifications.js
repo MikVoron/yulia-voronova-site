@@ -14,16 +14,21 @@ const copy = {
     schedule: 'Дата и время получения (Белград)', pickup: 'Самовывоз', delivery: 'Доставка',
     scheduleQuestion: 'Подходит ли вам это время получения?',
     scheduleYes: 'Подходит', scheduleNo: 'Предложить другое время',
-    schedulePrompt: 'Укажите дату и время по Белграду в формате ДД.ММ.ГГГГ ЧЧ:ММ. Можно указать интервал через тире, например 15:30–17:00.',
+    schedulePrompt: 'Укажите дату в формате ДД.ММ.ГГГГ и время по Белграду. Например, 18:00 или 18.00–19.00.',
     scheduleRetry: 'Отправьте исправленное время ответом на исходный запрос.',
+    scheduleChooseOrder: 'У вас несколько заказов на согласовании. Ответьте на сообщение, в котором мы попросили время для нужного заказа.',
+    scheduleAlreadyProposed: 'Мы уже получили ваше предыдущее предложение. Проверим его и ответим здесь.',
     scheduleZone: 'по Белграду',
+    scheduleErrors: {
+      format: 'Не удалось прочитать дату или время.', date: 'Такой даты нет в календаре.',
+      window: 'Конец интервала должен быть позже начала.', past: 'Это время уже прошло по Белграду. Укажите более позднее время.'
+    },
     scheduleResults: {
       accepted: 'Спасибо! Время согласовано, заказ подтверждён.',
       declined: 'Вы уже запросили другое время.',
       awaiting_buyer_time: 'Вы выбрали «Предложить другое время».',
-      buyer_proposed: 'Ваше время отправлено. Ждём подтверждения кухни.',
+      buyer_proposed: 'Спасибо, получили ваше время! Сейчас всё проверим и ответим здесь.',
       buyer_accepted: 'Предложенное вами время согласовано, заказ подтверждён.',
-      invalid_time: 'Укажите будущую дату и время. Если указываете интервал, время окончания должно быть позже начала.',
       unavailable: 'Это предложение больше недоступно.'
     },
     telegramClosing: {
@@ -43,16 +48,21 @@ const copy = {
     schedule: 'Datum i vreme preuzimanja (Beograd)', pickup: 'Lično preuzimanje', delivery: 'Dostava',
     scheduleQuestion: 'Da li vam odgovara ovaj termin?',
     scheduleYes: 'Odgovara mi', scheduleNo: 'Predloži drugi termin',
-    schedulePrompt: 'Unesite datum i vreme po Beogradu u formatu DD.MM.GGGG ČČ:MM. Možete uneti i interval, na primer 15:30–17:00.',
+    schedulePrompt: 'Unesite datum u formatu DD.MM.GGGG i vreme po Beogradu, na primer 18:00 ili 18.00–19.00.',
     scheduleRetry: 'Pošaljite ispravljeni termin kao odgovor na prvobitnu poruku.',
+    scheduleChooseOrder: 'Imate više porudžbina za koje dogovaramo termin. Odgovorite na poruku za željenu porudžbinu.',
+    scheduleAlreadyProposed: 'Već smo primili vaš prethodni predlog. Proverićemo ga i javiti vam se ovde.',
     scheduleZone: 'po Beogradu',
+    scheduleErrors: {
+      format: 'Nismo mogli da pročitamo datum ili vreme.', date: 'Taj datum ne postoji u kalendaru.',
+      window: 'Kraj intervala mora biti posle početka.', past: 'To vreme je već prošlo po Beogradu. Unesite kasniji termin.'
+    },
     scheduleResults: {
       accepted: 'Hvala! Termin je dogovoren i porudžbina je potvrđena.',
       declined: 'Već ste zatražili drugi termin.',
       awaiting_buyer_time: 'Izabrali ste da predložite drugi termin.',
-      buyer_proposed: 'Vaš predlog je poslat. Čekamo potvrdu kuhinje.',
+      buyer_proposed: 'Hvala, primili smo vaš predlog! Proverićemo da li nam termin odgovara i javiti vam se ovde.',
       buyer_accepted: 'Vaš termin je prihvaćen i porudžbina je potvrđena.',
-      invalid_time: 'Unesite budući datum i vreme. Ako predlažete interval, kraj mora biti posle početka.',
       unavailable: 'Ovaj termin više nije dostupan.'
     },
     telegramClosing: {
@@ -72,16 +82,21 @@ const copy = {
     schedule: 'Collection or delivery time (Belgrade)', pickup: 'Pickup', delivery: 'Delivery',
     scheduleQuestion: 'Does this time work for you?',
     scheduleYes: 'Works for me', scheduleNo: 'Suggest another time',
-    schedulePrompt: 'Enter a date and time in Belgrade time using DD.MM.YYYY HH:MM. You can also enter a time range, for example 15:30–17:00.',
+    schedulePrompt: 'Enter the date as DD.MM.YYYY, followed by the time in Belgrade, for example 18:00 or 18.00–19.00.',
     scheduleRetry: 'Reply to the original prompt with the corrected time.',
+    scheduleChooseOrder: 'You have more than one order awaiting a time. Reply to the message asking for a time for the order you want.',
+    scheduleAlreadyProposed: 'We already received your earlier suggestion. We’ll check it and get back to you here.',
     scheduleZone: 'Belgrade time',
+    scheduleErrors: {
+      format: 'We couldn’t read the date or time.', date: 'That date doesn’t exist on the calendar.',
+      window: 'The time range must end after it starts.', past: 'That time has already passed in Belgrade. Enter a later time.'
+    },
     scheduleResults: {
       accepted: 'Thank you! The time is agreed and your order is confirmed.',
       declined: 'You already requested a different time.',
       awaiting_buyer_time: 'You chose to suggest another time.',
-      buyer_proposed: 'Your proposed time was sent. We’re waiting for the kitchen to confirm.',
+      buyer_proposed: 'Thanks, we got your suggested time! We’ll check whether it works and get back to you here.',
       buyer_accepted: 'Your proposed time was accepted and your order is confirmed.',
-      invalid_time: 'Enter a date and time in the future. If you enter a time window, the end must be after the start.',
       unavailable: 'This offer is no longer available.'
     },
     telegramClosing: {
@@ -161,11 +176,13 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
     const courierResult = await handleCourierUpdate(db, request.body, send, enqueueHandover);
     if (courierResult) return courierResult;
     if (request.body?.callback_query) return scheduleCallback(db, request.body.callback_query, send);
-    const message = request.body?.message;
+    const edited = !request.body?.message && Boolean(request.body?.edited_message);
+    const message = request.body?.message ?? request.body?.edited_message;
     if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.chat.id) || message.chat.id <= 0 ||
         message.from?.id !== message.chat.id || typeof message.text !== 'string') return { ok: true };
 
     const chatId = String(message.chat.id);
+    if (edited) return scheduleReply(db, chatId, message);
     if (message.text.trim() === '/stop') {
       await db.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = NULL, telegram_username = NULL
         WHERE telegram_chat_id = $1`, [chatId]);
@@ -235,22 +252,40 @@ async function scheduleCallback(db, callback, send) {
     text: copy[result.locale ?? fallback].scheduleResults[result.outcome] };
 }
 
-const replyTime = new RegExp('^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(' + scheduleTimePattern +
-  ')(?:\\s*[-–—]\\s*(' + scheduleTimePattern + '))?$');
+const telegramTimePattern = scheduleTimePattern('[:.]');
+const replyTime = new RegExp('^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(' + telegramTimePattern +
+  ')(?:\\s*[-–—]\\s*(' + telegramTimePattern + '))?$');
 
 async function scheduleReply(db, chatId, message) {
-  const promptMessageId = message.reply_to_message?.message_id;
-  if (!Number.isSafeInteger(promptMessageId) || promptMessageId <= 0) return { ok: true };
-  const match = replyTime.exec(message.text.trim());
-  const counter = match ? { date: `${match[3]}-${match[2]}-${match[1]}`, start: match[4], end: match[5] } : {};
-  const result = await recordTelegramSchedule(db, { chatId, promptMessageId, counter });
-  if (!result.found) return { ok: true };
+  let promptMessageId = message.reply_to_message?.message_id;
+  const value = message.text.trim();
+  const match = replyTime.exec(value);
+  const counter = match ? {
+    date: `${match[3]}-${match[2]}-${match[1]}`, start: match[4].replace('.', ':'), end: match[5]?.replace('.', ':')
+  } : {};
+  let result = Number.isSafeInteger(promptMessageId) && promptMessageId > 0
+    ? await recordTelegramSchedule(db, { chatId, promptMessageId, counter }) : null;
+  if (!result?.found) {
+    if (!/^\d{1,2}\.\d{1,2}\./.test(value) || !Number.isSafeInteger(message.message_id) || message.message_id <= 0) return { ok: true };
+    const { rows: prompts } = await db.query(`SELECT s.telegram_prompt_message_id, o.locale
+      FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND s.order_version=o.version
+      WHERE o.telegram_chat_id=$1 AND o.status='pending_confirmation' AND s.state='pending'
+        AND s.telegram_prompt_message_id < $2 LIMIT 2`, [chatId, message.message_id]);
+    if (!prompts.length) return { ok: true };
+    if (prompts.length > 1) return { method: 'sendMessage', chat_id: chatId, text: copy[prompts[0].locale].scheduleChooseOrder };
+    promptMessageId = prompts[0].telegram_prompt_message_id;
+    result = await recordTelegramSchedule(db, { chatId, promptMessageId, counter });
+    if (!result.found) return { ok: true };
+  }
   const text = copy[result.locale];
+  const feedback = result.outcome === 'buyer_proposed' && !result.sameCounter
+    ? text.scheduleAlreadyProposed : text.scheduleResults[result.outcome];
   return { method: 'sendMessage', chat_id: chatId,
     text: result.outcome === 'invalid_time'
-      ? [text.scheduleResults.invalid_time, text.schedulePrompt, text.scheduleRetry].join('\n\n')
-      : text.scheduleResults[result.outcome],
-    reply_parameters: { message_id: promptMessageId, allow_sending_without_reply: true } };
+      ? [text.scheduleErrors[result.reason], ...(result.reason === 'format' ? [text.schedulePrompt] : []), text.scheduleRetry].join('\n\n')
+      : feedback,
+    reply_parameters: { message_id: result.outcome === 'invalid_time' ? Number(promptMessageId) : message.message_id ?? Number(promptMessageId),
+      allow_sending_without_reply: true } };
 }
 
 async function recordTelegramSchedule(db, response) {
