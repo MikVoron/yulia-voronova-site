@@ -144,9 +144,11 @@ body { margin: 0; }
   width: min(660px, calc(100% - 24px)); max-height: calc(100dvh - var(--cart-top) - 12px); padding: 0; overflow: hidden;
   border: 1px solid var(--shop-border); border-radius: 10px; background: var(--shop-paper); color: var(--shop-ink);
 }
-#belgrade-shop .belgrade-cart-dialog:has([data-cart-step="2"]:not([hidden]) .belgrade-zoned-address:not([hidden])) {
-  --cart-top: max(12px, calc((100dvh - 760px) / 2));
-  margin-block: var(--cart-top) auto;
+@media (min-width: 768px) and (pointer: fine) {
+  #belgrade-shop .belgrade-cart-dialog:has([data-cart-step="2"]:not([hidden]) .belgrade-zoned-address:not([hidden])) {
+    --cart-top: max(12px, calc((100dvh - 760px) / 2));
+    margin-block: var(--cart-top) auto;
+  }
 }
 #belgrade-shop .belgrade-cart-frame {
   --cart-padding: clamp(12px, 4vw, 24px);
@@ -221,11 +223,17 @@ body { margin: 0; }
 #belgrade-shop .belgrade-checkout .belgrade-zoned-address label:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); }
 #belgrade-shop .belgrade-street-line { display: grid; grid-template-columns: minmax(0, 3fr) minmax(4rem, 1fr); gap: 8px; }
 #belgrade-shop .belgrade-address-suggestions {
-  position: fixed; z-index: 1;
-  margin: 0; padding: 3px; list-style: none; max-height: min(150px, var(--suggestions-space, 150px));
+  margin: 4px 0 0; padding: 3px; list-style: none; max-height: 112px;
   overflow-y: auto; overscroll-behavior-y: contain;
   border: 1px solid var(--shop-border); border-radius: 6px; background: var(--shop-paper);
-  box-shadow: 0 4px 12px rgba(20, 14, 9, .16);
+}
+@media (min-width: 768px) and (pointer: fine) {
+  #belgrade-shop .belgrade-address-suggestions {
+    position: fixed; z-index: 1; margin: 0;
+    top: var(--suggestions-top); left: var(--suggestions-left); width: var(--suggestions-width);
+    visibility: var(--suggestions-visibility, visible); max-height: min(150px, var(--suggestions-space, 150px));
+    box-shadow: 0 4px 12px rgba(20, 14, 9, .16);
+  }
 }
 #belgrade-shop .belgrade-address-suggestions button {
   display: block; width: 100%; min-height: 36px; padding: 5px 8px; border: 0; border-radius: 4px;
@@ -314,6 +322,30 @@ body { margin: 0; }
   #belgrade-shop .belgrade-cart-breakdown p:not([hidden]) { font-size: 16px; }
   #belgrade-shop .belgrade-cart-breakdown p.belgrade-cart-total-row:not([hidden]) { font-size: 18px; }
   #belgrade-shop .belgrade-cart-dialog :is(.belgrade-checkout-submit, .belgrade-checkout-back) { font-size: 15px; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
+  #belgrade-shop .belgrade-cart-dialog {
+    --cart-height: calc(var(--cart-viewport-height, 100dvh) - 24px);
+    position: fixed; inset-block: var(--cart-viewport-top, 0px) auto; inset-inline: 0;
+    max-width: none; max-height: var(--cart-height); margin-block: 12px 0;
+  }
+  #belgrade-shop .belgrade-cart-frame {
+    max-height: calc(var(--cart-height) - 2px);
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
+    scroll-padding-block: 68px 8px;
+  }
+  #belgrade-shop .belgrade-cart-heading {
+    position: sticky; z-index: 2; inset-block-start: 0; flex: none; background: var(--shop-paper);
+  }
+  #belgrade-shop .belgrade-cart-scroll { flex: none; overflow: visible; }
+  #belgrade-shop .belgrade-cart-navigation { flex-wrap: wrap; }
+  #belgrade-shop .belgrade-checkout fieldset { min-width: 0; }
+  /* iOS zooms focused form controls with smaller text. */
+  #belgrade-shop .belgrade-checkout :is(input:not([type="radio"]):not([type="checkbox"]), textarea, select),
+  #belgrade-shop .belgrade-copy-fallback {
+    width: 100%; min-width: 0; font-size: 16px;
+  }
 }
 #belgrade-shop .belgrade-price { font-size: 17px; font-weight: 700; white-space: nowrap; }
 @media (min-width: 511px) and (max-width: 590px), (min-width: 761px) and (max-width: 860px) {
@@ -512,22 +544,12 @@ body { margin: 0; }
   #belgrade-shop .reference-pitch { padding-block: 23px 18px; }
   #belgrade-shop .reference-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #belgrade-shop .reference-benefits li { max-width: none; align-content: start; }
-  #belgrade-shop .reference-photo {
-    --portrait-top-strip: 0.65cqw;
-    min-height: 0; margin-inline: -28px;
-    margin-block-start: calc(var(--portrait-top-strip) * 12);
-  }
-  #belgrade-shop .reference-photo::before {
-    /* Reflect the top edge above the photo and overlap it to cover the seam. */
-    inset: 2px 0 auto; width: auto; height: var(--portrait-top-strip);
-    background-position: center top; background-size: 100% auto;
-    mask-image: linear-gradient(to bottom, #000 0%, #000f 8%, #000c 36%, #0004 70%, transparent 100%);
-    mask-composite: add;
-    transform: scaleY(-12); transform-origin: center top;
-  }
+  #belgrade-shop .reference-photo { min-height: 0; margin-inline: -28px; }
+  #belgrade-shop .reference-photo::before { content: none; }
   #belgrade-shop .reference-photo img {
     position: static; width: 100%; height: auto; aspect-ratio: 1 / 1.15;
-    mask-image: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 min(2vw, 10px));
+    mask-image: linear-gradient(to bottom, transparent, #000 min(2vw, 10px));
   }
   #belgrade-shop .reference-bio { padding: 15px; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: minmax(0,1fr); gap: 16px; overflow-wrap: anywhere; }

@@ -718,6 +718,10 @@
     const open = root.querySelector('.belgrade-cart-open');
     const count = open.querySelector('.belgrade-cart-count');
     const dialog = root.querySelector('.belgrade-cart-dialog');
+    const frame = dialog.querySelector('.belgrade-cart-frame');
+    const cartHeading = dialog.querySelector('.belgrade-cart-heading');
+    const mobileCheckout = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const visualViewport = window.visualViewport;
     const empty = dialog.querySelector('.belgrade-cart-empty');
     const items = dialog.querySelector('.belgrade-cart-items');
     const scroll = dialog.querySelector('.belgrade-cart-scroll');
@@ -819,15 +823,49 @@
     }
 
     function positionSuggestions() {
-      if (!suggestionField || suggestionList.hidden) return;
+      if (mobileCheckout.matches || !suggestionField || suggestionList.hidden) return;
       const field = suggestionField.getBoundingClientRect();
       const viewport = scroll.getBoundingClientRect();
       const available = dialog.getBoundingClientRect().bottom - field.bottom;
-      suggestionList.style.top = `${field.bottom}px`;
-      suggestionList.style.left = `${field.left}px`;
-      suggestionList.style.width = `${field.width}px`;
+      suggestionList.style.setProperty('--suggestions-top', `${field.bottom}px`);
+      suggestionList.style.setProperty('--suggestions-left', `${field.left}px`);
+      suggestionList.style.setProperty('--suggestions-width', `${field.width}px`);
       suggestionList.style.setProperty('--suggestions-space', `${Math.max(0, Math.floor(available))}px`);
-      suggestionList.style.visibility = field.bottom <= viewport.top || field.top >= viewport.bottom ? 'hidden' : '';
+      suggestionList.style.setProperty('--suggestions-visibility',
+        field.bottom <= viewport.top || field.top >= viewport.bottom ? 'hidden' : 'visible');
+    }
+
+    function syncCartViewport() {
+      if (!dialog.open || !mobileCheckout.matches || !visualViewport) return;
+      // Leave pinch zoom to the browser. At normal scale, fit above the keyboard.
+      if (visualViewport.scale !== 1) {
+        dialog.style.removeProperty('--cart-viewport-height');
+        dialog.style.removeProperty('--cart-viewport-top');
+        return;
+      }
+      dialog.style.setProperty('--cart-viewport-height', `${visualViewport.height}px`);
+      dialog.style.setProperty('--cart-viewport-top', `${Math.max(0, visualViewport.offsetTop)}px`);
+    }
+
+    function revealActiveField() {
+      const field = document.activeElement;
+      if (!dialog.open || !mobileCheckout.matches || (visualViewport && visualViewport.scale !== 1) ||
+          !checkout.contains(field) || !field.matches('input, textarea, select')) return;
+      const bounds = field.getBoundingClientRect();
+      const top = cartHeading.getBoundingClientRect().bottom + 8;
+      const bottom = frame.getBoundingClientRect().bottom - 8;
+      const firstSuggestion = field === suggestionField && !suggestionList.hidden
+        ? suggestionList.querySelector('button')
+        : null;
+      const contentBottom = Math.min(firstSuggestion?.getBoundingClientRect().bottom ?? bounds.bottom,
+        bounds.top + Math.max(bounds.height, bottom - top));
+      if (bounds.top < top) frame.scrollTop -= top - bounds.top;
+      else if (contentBottom > bottom) frame.scrollTop += contentBottom - bottom;
+    }
+
+    function showCart() {
+      dialog.showModal();
+      syncCartViewport();
     }
 
     function suggestFor(target) {
@@ -875,6 +913,7 @@
           suggestionList.hidden = false;
           suggestionList.scrollTop = 0;
           positionSuggestions();
+          revealActiveField();
         } catch {
           // The checkout still accepts a typed address when suggestions are unavailable.
         }
@@ -913,6 +952,7 @@
       step = value;
       render();
       scroll.scrollTop = 0;
+      frame.scrollTop = 0;
       stepPanels[step - 1].querySelector('h3').focus({ preventScroll: true });
     }
 
@@ -1207,6 +1247,11 @@
     });
     scroll.addEventListener('scroll', positionSuggestions);
     window.addEventListener('resize', positionSuggestions);
+    visualViewport?.addEventListener('scroll', syncCartViewport);
+    visualViewport?.addEventListener('resize', () => {
+      syncCartViewport();
+      revealActiveField();
+    });
     dialog.addEventListener('close', clearSuggestions);
     retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
     checkout.addEventListener('change', render);
@@ -1318,12 +1363,12 @@
 
     cart.hidden = true;
     open.hidden = false;
-    open.addEventListener('click', () => dialog.showModal());
+    open.addEventListener('click', showCart);
     for (const [id, product] of catalogue) {
       product.button.addEventListener('click', () => {
         step = 1;
         change(id, 1, false);
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) showCart();
       });
     }
     render();
