@@ -65,7 +65,8 @@
       "chickenTemperature": "Температура в центре готовой котлеты должна быть не ниже 74 °C.",
       "storage": "Удобно хранить",
       "cook": "Легко приготовить",
-      "recipes": "Смотреть рецепты",
+      "viewMenu": "Смотреть меню",
+      "startingPrice": "от {price} за упаковку",
       "cart": "Корзина",
       "closeCart": "Закрыть",
       "stepItems": "Состав заказа",
@@ -235,7 +236,8 @@
       "chickenTemperature": "Temperatura u sredini pečene pljeskavice mora da dostigne najmanje 74 °C.",
       "storage": "Lako se čuvaju",
       "cook": "Lako se pripremaju",
-      "recipes": "Pogledajte recepte",
+      "viewMenu": "Pogledajte ponudu",
+      "startingPrice": "od {price} po pakovanju",
       "cart": "Korpa",
       "closeCart": "Zatvori",
       "stepItems": "Sadržaj porudžbine",
@@ -399,7 +401,8 @@
       "chickenTemperature": "The centre of each patty should reach at least 74 °C.",
       "storage": "Easy to store",
       "cook": "Easy to cook",
-      "recipes": "Browse recipes",
+      "viewMenu": "View menu",
+      "startingPrice": "from {price} per pack",
       "cart": "Cart",
       "closeCart": "Close",
       "stepItems": "Order items",
@@ -629,7 +632,6 @@
     document.documentElement.lang = language;
     document.title = text.seoTitle;
     root.querySelector('.belgrade-languages').setAttribute('aria-label', text.language);
-    root.querySelector('[data-platform-label]').setAttribute('aria-label', text.platform);
     root.querySelector('[data-photo-alt]').alt = text.author;
     accessibleLabels.forEach(element => {
       element.setAttribute('aria-label', text[element.dataset.accessible]);
@@ -690,6 +692,7 @@
     let orderingOpen = false;
     let catalogUnavailable = false;
     const orderingStatus = root.querySelector('[data-ordering-status]');
+    const startingPriceLabel = root.querySelector('[data-starting-price]');
     let catalogueVersion = 0;
     let step = 1;
     let submitting = false;
@@ -938,10 +941,12 @@
         if (orderingStatus.textContent !== orderingLabel) orderingStatus.textContent = orderingLabel;
       }
       const formatPrice = value => money.format(value) + ' RSD';
+      let startingPrice = Infinity;
       let subtotal = 0;
       let units = 0;
       const rows = document.createDocumentFragment();
       for (const product of catalogue.values()) {
+        if (!product.card.hidden) startingPrice = Math.min(startingPrice, product.price);
         product.button.disabled = !product.orderable || submitting;
         if (endpoint) {
           product.priceElement.textContent = formatPrice(product.price);
@@ -966,6 +971,10 @@
           product.availability.dataset.stock = stock;
           product.availability.textContent = availability;
         }
+      }
+      if (startingPriceLabel) {
+        startingPriceLabel.hidden = !Number.isFinite(startingPrice);
+        if (!startingPriceLabel.hidden) startingPriceLabel.textContent = text.startingPrice.replace('{price}', formatPrice(startingPrice));
       }
       for (const [id, quantity] of quantities) {
         const product = catalogue.get(id);

@@ -434,11 +434,30 @@ body { margin: 0; }
   #belgrade-shop .reference-benefits [data-copy="storage"] { white-space: nowrap; }
   #belgrade-shop .reference-benefits svg { width: 32px; height: 32px; }
 }
-#belgrade-shop .reference-bio { display: flex; align-items: center; gap: 18px; padding: 18px 22px; margin-top: 12px; background: #faf4eb; border-radius: 14px; }
-#belgrade-shop .reference-bio p { flex: 1; }
-#belgrade-shop .reference-bio .belgrade-social { flex-wrap: nowrap; margin: 0; }
-#belgrade-shop .reference-bio .belgrade-social svg { display: block; width: 22px; height: 22px; }
-#belgrade-shop .reference-recipes { padding: 10px; border: 1px solid var(--shop-accent); border-radius: 6px; color: var(--shop-accent); font-weight: 600; text-align: center; text-decoration: none; }
+#belgrade-shop .reference-bio { padding: 18px 22px; margin-top: 12px; background: #faf4eb; border-radius: 14px; }
+#belgrade-shop .reference-author { display: inline-block; position: relative; border: 0; }
+#belgrade-shop .reference-author summary {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 0;
+  color: var(--shop-accent); font-size: inherit; list-style: none;
+}
+#belgrade-shop .reference-author summary::-webkit-details-marker { display: none; }
+#belgrade-shop .reference-author summary::after {
+  content: ""; width: 6px; height: 6px; margin-inline-end: 2px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+}
+#belgrade-shop .reference-author[open] summary::after { transform: translateY(1px) rotate(225deg); }
+#belgrade-shop .reference-author .belgrade-social {
+  position: absolute; z-index: 3; inset-block-start: 100%; inset-inline-start: 0;
+  width: max-content; margin: 3px 0 0; padding: 8px; flex-wrap: nowrap;
+  border: 1px solid var(--shop-border); border-radius: 10px; background: var(--shop-paper); box-shadow: 0 4px 14px #0001;
+}
+#belgrade-shop .reference-author .belgrade-social svg { display: block; width: 22px; height: 22px; }
+#belgrade-shop .reference-menu-link {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-block-start: 18px; padding: 8px 14px;
+  border-radius: 6px; background: var(--shop-accent); color: white; font-weight: 700; text-align: center; text-decoration: none;
+}
+#belgrade-shop .reference-menu-link:hover { background: #a92805; }
+#belgrade-shop .reference-starting-price { margin-block-start: 8px; color: var(--shop-subtle); font-size: 14px; }
 #belgrade-shop details p { clear: both; }
 #belgrade-shop .reference-info {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 20px 8px;
@@ -477,8 +496,6 @@ body { margin: 0; }
   #belgrade-shop .reference-header-title { padding-left: 12px; margin-left: 0; text-align: center; }
   #belgrade-shop .reference-header-actions { margin-left: 0; }
   #belgrade-shop .belgrade-languages button { width: 44px; min-height: 44px; }
-  #belgrade-shop .reference-bio { flex-wrap: wrap; }
-  #belgrade-shop .reference-bio p { flex-basis: 100%; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); justify-items: center; text-align: center; }
   #belgrade-shop .reference-footer-identity, #belgrade-shop .reference-footer-contacts a, #belgrade-shop .reference-social-list { justify-content: center; }
   #belgrade-shop .reference-footer-nav { justify-items: center; }
@@ -499,7 +516,7 @@ body { margin: 0; }
     position: static; width: 100%; height: auto; aspect-ratio: 1 / 1.15;
     mask-image: linear-gradient(to bottom,transparent 0%,#000 7%);
   }
-  #belgrade-shop .reference-bio { padding: 15px; gap: 10px; }
+  #belgrade-shop .reference-bio { padding: 15px; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: minmax(0,1fr); gap: 16px; overflow-wrap: anywhere; }
   #belgrade-shop .reference-footer-identity { flex-direction: column; }
   #belgrade-shop .reference-footer-contacts a { min-height: 36px; }
