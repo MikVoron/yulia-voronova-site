@@ -1716,24 +1716,107 @@
             .adm-audit-table .adm-empty::before { display: none; }
             .adm-audit-table .audit-detail { max-width: none; }
         }
-        .belgrade-admin-filters, .belgrade-admin-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-        .belgrade-admin-filters, .belgrade-admin-message { margin-bottom: 12px; }
+        .belgrade-admin-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
         .belgrade-admin-order { padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card, #fff); overflow-wrap: anywhere; }
         .belgrade-admin-order h3 { margin-bottom: 8px; }
         .belgrade-admin-order p { margin: 5px 0; }
         .belgrade-admin-order ul { padding-left: 22px; margin: 10px 0; }
-        .belgrade-admin-contact { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-        .belgrade-admin-contact a:not([hidden]) { color: var(--accent-d, #c73208); display: inline-flex; align-items: center; min-height: 32px; }
         .belgrade-admin-actions label { display: grid; gap: 4px; font-size: 13px; }
-        .belgrade-admin-actions input, .belgrade-admin-filters select { min-height: 40px; max-width: 100%; padding: 7px; font: inherit; }
-        .belgrade-admin-actions button, .belgrade-admin-filters button { min-height: 40px; }
+        .belgrade-admin-actions input { min-height: 40px; max-width: 100%; padding: 7px; font: inherit; }
+        .belgrade-admin-actions button { min-height: 40px; }
         [data-courier-share-actions] { display: flex; flex-wrap: wrap; gap: 8px; }
         [data-courier-telegram] { display: inline-flex; align-items: center; min-height: 44px; }
         [data-courier-link] { width: 100%; }
         [data-order-action-status], [data-order-delivery-hours] { flex-basis: 100%; }
         [data-order-action-status]:empty { display: none; }
         #sec-belgrade-orders [hidden] { display: none; }
-        .belgrade-pending-dot { display: inline-block; width: 9px; height: 9px; margin-inline-end: 8px; border-radius: 50%; background: var(--accent, #c73508); vertical-align: middle; }
+        #sec-belgrade-orders { container: belgrade-orders / inline-size; }
+        .belgrade-kitchen-header, .belgrade-kitchen-tabs, .belgrade-order-filters, .belgrade-order-tools,
+        .belgrade-order-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+        .belgrade-kitchen-header { justify-content: space-between; margin-bottom: 12px; }
+        .belgrade-kitchen-header h2 { margin: 0; }
+        .belgrade-kitchen-header [data-ordering-status] { color: var(--text-2); font-size: 13px; font-weight: 700; }
+        .belgrade-kitchen-header [data-ordering-state="open"] { color: #236244; }
+        .belgrade-kitchen-tabs { gap: 4px 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+        .belgrade-kitchen-tabs button { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-weight: 700; min-height: 44px; padding: 5px 2px; cursor: pointer; }
+        .belgrade-kitchen-tabs button[aria-pressed="true"] { color: #a23311; border-bottom-color: currentColor; }
+        .belgrade-order-layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 14px; align-items: start; }
+        .belgrade-order-queue, .belgrade-order-card { min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+        .belgrade-order-toolbar, .belgrade-order-card { padding: 14px; }
+        .belgrade-order-toolbar { display: grid; gap: 10px; }
+        .belgrade-order-filters { gap: 5px; }
+        .belgrade-order-filters .adm-btn { padding-inline: 8px; font-size: 12px; }
+        .belgrade-order-filters [aria-pressed="true"] { background: var(--accent-l); color: #a23311; border-color: #ecd3c7; }
+        .belgrade-order-search, .belgrade-order-archive { min-width: 0; display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+        .belgrade-order-search input, .belgrade-order-archive select {
+            min-width: 0; width: 100%; min-height: 40px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; font-size: 16px;
+        }
+        .belgrade-order-tools .belgrade-order-search { flex: 1 1 190px; }
+        .belgrade-order-tools { align-items: end; }
+        .belgrade-order-tools button { min-height: 40px; }
+        .belgrade-order-meta, .belgrade-order-message { color: var(--text-2); font-size: 13px; }
+        .belgrade-order-message:not(:empty) { margin: 0 0 10px; }
+        .belgrade-order-list { list-style: none; }
+        .belgrade-order-row {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center;
+            width: 100%; padding: 12px 14px; border: 0; border-top: 1px solid var(--border); color: var(--text); background: transparent;
+            font: inherit; font-size: 14px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+        }
+        .belgrade-order-row:hover, .belgrade-order-row[aria-current="true"] { background: var(--accent-l); }
+        .belgrade-order-list li:last-child .belgrade-order-row { border-radius: 0 0 9px 9px; }
+        .belgrade-order-row [data-row-ref] { font-size: 12px; font-weight: 500; }
+        .belgrade-order-row [data-row-status], .belgrade-order-row [data-row-total] { justify-self: end; }
+        .belgrade-order-row [data-row-schedule] { grid-column: 1 / -1; }
+        .belgrade-order-row [data-row-total], .belgrade-order-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .belgrade-order-status { display: inline-block; width: fit-content; padding: 4px 8px; border-radius: 20px; color: var(--text-2); background: var(--bg); font-size: 12px; font-weight: 700; line-height: 1.3; }
+        .belgrade-order-row .belgrade-order-status { max-width: 116px; text-align: center; overflow-wrap: normal; }
+        [data-order-state="pending_confirmation"] { background: var(--yellow-l); color: #74510a; }
+        [data-order-state="confirmed"] { background: var(--blue-l); color: #285488; }
+        [data-order-state="completed"] { background: var(--green-l); color: #276048; }
+        .belgrade-order-more { border-top: 1px solid var(--border); padding: 10px 14px; }
+        .belgrade-order-heading { justify-content: space-between; margin: 0 0 4px; }
+        .belgrade-order-card h3 { font-size: 18px; overflow-wrap: anywhere; }
+        .belgrade-order-card h4 { font-size: 14px; }
+        .belgrade-order-card [data-order-name] { margin-right: 7px; overflow-wrap: anywhere; }
+        .belgrade-order-delivery { display: grid; gap: 3px; margin-top: 12px; padding: 10px 12px; background: var(--bg); border-radius: 7px; overflow-wrap: anywhere; }
+        .belgrade-order-contact { margin-top: 10px; overflow-wrap: anywhere; }
+        .belgrade-order-contact a { text-decoration: none; }
+        .belgrade-order-contact-details { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+        .belgrade-order-contact-details summary { width: fit-content; padding-block: 6px; cursor: pointer; }
+        .belgrade-order-card [data-order-tracking] { margin-top: 6px; }
+        .belgrade-order-card [data-order-contact-channel], .belgrade-order-card [data-order-telegram-linked], .belgrade-order-card [data-order-copy-status] { flex-basis: 100%; }
+        .belgrade-order-card [data-order-copy-status]:empty { display: none; }
+        .belgrade-order-block { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--border); }
+        .belgrade-order-block summary { padding-block: 6px; cursor: pointer; }
+        .belgrade-order-items { list-style: none; margin-top: 5px; }
+        .belgrade-order-items li, .belgrade-order-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; padding-block: 3px; overflow-wrap: anywhere; }
+        .belgrade-order-breakdown { margin-top: 5px; }
+        .belgrade-order-breakdown dd { margin: 0; }
+        .belgrade-order-breakdown .belgrade-order-total { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 7px; font-weight: 700; }
+        .belgrade-order-card form h4 { flex-basis: 100%; }
+        .belgrade-order-card form :is(input:not([type=checkbox]), select) { max-width: 100%; min-width: 0; }
+        .belgrade-order-card form input[type=checkbox] { min-height: 0; }
+        .belgrade-order-card form label { min-width: 0; }
+        .belgrade-order-edit { width: 100%; }
+        .belgrade-order-edit[open] > summary { margin-bottom: 8px; }
+        .belgrade-order-card .belgrade-order-primary { background: #aa350f; color: white; border-color: #aa350f; }
+        .belgrade-order-card .belgrade-order-primary:hover:not(:disabled) { background: #8c2a0b; color: white; }
+        .belgrade-order-back { display: none; }
+        .belgrade-order-card :is([data-order-link], [data-courier-link]) { width: 100%; }
+        .belgrade-order-card :is([data-order-tracking], [data-courier-controls]) label { flex-basis: 100%; min-width: 0; }
+        #sec-belgrade-orders [data-stock-list] form { border-top: 1px solid var(--border); padding-block: 10px; }
+        @container belgrade-orders (max-width: 700px) {
+            .belgrade-order-layout { display: block; }
+            .belgrade-order-detail, [data-order-screen="detail"] .belgrade-order-queue { display: none; }
+            [data-order-screen="detail"] .belgrade-order-detail { display: block; }
+            .belgrade-order-back { display: inline-flex; margin-bottom: 8px; }
+            .belgrade-order-back, .belgrade-order-row { scroll-margin-top: 170px; }
+            .belgrade-order-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #sec-belgrade-orders :is(.adm-btn, summary, input:not([type=checkbox]), select) { min-height: 44px; }
+            .belgrade-order-card form input:not([type=checkbox]) { font-size: 16px; }
+            .belgrade-order-card .belgrade-order-primary { flex-grow: 1; }
+            .belgrade-order-row .belgrade-order-status { font-size: 11px; }
+        }
         #sec-belgrade-delivery .belgrade-admin-actions { margin-block: 8px; }
         #sec-belgrade-delivery textarea { width: 100%; min-height: 92px; padding: 8px; font: inherit; }
         #sec-belgrade-delivery form > label:has(textarea) { display: grid; gap: 4px; margin-block: 8px; }
@@ -1858,11 +1941,20 @@
         </template>
     </section>
     <section class="adm-section" id="sec-belgrade-orders" aria-labelledby="belgrade-admin-title">
-        <h2 class="adm-section-title" id="belgrade-admin-title">Заказы кухни · Белград</h2>
+        <header class="belgrade-kitchen-header">
+            <h2 class="adm-section-title" id="belgrade-admin-title">Кухня · Белград</h2>
+            <p role="status" data-ordering-status>Загрузка статуса…</p>
+        </header>
+        <nav class="belgrade-kitchen-tabs" aria-label="Разделы кухни">
+            <button type="button" data-kitchen-tab="orders" aria-controls="belgrade-kitchen-orders" aria-pressed="true">Заказы</button>
+            <button type="button" data-kitchen-tab="stock" aria-controls="belgrade-admin-stock" aria-pressed="false">Остатки</button>
+            <button type="button" data-kitchen-tab="settings" aria-controls="belgrade-kitchen-settings" aria-pressed="false">Настройки</button>
+        </nav>
+        <div id="belgrade-kitchen-settings" data-kitchen-panel="settings" hidden>
         <div class="belgrade-admin-order" data-ordering-control>
             <h3>Приём заказов в каталоге</h3>
-            <p role="status" data-ordering-status>Загрузка статуса…</p>
             <button type="button" class="adm-btn" data-ordering-toggle disabled>Изменить приём заказов</button>
+            <button type="button" class="adm-btn" data-ordering-refresh hidden>Обновить статус</button>
         </div>
         <details class="belgrade-admin-order" data-product-management>
             <summary><strong>Настройки товаров</strong></summary>
@@ -1902,8 +1994,10 @@
                 </fieldset>
             </template>
         </details>
-        <details class="belgrade-admin-order" id="belgrade-admin-stock">
-            <summary><strong>Остатки готовых упаковок</strong></summary>
+        <button type="button" class="adm-btn" data-open-delivery>Настройки доставки</button>
+        </div>
+        <section class="belgrade-admin-order" id="belgrade-admin-stock" data-kitchen-panel="stock" aria-labelledby="belgrade-stock-title" hidden>
+            <h3 id="belgrade-stock-title">Остатки готовых упаковок</h3>
             <p>Укажите количество свободных упаковок. Упаковки, уже зарезервированные для заказов, сюда не входят.</p>
             <button type="button" class="adm-btn" data-stock-refresh>Обновить остатки</button>
             <p data-stock-status role="status"></p>
@@ -1914,46 +2008,100 @@
                     <button type="submit" class="adm-btn">Сохранить</button>
                 </form>
             </template>
-        </details>
-        <div class="belgrade-admin-filters">
-            <select aria-label="Статус заказа" id="belgrade-admin-filter">
-                <option value="">Все заказы</option>
-                <option value="pending_confirmation">Ожидают подтверждения</option>
-                <option value="confirmed">Подтверждённые</option>
-                <option value="completed">Выданные</option>
-                <option value="cancelled">Отменённые</option>
-            </select>
-            <button type="button" class="adm-btn" id="belgrade-admin-refresh">Обновить</button>
+        </section>
+        <div id="belgrade-kitchen-orders" data-kitchen-panel="orders" data-order-screen="list">
+            <button type="button" class="adm-btn belgrade-order-back" data-order-back hidden>← К заказам</button>
+            <p class="belgrade-order-message" id="belgrade-admin-message" role="status" tabindex="-1"></p>
             <button type="button" class="adm-btn" id="belgrade-admin-all" hidden>Показать все заказы</button>
+            <div class="belgrade-order-layout">
+                <section class="belgrade-order-queue" aria-label="Список заказов">
+                    <div class="belgrade-order-toolbar">
+                        <div class="belgrade-order-filters" role="group" aria-label="Статус заказа">
+                            <button type="button" class="adm-btn" data-order-filter="pending_confirmation" aria-pressed="false">На подтверждение <span data-order-attention hidden></span></button>
+                            <button type="button" class="adm-btn" data-order-filter="confirmed" aria-pressed="false">К выдаче</button>
+                            <button type="button" class="adm-btn" data-order-filter="closed" aria-pressed="false">Закрытые</button>
+                            <button type="button" class="adm-btn" data-order-filter="" aria-pressed="true">Все</button>
+                        </div>
+                        <label class="belgrade-order-archive" data-order-archive hidden>Закрытые заказы
+                            <select id="belgrade-admin-filter">
+                                <option value="completed">Выданные</option>
+                                <option value="cancelled">Отменённые</option>
+                            </select>
+                        </label>
+                        <div class="belgrade-order-tools">
+                            <label class="belgrade-order-search">Поиск по загруженным заказам
+                                <input type="search" data-order-search placeholder="Номер или имя">
+                            </label>
+                            <button type="button" class="adm-btn" id="belgrade-admin-refresh">Обновить</button>
+                        </div>
+                        <p class="belgrade-order-meta" data-order-search-empty hidden></p>
+                    </div>
+                    <ul class="belgrade-order-list" id="belgrade-admin-orders"></ul>
+                    <div class="belgrade-order-more" hidden>
+                        <button type="button" class="adm-btn" id="belgrade-admin-more">Загрузить ещё заказы</button>
+                    </div>
+                </section>
+                <div class="belgrade-order-detail" data-order-detail></div>
+            </div>
         </div>
-        <p class="belgrade-admin-message" id="belgrade-admin-message" role="status"></p>
-        <div id="belgrade-admin-orders"></div>
-        <button type="button" class="adm-btn" id="belgrade-admin-more" hidden>Показать ещё</button>
+        <template id="belgrade-admin-order-row">
+            <li>
+                <button class="belgrade-order-row" type="button">
+                    <strong><span data-row-name></span> <span class="belgrade-order-meta" data-row-ref></span></strong>
+                    <span class="belgrade-order-status" data-row-status></span>
+                    <span class="belgrade-order-meta" data-row-fulfillment></span>
+                    <strong data-row-total></strong>
+                    <span class="belgrade-order-meta" data-row-schedule></span>
+                </button>
+            </li>
+        </template>
         <template id="belgrade-admin-order">
-            <article class="belgrade-admin-order">
-                <h3 data-order-title></h3>
-                <p class="belgrade-admin-contact">
+            <article class="belgrade-order-card">
+                <div class="belgrade-order-heading">
+                    <h3 data-order-title tabindex="-1"></h3>
+                    <span class="belgrade-order-status" data-order-status-label></span>
+                </div>
+                <p>
                     <strong data-order-name></strong>
-                    <a data-order-phone></a>
-                    <a data-order-email></a>
-                    <span data-order-contact-channel hidden></span>
-                    <a data-order-whatsapp target="_blank" rel="noopener noreferrer" hidden>Написать в WhatsApp</a>
-                    <a data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Написать в Telegram</a>
-                    <span data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
+                    <span class="belgrade-order-meta" data-order-created></span>
                 </p>
-                <p data-order-fulfillment></p>
-                <p data-order-delivery-preference hidden></p>
-                <p data-order-total></p>
-                <p data-order-delivery-offer hidden></p>
-                <p data-order-schedule-offer role="status" hidden></p>
-                <p data-order-schedule-notifications hidden></p>
+                <div class="belgrade-order-delivery">
+                    <h4 data-order-fulfillment></h4>
+                    <strong data-order-schedule></strong>
+                    <p data-order-address hidden></p>
+                    <p class="belgrade-order-meta" data-order-delivery-preference hidden></p>
+                    <p class="belgrade-order-meta" data-order-delivery-offer hidden></p>
+                    <p data-order-schedule-offer role="status" hidden></p>
+                    <p class="belgrade-order-meta" data-order-schedule-notifications hidden></p>
+                </div>
+                <div class="belgrade-admin-actions belgrade-order-contact" aria-label="Связь с покупателем">
+                    <a class="adm-btn" data-order-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
+                    <a class="adm-btn" data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Telegram</a>
+                    <a class="adm-btn" data-order-phone>Позвонить</a>
+                    <a class="adm-btn" data-order-email>Написать на email</a>
+                    <span class="belgrade-order-meta" data-order-contact-channel hidden></span>
+                    <span class="belgrade-order-meta" data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
+                </div>
+                <details class="belgrade-order-contact-details">
+                    <summary>Телефон и email</summary>
+                    <p data-order-contact-phone></p>
+                    <p data-order-contact-email></p>
+                </details>
                 <div class="belgrade-admin-actions" data-order-tracking hidden>
                     <button class="adm-btn" type="button" data-order-copy>Скопировать ссылку для покупателя</button>
                     <label hidden>Ссылка для покупателя<input type="url" data-order-link readonly></label>
                     <span data-order-copy-status role="status"></span>
                 </div>
-                <ul data-order-items></ul>
-                <div class="belgrade-admin-actions" data-courier-controls hidden>
+                <div class="belgrade-order-block">
+                    <h4>Состав заказа</h4>
+                    <ul class="belgrade-order-items" data-order-items></ul>
+                    <dl class="belgrade-order-breakdown">
+                        <div data-order-delivery-price hidden><dt>Доставка</dt><dd></dd></div>
+                        <div data-order-discount hidden><dt>Скидка на товары</dt><dd></dd></div>
+                        <div class="belgrade-order-total"><dt data-order-total-label>Итого</dt><dd class="belgrade-order-price" data-order-total></dd></div>
+                    </dl>
+                </div>
+                <div class="belgrade-admin-actions belgrade-order-block" data-courier-controls hidden>
                     <button class="adm-btn" type="button" data-courier-invite>Ссылка для курьера</button>
                     <div data-courier-share-actions hidden>
                         <a class="adm-btn" data-courier-telegram rel="noreferrer">Отправить в Telegram</a>
@@ -1963,7 +2111,7 @@
                     <label hidden>Ссылка для курьера<input type="url" data-courier-link readonly></label>
                     <span data-courier-status role="status"></span>
                 </div>
-                <details data-order-address-history hidden>
+                <details class="belgrade-order-block" data-order-address-history hidden>
                     <summary>История доставок по адресу</summary>
                     <p data-address-history-status role="status"></p>
                     <ul data-address-history-list></ul>
@@ -1976,22 +2124,25 @@
                         <button class="adm-btn" type="submit" value="outside" formnovalidate>Адрес вне зоны акции</button>
                     </form>
                 </details>
-                <form class="belgrade-admin-actions" data-order-actions>
-                    <label data-order-offer-field hidden>Предложить доставку, RSD<input name="deliveryOfferRsd" type="number" min="0" max="100000" step="1" disabled></label>
-                    <button class="adm-btn" type="submit" value="offer_delivery" formnovalidate hidden>Отправить стоимость</button>
-                    <label data-order-schedule-date>Дата получения (Белград)<input name="fulfillmentDate" type="date" required></label>
-                    <label data-order-schedule-time>Время с (Белград)<input name="fulfillmentTime" type="time" required></label>
-                    <label>До (если интервал)<input name="fulfillmentTimeEnd" type="time"></label>
-                    <p data-order-delivery-hours hidden></p>
-                    <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
-                    <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
-                    <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время</button>
-                    <button class="adm-btn adm-btn-confirm" type="submit" value="accept_buyer_schedule" formnovalidate hidden>Принять время покупателя</button>
-                    <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
-                    <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
-                    <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
-                    <button class="adm-btn" type="submit" value="complete" formnovalidate>Выдан</button>
-                    <button class="adm-btn adm-btn-reject" type="submit" value="cancel" formnovalidate>Отменить</button>
+                <form class="belgrade-admin-actions belgrade-order-block" data-order-actions>
+                    <h4>Обработка заказа</h4>
+                    <div class="belgrade-admin-actions" data-order-edit-fields>
+                        <label data-order-offer-field hidden>Предложить доставку, RSD<input name="deliveryOfferRsd" type="number" min="0" max="100000" step="1" disabled></label>
+                        <button class="adm-btn" type="submit" value="offer_delivery" formnovalidate hidden>Отправить стоимость</button>
+                        <label data-order-schedule-date>Дата получения (Белград)<input name="fulfillmentDate" type="date" required></label>
+                        <label data-order-schedule-time>Время с (Белград)<input name="fulfillmentTime" type="time" required></label>
+                        <label>До (если интервал)<input name="fulfillmentTimeEnd" type="time"></label>
+                        <p data-order-delivery-hours hidden></p>
+                        <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
+                        <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
+                        <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" hidden>Предложить время</button>
+                        <button class="adm-btn adm-btn-confirm" type="submit" value="accept_buyer_schedule" formnovalidate hidden>Принять время покупателя</button>
+                        <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
+                        <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
+                        <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
+                        <button class="adm-btn adm-btn-reject" type="submit" value="cancel" formnovalidate>Отменить</button>
+                    </div>
+                    <button class="adm-btn belgrade-order-primary" type="submit" value="complete" formnovalidate>Отметить выданным</button>
                     <p data-order-action-status role="status"></p>
                 </form>
             </article>
@@ -2711,7 +2862,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261204-delivery-hours"></script>
+<script src="admin-belgrade.js?v=20261204-orders-layout"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

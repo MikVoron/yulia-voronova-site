@@ -6,45 +6,70 @@
     const orderingEndpoint = '/admin/shop/belgrade/ordering';
     const orderingStatus = section.querySelector('[data-ordering-status]');
     const orderingToggle = section.querySelector('[data-ordering-toggle]');
+    const orderingRefresh = section.querySelector('[data-ordering-refresh]');
     let orderingOpen;
+    let orderingSaving = false;
 
     function showOrdering(result) {
         orderingOpen = result.orderingOpen === true;
         orderingStatus.textContent = result.enabled
             ? (orderingOpen ? 'Приём заказов открыт' : 'Приём заказов закрыт')
             : 'Приём заказов отключён в настройках сервера';
+        orderingStatus.dataset.orderingState = orderingOpen ? 'open' : 'closed';
         orderingToggle.textContent = orderingOpen ? 'Закрыть приём заказов' : 'Открыть приём заказов';
         orderingToggle.disabled = !result.enabled;
     }
 
     async function loadOrdering() {
-        if (!orderingToggle || !orderingStatus) return;
+        if (!orderingToggle || !orderingStatus || orderingSaving || orderingRefresh.disabled) return;
         orderingToggle.disabled = true;
+        orderingRefresh.disabled = true;
         try {
             showOrdering(await api(orderingEndpoint));
+            orderingRefresh.hidden = true;
         } catch {
-            orderingStatus.textContent = 'Не удалось загрузить статус. Нажмите «Обновить».';
+            delete orderingStatus.dataset.orderingState;
+            orderingStatus.textContent = 'Не удалось загрузить статус приёма заказов.';
+            orderingRefresh.hidden = false;
+        } finally {
+            orderingRefresh.disabled = false;
         }
     }
 
     orderingToggle?.addEventListener('click', async () => {
+        orderingSaving = true;
         orderingToggle.disabled = true;
         try {
             showOrdering(await api(orderingEndpoint, { method: 'PUT', body: { orderingOpen: !orderingOpen } }));
         } catch {
+            orderingSaving = false;
             await loadOrdering();
             orderingStatus.textContent += ' · Не удалось сохранить изменение.';
+        } finally {
+            orderingSaving = false;
         }
     });
+    orderingRefresh.addEventListener('click', () => loadOrdering());
 
     const stockEndpoint = '/admin/shop/belgrade/stock';
-    const filter = section.querySelector('#belgrade-admin-filter');
+    const archive = section.querySelector('[data-order-archive]');
+    const archiveFilter = section.querySelector('#belgrade-admin-filter');
+    const filters = [...section.querySelectorAll('[data-order-filter]')];
     const refresh = section.querySelector('#belgrade-admin-refresh');
     const all = section.querySelector('#belgrade-admin-all');
     const message = section.querySelector('#belgrade-admin-message');
     const list = section.querySelector('#belgrade-admin-orders');
     const more = section.querySelector('#belgrade-admin-more');
     const template = section.querySelector('#belgrade-admin-order');
+    const rowTemplate = section.querySelector('#belgrade-admin-order-row');
+    const queue = section.querySelector('#belgrade-kitchen-orders');
+    const detail = section.querySelector('[data-order-detail]');
+    const back = section.querySelector('[data-order-back]');
+    const search = section.querySelector('[data-order-search]');
+    const searchEmpty = section.querySelector('[data-order-search-empty]');
+    const pendingCount = section.querySelector('[data-order-attention]');
+    const kitchenTabs = [...section.querySelectorAll('[data-kitchen-tab]')];
+    const kitchenPanels = [...section.querySelectorAll('[data-kitchen-panel]')];
     const stock = section.querySelector('#belgrade-admin-stock');
     const stockList = stock?.querySelector('[data-stock-list]');
     const stockMessage = stock?.querySelector('[data-stock-status]');
@@ -56,6 +81,8 @@
     const createdAt = new Intl.DateTimeFormat('ru-RU', {
         dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Belgrade'
     });
+    const belgradeDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Belgrade' });
+    const orderDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     const statuses = {
         pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
         completed: 'Выдан', cancelled: 'Отменён'
@@ -85,10 +112,98 @@
     let api;
     let next = null;
     let loadVersion = 0;
+    let filter = '';
+    let entries = [];
+    let selected;
     const requested = new URLSearchParams(location.search).get('order');
     let orderNumber = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
 
     const formatPrice = price => money.format(price) + ' RSD';
+
+    function statusLabel(order, compact = false) {
+        if (order.status !== 'pending_confirmation') return statuses[order.status];
+        const scheduleStatus = {
+            pending: ['Ждём ответ', 'Ожидаем ответа покупателя'],
+            awaiting_buyer_time: ['Ждём время', 'Ждём время от покупателя'],
+            buyer_proposed: ['Предложено время', 'Покупатель предложил новое время']
+        }[order.scheduleOffer?.state];
+        if (scheduleStatus) return scheduleStatus[compact ? 0 : 1];
+        if (order.deliveryFeeSource === 'manual') {
+            if (Number.isInteger(order.deliveryOfferRsd)) {
+                return compact ? 'Ждём согласие' : 'Ожидает согласия на доставку';
+            }
+            return compact ? 'Рассчитать доставку' : 'Нужно рассчитать доставку';
+        }
+        return compact ? 'На подтверждение' : statuses[order.status];
+    }
+
+    function scheduleLabel(order) {
+        if (!order.fulfillmentDate) return order.status === 'cancelled' ? '' : 'Время не назначено';
+        const date = order.fulfillmentDate === belgradeDate.format()
+            ? 'Сегодня' : orderDate.format(new Date(order.fulfillmentDate + 'T00:00:00Z'));
+        if (!order.fulfillmentTime) return date;
+        const end = order.fulfillmentTimeEnd ? '–' + order.fulfillmentTimeEnd : '';
+        return date + ', ' + order.fulfillmentTime + end;
+    }
+
+    function renderOrderRow(order) {
+        const row = rowTemplate.content.firstElementChild.cloneNode(true);
+        const button = row.firstElementChild;
+        const reference = order.publicCode ?? order.orderNumber;
+        const label = button.querySelector('[data-row-status]');
+        const schedule = button.querySelector('[data-row-schedule]');
+        button.querySelector('[data-row-ref]').textContent = '· №' + reference;
+        button.querySelector('[data-row-name]').textContent = order.customerName;
+        label.textContent = statusLabel(order, true);
+        label.dataset.orderState = order.status;
+        button.querySelector('[data-row-fulfillment]').textContent = order.fulfillment === 'delivery'
+            ? ['Доставка', order.deliveryZoneName].filter(Boolean).join(' · ') : 'Самовывоз';
+        button.querySelector('[data-row-total]').textContent = formatPrice(order.subtotalRsd + (order.deliveryFeeRsd ?? 0));
+        if (order.deliveryFeeRsd === null && order.fulfillment === 'delivery') {
+            button.querySelector('[data-row-total]').textContent += ' + доставка';
+        }
+        schedule.textContent = scheduleLabel(order);
+        schedule.hidden = !schedule.textContent;
+        if (order.courierReportedAt && order.status === 'confirmed') {
+            schedule.textContent = [schedule.textContent, 'Курьер сообщил о вручении'].filter(Boolean).join(' · ');
+            schedule.hidden = false;
+        }
+        const entry = { order, row };
+        button.addEventListener('click', () => {
+            showOrder(entry, true);
+            if (back.getClientRects().length) back.scrollIntoView({ block: 'start' });
+            detail.querySelector('[data-order-title]').focus({ preventScroll: true });
+        });
+        return entry;
+    }
+
+    function showOrder(entry, open = false) {
+        if (selected !== entry) {
+            selected?.row.firstElementChild.removeAttribute('aria-current');
+            selected = entry;
+            if (entry) {
+                entry.row.firstElementChild.setAttribute('aria-current', 'true');
+                entry.card ??= renderOrder(entry.order);
+                detail.replaceChildren(entry.card);
+            } else {
+                detail.replaceChildren();
+            }
+        }
+        if (open) queue.dataset.orderScreen = 'detail';
+        if (!entry) queue.dataset.orderScreen = 'list';
+        back.hidden = queue.dataset.orderScreen !== 'detail';
+    }
+
+    function renderQueue(preferredNumber = selected?.order.orderNumber) {
+        const query = search.value.trim().replace(/^№\s*/, '').toLocaleLowerCase('ru');
+        const visible = entries.filter(({ order }) => [order.customerName, order.publicCode, order.orderNumber]
+            .some(value => String(value ?? '').toLocaleLowerCase('ru').includes(query)));
+        list.replaceChildren(...visible.map(({ row }) => row));
+        showOrder(visible.find(({ order }) => order.orderNumber === preferredNumber) ?? visible[0]);
+        searchEmpty.hidden = !query || !!visible.length;
+        searchEmpty.textContent = next ? 'Среди загруженных заказов совпадений нет. Можно загрузить ещё.' :
+            'Среди загруженных заказов совпадений нет.';
+    }
 
     async function refreshAttention(fetchApi = api) {
         const count = document.getElementById('dashboard-belgrade-orders-count');
@@ -100,6 +215,8 @@
             count.textContent = money.format(data.pending);
             badge.textContent = money.format(data.pending);
             badge.style.display = data.pending > 0 ? 'inline' : 'none';
+            pendingCount.textContent = badge.textContent;
+            pendingCount.hidden = data.pending === 0;
         } catch {
             count.textContent = '—';
         }
@@ -225,27 +342,19 @@
         const reference = order.publicCode ?? order.orderNumber;
         const manual = order.deliveryFeeSource === 'manual' && order.status === 'pending_confirmation';
         const hasOffer = manual && Number.isInteger(order.deliveryOfferRsd);
-        const scheduleStatus = order.status === 'pending_confirmation' && {
-            pending: 'Ожидаем ответа покупателя', awaiting_buyer_time: 'Ждём время от покупателя',
-            buyer_proposed: 'Покупатель предложил новое время'
-        }[order.scheduleOffer?.state];
-        const orderStatus = scheduleStatus || (manual ? (hasOffer ? 'Ожидает согласия на доставку' : 'Нужно рассчитать доставку') : statuses[order.status]);
-        const title = article.querySelector('[data-order-title]');
-        title.textContent = '№' + reference + ' · ' + orderStatus;
-        if (order.status === 'pending_confirmation') {
-            const dot = document.createElement('span');
-            dot.className = 'belgrade-pending-dot';
-            dot.setAttribute('aria-hidden', 'true');
-            title.prepend(dot);
-        }
+        article.querySelector('[data-order-title]').textContent = '№' + reference;
+        const label = article.querySelector('[data-order-status-label]');
+        label.textContent = statusLabel(order);
+        label.dataset.orderState = order.status;
         article.querySelector('[data-order-name]').textContent = order.customerName;
+        article.querySelector('[data-order-created]').textContent = 'Создан ' + createdAt.format(new Date(order.createdAt));
         const phone = article.querySelector('[data-order-phone]');
         phone.href = 'tel:' + order.phone;
-        phone.textContent = 'Позвонить: ' + order.phone;
+        article.querySelector('[data-order-contact-phone]').textContent = order.phone;
         const email = article.querySelector('[data-order-email]');
         email.href = 'mailto:' + encodeURIComponent(order.email).replace('%40', '@') +
             '?subject=' + encodeURIComponent('Заказ №' + reference);
-        email.textContent = 'Написать: ' + order.email;
+        article.querySelector('[data-order-contact-email]').textContent = order.email;
         const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' }[order.contactChannel];
         if (preferredContact) {
             const contact = article.querySelector('[data-order-contact-channel]');
@@ -281,12 +390,18 @@
                 telegram.hidden = false;
             } else article.querySelector('[data-order-telegram-linked]').hidden = false;
         }
-        const zone = order.deliveryZoneName ? ' · ' + order.deliveryZoneName :
-            order.deliveryFeeSource === 'manual' ? ' · Доставка по согласованию' : '';
-        const fulfillment = order.fulfillment === 'delivery' ? 'Доставка · ' + order.address + zone : 'Самовывоз';
-        const schedule = order.fulfillmentDate ? ' · ' + formatSchedule(order.fulfillmentDate, order.fulfillmentTime, order.fulfillmentTimeEnd) : '';
-        article.querySelector('[data-order-fulfillment]').textContent =
-            fulfillment + schedule + ' · Создан ' + createdAt.format(new Date(order.createdAt));
+        const delivery = order.fulfillment === 'delivery';
+        article.querySelector('[data-order-fulfillment]').textContent = delivery ? 'Доставка' : 'Самовывоз';
+        const schedule = article.querySelector('[data-order-schedule]');
+        schedule.textContent = scheduleLabel(order);
+        schedule.hidden = !schedule.textContent;
+        if (delivery) {
+            const address = article.querySelector('[data-order-address]');
+            const zone = order.deliveryZoneName ||
+                (order.deliveryFeeSource === 'manual' ? 'По согласованию' : '');
+            address.textContent = [order.address, zone].filter(Boolean).join(' · ');
+            address.hidden = !address.textContent;
+        }
         const hours = order.deliveryHours;
         if (hours && (order.deliveryPreference || order.canChooseDeliveryPreference)) {
             const preference = article.querySelector('[data-order-delivery-preference]');
@@ -295,12 +410,20 @@
             preference.textContent = order.deliveryPreference ? 'Покупателю удобно · ' + labels[order.deliveryPreference] :
                 'Покупатель ещё не указал удобный интервал доставки.';
         }
-        article.querySelector('[data-order-total]').textContent = order.deliveryFeeRsd === null
-            ? 'Товары ' + formatPrice(order.subtotalRsd) + ' · Доставка уточняется'
-            : 'Итого ' + formatPrice(order.subtotalRsd + order.deliveryFeeRsd) +
-                ' · Доставка ' + formatPrice(order.deliveryFeeRsd);
+        if (delivery) {
+            const fee = article.querySelector('[data-order-delivery-price]');
+            fee.hidden = false;
+            fee.querySelector('dd').textContent = order.deliveryFeeRsd === null
+                ? 'Уточняется' : formatPrice(order.deliveryFeeRsd);
+        }
+        if (delivery && order.deliveryFeeRsd === null) {
+            article.querySelector('[data-order-total-label]').textContent = 'Товары';
+        }
+        article.querySelector('[data-order-total]').textContent = formatPrice(order.subtotalRsd + (order.deliveryFeeRsd ?? 0));
         if (order.goodsDiscountRsd) {
-            article.querySelector('[data-order-total]').textContent += ' · Скидка на товары ' + formatPrice(order.goodsDiscountRsd);
+            const discount = article.querySelector('[data-order-discount]');
+            discount.hidden = false;
+            discount.querySelector('dd').textContent = formatPrice(order.goodsDiscountRsd);
         }
         if (hasOffer) {
             const offer = article.querySelector('[data-order-delivery-offer]');
@@ -313,18 +436,37 @@
         for (const item of order.items) {
             const row = document.createElement('li');
             const name = item.productNames?.ru ?? productNames[item.productId] ?? item.productId;
-            const reserve = item.reservedPacks && order.status !== 'cancelled'
-                ? ' · Из наличия: ' + item.reservedPacks : '';
-            row.textContent = name + ' · ' + item.quantity + ' × ' + formatPrice(item.unitPriceRsd) + reserve;
+            const product = document.createElement('span');
+            product.textContent = name;
+            if (item.reservedPacks && order.status !== 'cancelled') {
+                const reserve = document.createElement('small');
+                reserve.className = 'belgrade-order-meta';
+                reserve.textContent = 'Из наличия: ' + item.reservedPacks;
+                product.append(document.createElement('br'), reserve);
+            }
+            const price = document.createElement('span');
+            price.className = 'belgrade-order-price';
+            price.textContent = item.quantity + ' × ' + formatPrice(item.unitPriceRsd);
+            row.append(product, price);
             items.append(row);
         }
 
         renderAddressHistory(article, order);
         renderCourierControls(article, order);
-        const form = article.querySelector('[data-order-actions]') ?? article.querySelector('form');
+        const form = article.querySelector('[data-order-actions]');
         if (!['pending_confirmation', 'confirmed'].includes(order.status)) {
             form.remove();
             return article;
+        }
+        article.querySelector('[data-courier-controls]').before(form);
+        if (order.status === 'confirmed') {
+            const fields = form.querySelector('[data-order-edit-fields]');
+            const edit = document.createElement('details');
+            edit.className = 'belgrade-order-edit';
+            const summary = document.createElement('summary');
+            summary.textContent = 'Изменить условия или отменить';
+            fields.replaceWith(edit);
+            edit.append(summary, fields);
         }
         const { fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd, deliveryFeeRsd, deliveryOfferRsd, deliveryAgreed } = form.elements;
         if (hours) {
@@ -375,6 +517,11 @@
         let submitting = false;
         offerButton.hidden = order.status !== 'pending_confirmation' || (manual && !hasOffer);
         acceptBuyer.hidden = order.scheduleOffer?.state !== 'buyer_proposed';
+        if (order.status === 'pending_confirmation') {
+            const primary = !acceptBuyer.hidden ? acceptBuyer :
+                offerButton.hidden ? form.querySelector('[value="offer_delivery"]') : offerButton;
+            primary.classList.add('belgrade-order-primary');
+        }
         function updateOfferButton() {
             if (submitting) return;
             const offer = order.scheduleOffer;
@@ -628,7 +775,8 @@
     async function loadPage(append = false, notice = '') {
         const version = ++loadVersion;
         const query = new URLSearchParams();
-        if (filter.value) query.set('status', filter.value);
+        const status = filter === 'closed' ? archiveFilter.value : filter;
+        if (status) query.set('status', status);
         if (append && next) query.set('before', next);
         if (orderNumber) query.set('order', orderNumber);
         all.hidden = !orderNumber;
@@ -640,12 +788,23 @@
             const data = await api(endpoint + suffix);
             if (!data) throw new Error('SESSION_REQUIRED');
             if (version !== loadVersion) return;
-            const orders = data.orders.map(renderOrder);
-            if (append) list.append(...orders);
-            else list.replaceChildren(...orders);
+            const orders = data.orders.map(renderOrderRow);
+            const selectedNumber = selected?.order.orderNumber;
+            const focusInDetail = detail.contains(document.activeElement);
+            entries = append ? [...entries, ...orders] : orders;
             next = data.next;
-            more.hidden = !next;
-            message.textContent = notice || (list.childElementCount ? '' : 'Заказов пока нет.');
+            more.parentElement.hidden = !next;
+            renderQueue(selectedNumber);
+            if (orderNumber && selected) showOrder(selected, true);
+            if (notice && !append && selected?.order.orderNumber !== selectedNumber) {
+                queue.dataset.orderScreen = 'list';
+                back.hidden = true;
+            }
+            message.textContent = notice || (entries.length ? '' : 'Заказов пока нет.');
+            if (focusInDetail && !append) {
+                const currentTitle = selected?.order.orderNumber === selectedNumber && detail.querySelector('[data-order-title]');
+                (currentTitle || message).focus({ preventScroll: true });
+            }
             if (!append) void refreshAttention();
         } catch {
             if (version === loadVersion) message.textContent = 'Не удалось загрузить заказы.';
@@ -654,21 +813,59 @@
         }
     }
 
-    filter.addEventListener('change', () => { orderNumber = null; return loadPage(); });
-    all.addEventListener('click', () => { orderNumber = null; return loadPage(); });
+    function changeFilter(value) {
+        filter = value;
+        orderNumber = null;
+        archive.hidden = filter !== 'closed';
+        for (const button of filters) {
+            button.setAttribute('aria-pressed', String(button.dataset.orderFilter === filter));
+        }
+        entries = [];
+        next = null;
+        more.parentElement.hidden = true;
+        showOrder(undefined);
+        renderQueue();
+        searchEmpty.hidden = true;
+        return loadPage();
+    }
+
+    for (const button of filters) {
+        button.addEventListener('click', () => {
+            if (filter !== button.dataset.orderFilter || orderNumber) return changeFilter(button.dataset.orderFilter);
+        });
+    }
+    archiveFilter.addEventListener('change', () => changeFilter('closed'));
+    all.addEventListener('click', () => {
+        search.value = '';
+        return changeFilter('');
+    });
+    search.addEventListener('input', () => renderQueue());
+    back.addEventListener('click', () => {
+        queue.dataset.orderScreen = 'list';
+        back.hidden = true;
+        selected?.row.firstElementChild.focus();
+    });
     refresh.addEventListener('click', () => {
         void loadOrdering();
         void loadPage();
     });
     more.addEventListener('click', () => loadPage(true));
-    stock?.addEventListener('toggle', () => { if (stock.open) void loadStock(); });
+    for (const tab of kitchenTabs) {
+        tab.addEventListener('click', () => {
+            if (tab.getAttribute('aria-pressed') === 'true') return;
+            for (const button of kitchenTabs) button.setAttribute('aria-pressed', String(button === tab));
+            for (const panel of kitchenPanels) panel.hidden = panel.dataset.kitchenPanel !== tab.dataset.kitchenTab;
+            if (!stock.hidden) void loadStock();
+        });
+    }
+    section.querySelector('[data-open-delivery]').addEventListener('click', () => window.switchTab('belgrade-delivery'));
     stockRefresh?.addEventListener('click', () => loadStock());
     productManagement?.addEventListener('toggle', () => { if (productManagement.open) void loadProducts(); });
     window.AdminBelgrade = { refreshAttention, load(fetchApi) {
         api = fetchApi;
         void loadOrdering();
-        if (stock?.open) void loadStock();
-        if (productManagement?.open) void loadProducts();
+        if (!stock.hidden) void loadStock();
+        if (productManagement?.open && !productManagement.parentElement.hidden) void loadProducts();
         return loadPage();
     } };
 })();
