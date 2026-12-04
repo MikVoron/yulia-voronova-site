@@ -649,6 +649,29 @@ it('relays only fresh live locations to the selected order and stops after compl
   expect((await button(401, 'track', other.id)).json().show_alert).toBe(true);
 });
 
+it('keeps courier location feedback separate from a completed purchase in the same Telegram chat', async () => {
+  const earlierPurchase = await order({ status: 'completed', chat: 401 });
+  const delivery = await order({ chat: 301 });
+  await assign(delivery);
+  const missingSession = (await point(401, { period: 2147483647 })).json();
+  expect(missingSession.text).toContain('Геопозиция покупателю не отправлена');
+  expect(missingSession.text).not.toContain(earlierPurchase.public_code);
+  expect(send).not.toHaveBeenCalled();
+
+  await button(401, 'track', delivery.id);
+  await query(`UPDATE belgrade_shop_couriers SET tracking_expires_at=now()-interval '1 minute' WHERE order_id=$1`, [delivery.id]);
+  expect((await point(401, { messageId: 11 })).json().text).toContain('начните новую трансляцию');
+  expect(send).not.toHaveBeenCalled();
+
+  await button(401, 'track', delivery.id);
+  expect((await point(401, { messageId: 12, period: 2147483647 })).json().text)
+    .toContain('Покупатель видит вашу геопозицию');
+  expect(send).toHaveBeenCalledExactlyOnceWith('sendLocation', {
+    chat_id: '301', latitude: 44.8, longitude: 20.4, live_period: 3600, protect_content: true
+  });
+  expect((await query('SELECT status FROM belgrade_shop_orders WHERE id=$1', [delivery.id])).rows[0].status).toBe('confirmed');
+});
+
 it('stops on courier or buyer request and invalidates buttons after reassignment', async () => {
   const row = await order();
   const firstLink = await assign(row);

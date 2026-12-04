@@ -3,8 +3,9 @@ const { createHash, randomBytes } = require('node:crypto');
 const invitePattern = /^\/start courier_([A-Za-z0-9_-]{32})$/;
 const callbackPattern = /^bgcourier:(eta|track|stop|delivered):([1-9][0-9]{0,17})$/;
 const trackingLimit = 60 * 60;
-const trackingPrompt = 'В этом чате откройте меню вложений → «Геопозиция» → «Транслировать геопозицию». ' +
-  'Точка будет видна покупателю этого заказа до завершения доставки, не дольше часа.';
+const trackingPrompt = 'Откройте меню вложений → «Геопозиция» → «Транслировать геопозицию». Начните новую трансляцию в этом чате. Покупатель увидит карту не дольше часа.';
+const trackingRestart = 'Геопозиция покупателю не отправлена. Если в чате уже есть активная трансляция, остановите её в Telegram. ' +
+  'Затем нажмите «Поделиться геопозицией» в карточке доставки и начните новую трансляцию в этом чате.';
 const arrival = {
   ru: (code) => 'Заказ №' + code + '\nКурьер уже рядом и будет у вас примерно через 15 минут.',
   'sr-Latn': (code) => 'Porudžbina br. ' + code + '\nKurir je u blizini i stiže za oko 15 minuta.',
@@ -139,7 +140,7 @@ async function courierCallback(db, callback, match, updateId, send, enqueueHando
         if (enqueueHandover) await enqueueHandover(client, id);
         return answer(callback, 'Вручение отмечено. Администратор увидит отметку в заказе.');
       }
-      if (!order.telegram_chat_id) return answer(callback, 'Покупатель не подключил уведомления в Telegram.');
+      if (!order.telegram_chat_id) return answer(callback, 'Покупатель не подключил уведомления в Telegram. Свяжитесь с ним напрямую.', true);
       if (action === 'eta') return answer(callback, await notifyArrival(client, id, order, courier, send));
       if (courier.tracking_requested_at && courier.tracking_expires_at > new Date()) {
         return courier.source_message_id ? answer(callback, 'Покупатель уже видит вашу геопозицию.') :
@@ -159,19 +160,23 @@ async function courierCallback(db, callback, match, updateId, send, enqueueHando
 }
 
 async function relayLocation(db, message, updateId, edited, send) {
-  if (message.forward_origin || message.via_bot || !Number.isSafeInteger(message.message_id) ||
-      !Number.isSafeInteger(message.date) || !Number.isSafeInteger(updateId)) return;
   const chatId = String(message.chat.id);
+  const restart = () => edited ? undefined : courierMessage(chatId, trackingRestart);
+  if (message.forward_origin || message.via_bot || !Number.isSafeInteger(message.message_id) ||
+      !Number.isSafeInteger(message.date) || !Number.isSafeInteger(updateId)) return restart();
   const { rows: [active] } = await db.query(`SELECT order_id::text FROM belgrade_shop_couriers
     WHERE courier_chat_id=$1 AND tracking_requested_at IS NOT NULL`, [chatId]);
-  if (!active) return;
+  if (!active) return restart();
   const id = active.order_id;
   return withOrder(db, id, async (client, order, courier) => {
-    if (courier?.courier_chat_id !== chatId || !courier.tracking_requested_at) return;
+    if (courier?.courier_chat_id !== chatId || !courier.tracking_requested_at) return restart();
     if (!canNotify(order) || courier.tracking_expires_at <= new Date() ||
         (courier.buyer_chat_id && courier.buyer_chat_id !== order.telegram_chat_id)) {
       await stopTracking(client, id, courier, send);
-      return;
+      if (!edited && !order?.telegram_chat_id) {
+        return courierMessage(chatId, 'Покупатель не подключил уведомления в Telegram. Свяжитесь с ним напрямую.');
+      }
+      return restart();
     }
     const { latitude, longitude, live_period: period } = message.location;
     const sourceId = String(message.message_id);
@@ -184,7 +189,7 @@ async function relayLocation(db, message, updateId, edited, send) {
         return;
       }
     } else if (edited || message.date < Math.floor(courier.tracking_requested_at.getTime() / 1000)) {
-      return;
+      return restart();
     } else if (!live) {
       return courierMessage(chatId, 'Выберите «Транслировать геопозицию» в меню геопозиции Telegram.');
     }
@@ -206,7 +211,7 @@ async function relayLocation(db, message, updateId, edited, send) {
     }
 
     const seconds = Math.min(trackingLimit, message.date + period - Math.ceil(Date.now() / 1000));
-    if (seconds < 60) return;
+    if (seconds < 60) return restart();
     let target;
     try {
       target = await send('sendLocation', { chat_id: order.telegram_chat_id, latitude, longitude,
@@ -222,7 +227,8 @@ async function relayLocation(db, message, updateId, edited, send) {
       tracking_expires_at=to_timestamp($6)
       WHERE order_id=$1`, [id, sourceId, updateId, order.telegram_chat_id, target.message_id,
       (target.date ?? Math.floor(Date.now() / 1000)) + seconds]);
-    return courierMessage(chatId, 'Покупатель видит вашу геопозицию. Нажмите «Остановить трансляцию», когда доставка завершится.');
+    return courierMessage(chatId, 'Заказ №' + order.public_code +
+      '\nПокупатель видит вашу геопозицию. Нажмите «Остановить трансляцию», когда доставка завершится.');
   });
 }
 

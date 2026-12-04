@@ -252,10 +252,6 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
       return reply.code(401).send();
     }
     const courierResult = await handleCourierUpdate(db, request.body, send, enqueueHandover);
-    if (courierResult?.ok && request.body?.message?.location) {
-      const { chat, from } = request.body.message;
-      return buyerGuidance(db, String(chat.id), from, { linkedOnly: true });
-    }
     if (courierResult) return courierResult;
     if (request.body?.callback_query) {
       const callback = request.body.callback_query;
@@ -449,7 +445,7 @@ const clockTime = '(?:[0-9]|[01][0-9]|2[0-3])[:.][0-5][0-9]';
 const timeReply = new RegExp(`^(?:(?:с|od|from)\\s+)?(${clockTime})(?:\\s*(?:[-–—]|\\s(?:до|do|to)\\s)\\s*(${clockTime}))?$`, 'iu');
 const normalizeClock = value => value?.replace('.', ':').padStart(5, '0');
 
-async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
+async function buyerGuidance(db, chatId, sender) {
   const { rows: [order, other] } = await db.query(`SELECT o.locale, o.status, o.public_code, o.tracking_token,
       o.delivery_dates_version, cardinality(${openDeliveryDates}) AS open_dates, o.delivery_preference,
       o.delivery_selected_date::text, o.delivery_selected_date=ANY(${openDeliveryDates}) AS selected_date_open,
@@ -465,7 +461,7 @@ async function buyerGuidance(db, chatId, sender, { linkedOnly = false } = {}) {
     WHERE o.telegram_chat_id=$1
     ORDER BY (o.status='pending_confirmation') DESC, o.id DESC LIMIT 2`, [chatId]);
   const text = copy[order?.locale ?? telegramLocale(sender)];
-  if (!order) return linkedOnly ? { ok: true } : buyerMessage(chatId, text.trackingLinkNeeded, text);
+  if (!order) return buyerMessage(chatId, text.trackingLinkNeeded, text);
   if (order.status === 'pending_confirmation' && other?.status === 'pending_confirmation') {
     return buyerMessage(chatId, text.useOrderButtons, text);
   }
