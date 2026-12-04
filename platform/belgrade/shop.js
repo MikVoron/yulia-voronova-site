@@ -693,6 +693,7 @@
     let catalogUnavailable = false;
     const orderingStatus = root.querySelector('[data-ordering-status]');
     const startingPriceLabel = root.querySelector('[data-starting-price]');
+    const startingPriceAmount = startingPriceLabel?.querySelector('strong') ?? document.createElement('strong');
     let catalogueVersion = 0;
     let step = 1;
     let submitting = false;
@@ -974,7 +975,11 @@
       }
       if (startingPriceLabel) {
         startingPriceLabel.hidden = !Number.isFinite(startingPrice);
-        if (!startingPriceLabel.hidden) startingPriceLabel.textContent = text.startingPrice.replace('{price}', formatPrice(startingPrice));
+        if (!startingPriceLabel.hidden) {
+          const [beforePrice, afterPrice] = text.startingPrice.split('{price}');
+          startingPriceAmount.textContent = formatPrice(startingPrice);
+          startingPriceLabel.replaceChildren(beforePrice, startingPriceAmount, afterPrice);
+        }
       }
       for (const [id, quantity] of quantities) {
         const product = catalogue.get(id);
@@ -1336,8 +1341,11 @@
   buttons.forEach(button => {
     button.addEventListener('click', () => selectLanguage(button.dataset.language));
   });
+  const author = root.querySelector('.reference-author');
+  const mobileLayout = window.matchMedia('(max-width: 850px)');
   document.addEventListener('click', event => {
     if (cart.open && !cart.contains(event.target)) cart.open = false;
+    if (mobileLayout.matches && author?.open && !author.contains(event.target)) author.open = false;
   });
   cart.addEventListener('keydown', event => {
     if (event.key === 'Escape' && cart.open) {
