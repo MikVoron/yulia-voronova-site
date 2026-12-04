@@ -10,6 +10,9 @@
       sendCounter: 'Отправить время', back: 'Назад', yourTime: 'Ваше время по Белграду',
       buyer_proposed: 'Ваше время отправлено. Ждём подтверждения кухни.', awaitingKitchen: 'Ждём подтверждения кухни',
       invalidTime: 'Укажите будущую дату и время. Если указали интервал, окончание должно быть позже начала.',
+      deliveryHours: ({ start, end }) => `Доставка доступна с ${start} до ${end} по Белграду.`,
+      preferenceTitle: 'Когда вам удобнее принять доставку?', preferenceAny: 'Любое время',
+      preferenceSaved: 'Сохранили ваше пожелание', preferenceUnavailable: 'Мы уже начали согласовывать точное время доставки.',
       waitingForNewTime: 'Ожидает нового времени',
       conflict: 'Это предложение уже изменилось. Проверьте актуальное время.',
       copy: 'Скопировать ссылку', copied: 'Ссылка скопирована.', telegram: 'Уведомления в Telegram',
@@ -27,6 +30,9 @@
       sendCounter: 'Pošalji termin', back: 'Nazad', yourTime: 'Vaš termin po beogradskom vremenu',
       buyer_proposed: 'Vaš predlog je poslat. Čekamo potvrdu kuhinje.', awaitingKitchen: 'Čeka potvrdu kuhinje',
       invalidTime: 'Unesite budući datum i vreme. Kraj intervala mora biti posle početka.',
+      deliveryHours: ({ start, end }) => `Dostava od ${start} do ${end} po Beogradu.`,
+      preferenceTitle: 'Kada vam više odgovara dostava?', preferenceAny: 'Bilo koje vreme',
+      preferenceSaved: 'Sačuvali smo vaš izbor', preferenceUnavailable: 'Već dogovaramo tačan termin dostave.',
       waitingForNewTime: 'Čeka novi termin', conflict: 'Predlog je promenjen. Proverite trenutni termin.',
       copy: 'Kopiraj link', copied: 'Link je kopiran.', telegram: 'Obaveštenja na Telegramu',
       help: 'Pitanje o porudžbini?', email: 'E-pošta', reference: 'Porudžbina br. ', retry: 'Osveži',
@@ -43,6 +49,9 @@
       sendCounter: 'Send proposed time', back: 'Back', yourTime: 'Your proposed time in Belgrade',
       buyer_proposed: 'Your proposed time was sent. We’re waiting for the kitchen to confirm.', awaitingKitchen: 'Awaiting kitchen confirmation',
       invalidTime: 'Enter a date and time in the future. The end time must be after the start time.',
+      deliveryHours: ({ start, end }) => `Delivery is available from ${start} to ${end} Belgrade time.`,
+      preferenceTitle: 'What time of day works best for delivery?', preferenceAny: 'Any time',
+      preferenceSaved: 'We’ve saved your preference', preferenceUnavailable: 'We’ve already started arranging your exact delivery time.',
       waitingForNewTime: 'Awaiting a new time', conflict: 'The offer has changed. Check the latest time.',
       copy: 'Copy link', copied: 'Link copied.', telegram: 'Telegram updates',
       help: 'Questions about your order?', email: 'Email', reference: 'Order #', retry: 'Refresh',
@@ -63,6 +72,10 @@
   const openCounter = select('[data-counter-open]');
   const closeCounter = select('[data-counter-close]');
   const counterForm = select('.belgrade-order-counter');
+  const preferencePanel = select('[data-delivery-preference]');
+  const preferenceActions = select('[data-preference-actions]');
+  const preferenceButtons = [...preferenceActions.querySelectorAll('button')];
+  const preferenceSaved = select('[data-preference-saved]');
   const token = location.hash.slice(1);
   let locale = 'ru';
   let order;
@@ -73,7 +86,7 @@
 
   function showMessage(key) {
     message = key;
-    const text = key ? copy[locale][key] : '';
+    const text = key === 'outsideDeliveryHours' && order?.deliveryHours ? copy[locale].deliveryHours(order.deliveryHours) : key ? copy[locale][key] : '';
     if (feedback.textContent !== text) feedback.textContent = text;
   }
 
@@ -124,6 +137,21 @@
       if (changedOffer) counterForm.reset();
       if (changedOffer || canAccept === false) showCounter(canAccept === false);
     }
+    const hours = data.deliveryHours;
+    for (const input of [counterForm.elements.start, counterForm.elements.end]) {
+      input.min = hours?.start ?? '';
+      input.max = hours?.end ?? '';
+    }
+    if (hours) select('[data-text="counterHint"]').textContent = text.deliveryHours(hours);
+    const canChoosePreference = data.canChooseDeliveryPreference;
+    preferencePanel.hidden = !hours || data.status !== 'pending_confirmation' || (!canChoosePreference && !data.deliveryPreference);
+    preferenceActions.hidden = !canChoosePreference;
+    preferenceSaved.hidden = !data.deliveryPreference;
+    if (!preferencePanel.hidden) {
+      const labels = { first: `${hours.start}–${hours.split}`, second: `${hours.split}–${hours.end}`, any: text.preferenceAny };
+      for (const button of preferenceButtons) button.textContent = labels[button.dataset.preference];
+      if (data.deliveryPreference) preferenceSaved.textContent = text.preferenceSaved + ' · ' + labels[data.deliveryPreference];
+    }
     const draft = encodeURIComponent(reference);
     const whatsapp = data.contacts.whatsapp;
     const viber = data.contacts.viber;
@@ -153,7 +181,7 @@
       const response = await post('');
       if (response.status === 404) {
         missing = true;
-        summary.hidden = help.hidden = offer.hidden = retry.hidden = true;
+        summary.hidden = help.hidden = offer.hidden = retry.hidden = preferencePanel.hidden = true;
         showMessage('missing');
         return;
       }
@@ -181,8 +209,9 @@
     for (const control of controls) control.disabled = true;
     try {
       const response = await post('/schedule', { version: order.scheduleOffer.version, accept: !counter, counter });
-      if (response.status === 400 && counter) {
-        showMessage('invalidTime');
+      if (response.status === 400) {
+        const { error } = await response.json();
+        showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' : 'invalidTime');
         return;
       }
       if (response.status === 409) showMessage('conflict');
@@ -213,6 +242,32 @@
     const { date, start, end } = counterForm.elements;
     void sendSchedule({ date: date.value, start: start.value, ...(end.value && { end: end.value }) });
   });
+
+  for (const button of preferenceButtons) {
+    button.addEventListener('click', async () => {
+      if (loading || replying || !order?.canChooseDeliveryPreference) return;
+      replying = true;
+      for (const choice of preferenceButtons) choice.disabled = true;
+      let refreshOrder = false;
+      try {
+        const response = await post('/delivery-preference', { preference: button.dataset.preference });
+        if (response.status === 409) {
+          showMessage('preferenceUnavailable');
+          refreshOrder = true;
+        } else {
+          if (!response.ok) throw new Error();
+          const { deliveryPreference } = await response.json();
+          render({ ...order, deliveryPreference, canChooseDeliveryPreference: false });
+        }
+      } catch {
+        showMessage('error');
+      } finally {
+        replying = false;
+        for (const choice of preferenceButtons) choice.disabled = false;
+      }
+      if (refreshOrder) await refresh();
+    });
+  }
 
   select('[data-copy-order]').addEventListener('click', async () => {
     try {

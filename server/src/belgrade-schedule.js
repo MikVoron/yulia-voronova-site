@@ -4,6 +4,19 @@ const scheduleDateField = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2
 const scheduleTimePattern = (separator = ':') => '(?:[01][0-9]|2[0-3])' + separator + '[0-5][0-9]';
 const scheduleTimeField = { type: 'string', pattern: '^' + scheduleTimePattern() + '$' };
 const validTime = new RegExp(scheduleTimeField.pattern);
+const deliveryHours = { start: '08:00', split: '15:00', end: '22:00' };
+const deliveryPreferences = ['first', 'second', 'any'];
+const deliveryPreferenceAvailable = `o.fulfillment='delivery' AND o.status='pending_confirmation' AND o.delivery_preference IS NULL
+  AND NOT EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id)`;
+
+function withinDeliveryHours(fulfillment, start, end) {
+  if (fulfillment !== 'delivery') return true;
+  const withinHours = time => {
+    const precise = time.length === 5 ? time + ':00' : time;
+    return precise >= deliveryHours.start + ':00' && precise <= deliveryHours.end + ':00';
+  };
+  return withinHours(start) && (!end || withinHours(end));
+}
 
 function validDate(date) {
   if (!date || date.startsWith('0000-')) return false;
@@ -14,6 +27,27 @@ function validDate(date) {
 async function scheduleIsUpcoming(client, date, time) {
   const { rows: [clock] } = await client.query(`SELECT (($1::date + $2::time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming`, [date, time]);
   return clock.upcoming;
+}
+
+async function saveDeliveryPreference(db, { id = null, chatId = null, trackingToken = null, preference }) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [order] } = await client.query(`SELECT o.id, o.locale, o.delivery_preference FROM belgrade_shop_orders o
+      WHERE (o.id=$1 AND o.telegram_chat_id=$2) OR o.tracking_token=$3 FOR UPDATE OF o`, [id, chatId, trackingToken]);
+    if (order && !order.delivery_preference) {
+      const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders o SET delivery_preference=$2
+        WHERE o.id=$1 AND ${deliveryPreferenceAvailable} RETURNING delivery_preference`, [order.id, preference]);
+      order.delivery_preference = updated?.delivery_preference ?? null;
+    }
+    await client.query('COMMIT');
+    return order;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function productsAllowFulfillment(client, id, fulfillment) {
@@ -55,7 +89,7 @@ async function respondToSchedule(client, {
   }
   if (promptBuyer || (accept && offer.telegram_prompt_message_id)) {
     if (!offer.telegram_prompt_message_id) {
-      const messageId = await promptBuyer(locale);
+      const messageId = await promptBuyer(locale, offer.fulfillment);
       await client.query(`UPDATE belgrade_shop_schedule_offers SET telegram_prompt_message_id=$3
         WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, messageId]);
     }
@@ -68,6 +102,7 @@ async function respondToSchedule(client, {
     if (!date || !validTime.test(start) || (end && !validTime.test(end))) return invalid('format');
     if (!validDate(date)) return invalid('date');
     if (end && end <= start) return invalid('window');
+    if (!withinDeliveryHours(offer.fulfillment, start, end)) return invalid('deliveryHours');
     if (!await scheduleIsUpcoming(client, date, start)) return invalid('past');
     await client.query('UPDATE belgrade_shop_orders SET version=version+1, updated_at=now() WHERE id=$1', [id]);
     await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_proposed', buyer_date=$3, buyer_time=$4, buyer_time_end=$5
@@ -77,6 +112,9 @@ async function respondToSchedule(client, {
   }
 
   if (accept) {
+    if (!withinDeliveryHours(offer.fulfillment, offer.fulfillment_time, offer.fulfillment_time_end)) {
+      return { outcome: 'outside_delivery_hours', locale, found: true };
+    }
     if (offer.delivery_house_key) await lockAddress(client, { house: offer.delivery_house_key });
     if (!await productsAllowFulfillment(client, id, offer.fulfillment)) return { outcome: 'unavailable', locale };
     await client.query(`UPDATE belgrade_shop_orders
@@ -106,4 +144,5 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
   [id, fee, date, start, end, event]);
 }
 
-module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, scheduleTimePattern };
+module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
+  scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference };

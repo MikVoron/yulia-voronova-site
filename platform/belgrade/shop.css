@@ -266,7 +266,7 @@ body { margin: 0; }
 #belgrade-shop .belgrade-order-secondary:hover { border-color: var(--shop-accent); }
 #belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
 #belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):disabled { cursor: wait; opacity: .65; }
-#belgrade-shop .belgrade-receipt-links { display: flex; flex-wrap: wrap; gap: 8px; }
+#belgrade-shop .belgrade-receipt-links:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
 #belgrade-shop :is(.belgrade-telegram-label-mobile, .belgrade-telegram-icon) { display: none; }
 @media (max-width: 600px) {
   #belgrade-shop .belgrade-telegram-connect.belgrade-order-primary :is(.belgrade-telegram-label, .belgrade-telegram-arrow) {

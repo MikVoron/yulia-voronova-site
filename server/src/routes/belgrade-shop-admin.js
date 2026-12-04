@@ -1,7 +1,8 @@
 const { requireAdmin } = require('../middleware');
 const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
-const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField } = require('../belgrade-schedule');
+const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
+  withinDeliveryHours, deliveryPreferenceAvailable } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -159,6 +160,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     reply.header('Cache-Control', 'private, no-store');
     const { status, before, order } = request.query;
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
+      o.delivery_preference AS "deliveryPreference",
+      (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
       (SELECT jsonb_build_object(
         'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
@@ -186,9 +189,15 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const byOrder = new Map(orders.map(order => [order.orderNumber, []]));
     for (const line of lines.rows) byOrder.get(line.orderNumber).push(line);
     return {
-      orders: orders.map(({ trackingToken, ...order }) => ({ ...order, needsDeliveryFee: needsDeliveryFee(order),
-        trackingUrl: trackingUrl(trackingToken), canInviteCourier: config.buyerEnabled,
-        items: byOrder.get(order.orderNumber) })),
+      orders: orders.map(({ trackingToken, ...order }) => {
+        const offer = order.scheduleOffer;
+        if ((offer?.state === 'pending' && !withinDeliveryHours(order.fulfillment, offer.start, offer.end)) ||
+            (offer?.state === 'buyer_proposed' && !withinDeliveryHours(order.fulfillment, offer.buyerStart, offer.buyerEnd))) {
+          offer.state = 'outside_hours';
+        }
+        return { ...order, needsDeliveryFee: needsDeliveryFee(order), deliveryHours: order.fulfillment === 'delivery' ? deliveryHours : null,
+          trackingUrl: trackingUrl(trackingToken), canInviteCourier: config.buyerEnabled, items: byOrder.get(order.orderNumber) };
+      }),
       next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
     };
   });
@@ -331,6 +340,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         timeEnd = proposal.buyer_time_end;
         fee = proposal.delivery_fee_rsd;
         recordAgreement = proposal.record_delivery_agreement;
+        if (!withinDeliveryHours(order.fulfillment, time, timeEnd)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
         if (!await scheduleIsUpcoming(client, date, time)) return await reject(400, 'SCHEDULE_IN_PAST');
         await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_accepted'
           WHERE order_id=$1 AND order_version=$2-1`, [id, version]);
@@ -338,6 +348,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (!validDate(fulfillmentDate) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
         if ((action === 'offer_schedule' && !fulfillmentTimeEnd) ||
             (fulfillmentTimeEnd && fulfillmentTimeEnd <= fulfillmentTime)) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
+        if (!withinDeliveryHours(order.fulfillment, fulfillmentTime, fulfillmentTimeEnd)) {
+          return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
+        }
         const manualFee = needsDeliveryFee(order);
         if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
         if (manualDelivery && deliveryFeeRsd !== undefined) return await reject(400, 'DELIVERY_OFFER_REQUIRED');

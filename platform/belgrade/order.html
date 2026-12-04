@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Voronova Kitchen</title>
-  <link rel="stylesheet" href="shop.css?v=20261204-order-time">
-  <script src="order.js?v=20261204-order-time" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261204-delivery-hours">
+  <script src="order.js?v=20261204-delivery-hours" defer></script>
 </head>
 <body id="belgrade-shop">
   <div class="belgrade-order-page">
@@ -59,6 +59,15 @@
           <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
         </div>
         <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
+      </section>
+      <section class="belgrade-order-summary" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
+        <h2 id="delivery-preference-title" data-text="preferenceTitle">Когда вам удобнее принять доставку?</h2>
+        <div class="belgrade-receipt-links" data-preference-actions>
+          <button class="belgrade-order-secondary" type="button" data-preference="first">08:00–15:00</button>
+          <button class="belgrade-order-secondary" type="button" data-preference="second">15:00–22:00</button>
+          <button class="belgrade-order-secondary" type="button" data-preference="any" data-text="preferenceAny">Любое время</button>
+        </div>
+        <p data-preference-saved role="status" hidden></p>
       </section>
       <section class="belgrade-order-help" aria-labelledby="order-help-title" hidden>
         <h2 id="order-help-title" data-text="help">Вопрос по заказу?</h2>

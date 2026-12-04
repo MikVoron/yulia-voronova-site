@@ -33,8 +33,6 @@ beforeAll(async () => {
   for (const filename of readdirSync(dir).filter(name => /^0[456]\d_belgrade_/.test(name)).sort()) {
     await pg.exec(readFileSync(new URL(filename, dir), 'utf8'));
   }
-  await pg.exec(readFileSync(new URL('061_belgrade_courier_tracking.sql', dir), 'utf8'));
-  await pg.exec(readFileSync(new URL('062_belgrade_courier_handover.sql', dir), 'utf8'));
   vi.stubEnv('JWT_SECRET', 'isolated-courier-jwt-secret-only-for-validation');
   vi.spyOn(identityDb, 'query').mockImplementation(async (sql, [id]) => ({ rows: [
     sql.includes('is_blocked') ? { is_blocked: false } : { role: id === admin.id ? 'admin' : 'user' }
@@ -147,6 +145,79 @@ const chat = id => ({ type: 'private', id });
 const incoming = (id, data) => ({ chat: chat(id), from: { id }, ...data });
 const join = (id, link) => hook({ message: incoming(id, { text: '/start ' + new URL(link).searchParams.get('start') }) });
 
+it('asks for the preferred delivery window after the Telegram order receipt and shows the answer in admin', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  await join(301, buyerLink(guest, guest.request_id, config));
+  const notify = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['buyer_telegram', 'buyer_delivery_preference'], sendTelegram: notify });
+  await dispatch();
+  expect(notify).toHaveBeenCalledExactlyOnceWith('301', expect.stringContaining('Ваш заказ получен и ожидает подтверждения.'));
+  await dispatch();
+  expect(notify).toHaveBeenLastCalledWith('301', expect.stringContaining('В какое время вам удобнее принять доставку?'), {
+    inline_keyboard: [
+      [{ text: '08:00–15:00', callback_data: `bgpref:first:${guest.id}` }],
+      [{ text: '15:00–22:00', callback_data: `bgpref:second:${guest.id}` }],
+      [{ text: 'Любое время', callback_data: `bgpref:any:${guest.id}` }]
+    ]
+  });
+  const choose = (from, preference) => hook({ callback_query: {
+    id: 'preference-click', from: { id: from, language_code: 'ru' }, message: { chat: chat(from), message_id: 20 },
+    data: `bgpref:${preference}:${guest.id}`
+  } });
+  await choose(302, 'first');
+  expect(send).not.toHaveBeenCalled();
+  expect((await choose(301, 'second')).json().text).toContain('Учтём ваше пожелание');
+  await choose(301, 'first');
+  expect(send).toHaveBeenLastCalledWith('editMessageText', expect.objectContaining({
+    text: expect.stringContaining('15:00–22:00'), reply_markup: { inline_keyboard: [] }
+  }));
+  const listed = await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders });
+  expect(listed.json().orders[0]).toMatchObject({ deliveryPreference: 'second', version: guest.version, canChooseDeliveryPreference: false });
+});
+
+it('records the delivery window from the private order page and enforces delivery hours on scheduling', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  const receipt = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token: guest.tracking_token } });
+  const prefer = preference => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/delivery-preference',
+    payload: { token: guest.tracking_token, preference } });
+  const change = (action, version, start, end) => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action, version, fulfillmentDate: '2099-06-15', fulfillmentTime: start, fulfillmentTimeEnd: end } });
+  expect((await receipt()).json()).toMatchObject({ canChooseDeliveryPreference: true,
+    deliveryHours: { start: '08:00', split: '15:00', end: '22:00' } });
+  expect((await prefer('any')).json()).toEqual({ deliveryPreference: 'any' });
+  expect((await prefer('second')).json()).toEqual({ deliveryPreference: 'any' });
+  expect((await change('offer_schedule', guest.version, '07:59', '14:00')).json()).toEqual({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
+  expect((await change('confirm', guest.version, '12:00', '22:01')).json()).toEqual({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
+  const offered = await change('offer_schedule', guest.version, '08:00', '22:00');
+  expect(offered.statusCode).toBe(200);
+  const { version } = offered.json();
+  const reply = counter => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
+    payload: { token: guest.tracking_token, version, accept: !counter, counter } });
+  expect((await reply({ date: '2099-06-15', start: '22:01' })).json()).toEqual({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
+  await query(`UPDATE belgrade_shop_schedule_offers SET fulfillment_time='07:30' WHERE order_id=$1`, [guest.id]);
+  expect((await receipt()).json().scheduleOffer.canAccept).toBe(false);
+  expect((await reply()).json()).toEqual({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });
+  expect((await reply({ date: '2099-06-15', start: '20:30', end: '22:00' })).json()).toEqual({ outcome: 'buyer_proposed' });
+  const confirmed = await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,
+    payload: { action: 'accept_buyer_schedule', version: version + 1 } });
+  expect(confirmed.json().status).toBe('confirmed');
+  expect((await receipt()).json()).toMatchObject({ fulfillmentTime: '20:30', fulfillmentTimeEnd: '22:00' });
+});
+
+it('leaves pickup hours unchanged and closes the preference question once the admin proposes a time', async () => {
+  const pickup = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null });
+  const delivery = await order({ status: 'pending_confirmation', chat: null });
+  const propose = row => app.inject({ method: 'PUT', url: ordersPath + '/' + row.id, headers: adminHeaders,
+    payload: { action: 'offer_schedule', version: row.version, fulfillmentDate: '2099-06-15',
+      fulfillmentTime: row.fulfillment === 'pickup' ? '07:00' : '10:00', fulfillmentTimeEnd: '11:00' } });
+  const prefer = row => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/delivery-preference',
+    payload: { token: row.tracking_token, preference: 'first' } });
+  expect((await prefer(pickup)).statusCode).toBe(409);
+  expect((await propose(pickup)).statusCode).toBe(200);
+  expect((await propose(delivery)).statusCode).toBe(200);
+  expect((await prefer(delivery)).statusCode).toBe(409);
+});
+
 it('notifies a linked buyer of an admin cancellation even when a previous Telegram message is waiting to retry', async () => {
   const guest = await order({ status: 'pending_confirmation', chat: null });
   await join(301, buyerLink(guest, guest.request_id, config));
@@ -247,6 +318,7 @@ it('negotiates several Telegram time offers and closes the buttons with the reco
   expect((await respond('15.06.2099 14,30', 100)).json().text).toContain('Не удалось прочитать дату или время');
   expect((await respond('31.06.2099 14:30', 100)).json().text).toContain('Такой даты нет в календаре');
   expect((await respond('15.06.2099 16.00-14.30', 100)).json().text).toContain('Конец интервала должен быть позже начала');
+  expect((await respond('15.06.2099 20.30-22.01', 100)).json().text).toContain('Доставка доступна с 08:00 до 22:00');
   expect((await respond('15.06.2000 14.30-16.00', 100)).json().text).toContain('Это время уже прошло по Белграду');
   expect((await respond('15.06.2099 14.30-16.00', 110)).json()).toMatchObject({
     method: 'sendMessage', text: 'Спасибо, получили ваше время! Сейчас всё проверим и ответим здесь.',
@@ -450,6 +522,14 @@ it('records one handover, stops the map, and leaves closing the order to the adm
   const completed = await app.inject({ method: 'PUT', url: ordersPath + '/' + row.id, headers: adminHeaders,
     payload: { action: 'complete', version: 1 } });
   expect(completed.json().status).toBe('completed');
+
+  const notifyBuyer = vi.fn();
+  const dispatchBuyer = createDispatcher({ database: db, channels: ['buyer_courier_telegram'], sendTelegram: notifyBuyer });
+  await dispatchBuyer();
+  await dispatchBuyer();
+  expect(notifyBuyer).toHaveBeenCalledExactlyOnceWith('301',
+    'Курьер отметил, что заказ доставлен. Спасибо, что заказали у нас! Если вы не получили заказ или с ним что-то не так, напишите нам.',
+    { inline_keyboard: [[{ text: 'Написать нам', url: 'https://t.me/VoronovaKitchen_Belgrade' }]] });
 });
 
 it('accepts a handover even if the buyer has no Telegram chat', async () => {
@@ -460,4 +540,19 @@ it('accepts a handover even if the buyer has no Telegram chat', async () => {
   const { rows } = await query('SELECT channel FROM belgrade_shop_notifications WHERE order_id=$1', [row.id]);
   expect(rows).toEqual([{ channel: 'admin_courier_telegram' }]);
   expect(send).not.toHaveBeenCalled();
+});
+
+it('skips the buyer handover message if the admin cancels before Telegram sends it', async () => {
+  const row = await order();
+  await assign(row);
+  await button(401, 'delivered', row.id);
+  const cancelled = await app.inject({ method: 'PUT', url: ordersPath + '/' + row.id, headers: adminHeaders,
+    payload: { action: 'cancel', version: row.version } });
+  expect(cancelled.json().status).toBe('cancelled');
+  const sendTelegram = vi.fn();
+  await createDispatcher({ database: db, channels: ['buyer_courier_telegram'], sendTelegram })();
+  expect(sendTelegram).not.toHaveBeenCalled();
+  const { rows } = await query(`SELECT state FROM belgrade_shop_notifications
+    WHERE order_id=$1 AND channel='buyer_courier_telegram'`, [row.id]);
+  expect(rows).toEqual([{ state: 'skipped' }]);
 });

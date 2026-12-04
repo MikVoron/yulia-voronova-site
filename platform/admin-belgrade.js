@@ -78,6 +78,7 @@
         ADDRESS_REVIEW_REQUIRED: 'Проверьте адрес в истории доставок. Нужен один точный адрес из реестра.',
         SCHEDULE_REQUIRED: 'Проверьте дату и время получения.',
         SCHEDULE_WINDOW_REQUIRED: 'Укажите время окончания позже начала интервала.',
+        SCHEDULE_OUTSIDE_DELIVERY_HOURS: 'Укажите время в пределах часов доставки по Белграду.',
         SCHEDULE_IN_PAST: 'Выберите время в будущем по Белграду.',
         SCHEDULE_UNAVAILABLE: 'Это время больше нельзя подтвердить. Обновите заказ.'
     };
@@ -286,6 +287,14 @@
         const schedule = order.fulfillmentDate ? ' · ' + formatSchedule(order.fulfillmentDate, order.fulfillmentTime, order.fulfillmentTimeEnd) : '';
         article.querySelector('[data-order-fulfillment]').textContent =
             fulfillment + schedule + ' · Создан ' + createdAt.format(new Date(order.createdAt));
+        const hours = order.deliveryHours;
+        if (hours && (order.deliveryPreference || order.canChooseDeliveryPreference)) {
+            const preference = article.querySelector('[data-order-delivery-preference]');
+            const labels = { first: `${hours.start}–${hours.split}`, second: `${hours.split}–${hours.end}`, any: 'любое время' };
+            preference.hidden = false;
+            preference.textContent = order.deliveryPreference ? 'Покупателю удобно · ' + labels[order.deliveryPreference] :
+                'Покупатель ещё не указал удобный интервал доставки.';
+        }
         article.querySelector('[data-order-total]').textContent = order.deliveryFeeRsd === null
             ? 'Товары ' + formatPrice(order.subtotalRsd) + ' · Доставка уточняется'
             : 'Итого ' + formatPrice(order.subtotalRsd + order.deliveryFeeRsd) +
@@ -318,6 +327,15 @@
             return article;
         }
         const { fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd, deliveryFeeRsd, deliveryOfferRsd, deliveryAgreed } = form.elements;
+        if (hours) {
+            for (const input of [fulfillmentTime, fulfillmentTimeEnd]) {
+                input.min = hours.start;
+                input.max = hours.end;
+            }
+            const hint = form.querySelector('[data-order-delivery-hours]');
+            hint.textContent = 'Часы доставки по Белграду · ' + hours.start + '–' + hours.end;
+            hint.hidden = manual && !hasOffer;
+        }
         fulfillmentDate.value = order.fulfillmentDate ?? '';
         fulfillmentTime.value = order.fulfillmentTime ?? '';
         fulfillmentTimeEnd.value = order.fulfillmentTimeEnd ?? '';
@@ -444,7 +462,8 @@
             declined: 'Покупатель просит другое время',
             expired: 'Предыдущее предложение больше не действует',
             buyer_proposed: 'Покупатель предложил время',
-            buyer_expired: 'Предложение покупателя больше не действует'
+            buyer_expired: 'Предложение покупателя больше не действует',
+            outside_hours: 'Предложенное время выходит за часы доставки'
         }[state];
         status.hidden = !label;
         if (label) status.textContent = label + ' · ' + (buyerDate ? formatSchedule(buyerDate, buyerStart, buyerEnd) : formatSchedule(date, start, end));
