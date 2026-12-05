@@ -74,6 +74,9 @@ body { margin: 0; }
 }
 #belgrade-shop .reference-starting-price { grid-column: 1; }
 #belgrade-shop .belgrade-note { grid-column: 1 / -1; margin-block-start: 4px; color: var(--shop-subtle); font-size: 13px; }
+@media (min-width: 851px) {
+  #belgrade-shop .reference-starting-price { margin-block-start: 12px; }
+}
 #belgrade-shop .belgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 #belgrade-shop .belgrade-product {
   display: flex; flex-direction: column; border: 1px solid var(--shop-border);
