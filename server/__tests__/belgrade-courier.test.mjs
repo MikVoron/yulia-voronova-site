@@ -201,6 +201,11 @@ it('lets a guest view and confirm a proposed time without linking a Telegram acc
   const dispatch = createDispatcher({ database: db, channels: ['email'], sendEmail, sendTelegram: send });
   await dispatch();
   expect(sendEmail.mock.calls[0]?.[5]).toMatch(new RegExp('/belgrade/order.html#' + guest.tracking_token + '$'));
+  expect(sendEmail.mock.calls[0][6]).toEqual({
+    question: 'Подходит ли вам это время получения?', time: '15 июня 2099 г. · 12:00–14:00 (по Белграду)'
+  });
+  expect(sendEmail.mock.calls[0][2].join('\n')).not.toContain('Сараевская');
+  sendEmail.mockClear();
 
   expect((await respond(version, false)).json()).toEqual({ outcome: 'declined' });
   expect((await view(guest.tracking_token)).json()).toMatchObject({ waitingForNewTime: true, scheduleOffer: null });
@@ -213,6 +218,12 @@ it('lets a guest view and confirm a proposed time without linking a Telegram acc
   expect((await view(guest.tracking_token)).json()).toMatchObject({
     status: 'confirmed', fulfillmentDate: '2099-06-15', fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00', scheduleOffer: null
   });
+  await dispatch();
+  await dispatch();
+  expect(sendEmail).toHaveBeenCalledExactlyOnceWith(guest.email, expect.stringContaining(guest.public_code), expect.arrayContaining([
+    'Адрес самовывоза: Белград, Савски-Венац, ул. Сараевская, д. 36.',
+    expect.stringContaining('напишите нам за час до приезда')
+  ]), expect.any(String), 'ru', expect.any(String), null);
 });
 
 function hook(payload, secret = config.secret) {
@@ -223,6 +234,48 @@ function hook(payload, secret = config.secret) {
 const chat = id => ({ type: 'private', id });
 const incoming = (id, data) => ({ chat: chat(id), from: { id }, ...data });
 const join = (id, link) => hook({ message: incoming(id, { text: '/start ' + new URL(link).searchParams.get('start') }) });
+
+it.each(['bot', 'website', 'counteroffer'])('sends an agreed pickup to linked Telegram after confirmation via %s', async source => {
+  const guest = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null, locale: 'sr-Latn' });
+  expect((await join(301, buyerLink(guest, guest.request_id, config))).statusCode).toBe(200);
+  const sendEmail = vi.fn(), sendTelegram = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email', 'buyer_telegram'], sendEmail, sendTelegram });
+  await dispatch();
+  sendTelegram.mockClear();
+  const change = payload => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders, payload });
+  const date = '2099-06-15';
+  const offer = await change({ action: 'offer_schedule', version: guest.version,
+    fulfillmentDate: date, fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' });
+  expect(offer.statusCode).toBe(200);
+  const { version } = offer.json();
+  const respond = payload => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
+    payload: { token: guest.tracking_token, version, ...payload } });
+  await dispatch();
+  expect(sendTelegram.mock.calls[0][1]).not.toContain('Sarajevska');
+  expect(sendEmail.mock.calls[0][2].join('\n')).not.toContain('Sarajevska');
+  sendTelegram.mockClear();
+  sendEmail.mockClear();
+
+  if (source === 'bot') {
+    const accept = () => hook({ callback_query: { id: 'pickup-confirm', from: { id: 301 },
+      message: { chat: chat(301), message_id: 50 }, data: `bgtime:yes:${guest.id}:${version}` } });
+    expect((await accept()).statusCode).toBe(200);
+    expect((await accept()).statusCode).toBe(200);
+  } else if (source === 'website') {
+    expect((await respond({ accept: true })).json()).toEqual({ outcome: 'accepted' });
+  } else {
+    expect((await respond({ accept: false, counter: { date, start: '15:00' } })).json()).toEqual({ outcome: 'buyer_proposed' });
+    expect((await change({ action: 'accept_buyer_schedule', version: version + 1 })).json().status).toBe('confirmed');
+  }
+
+  await dispatch();
+  await dispatch();
+  expect(sendTelegram).toHaveBeenCalledExactlyOnceWith('301',
+    expect.stringContaining('Adresa za preuzimanje: Beograd, Savski venac, Sarajevska 36.'),
+    { inline_keyboard: [[{ text: 'Pišite nam', url: 'https://t.me/VoronovaKitchen_Belgrade' }]] });
+  expect(sendTelegram.mock.calls[0][1]).toContain('sat vremena pre dolaska');
+  expect(sendEmail).not.toHaveBeenCalled();
+});
 
 it('explains how to start, confirms linking and stopping, and directs regular messages to kitchen support', async () => {
   const guest = await order({ status: 'pending_confirmation', chat: null });
@@ -511,7 +564,7 @@ it('notifies a linked buyer of an admin cancellation even when a previous Telegr
   await dispatch();
   const cancellation = 'Ваш заказ отменён. Спасибо, что выбрали нашу кухню! Будем рады приготовить для вас в другой раз.';
   expect(sendEmail).toHaveBeenCalledExactlyOnceWith(guest.email, 'Заказ №' + guest.public_code, [cancellation],
-    guest.public_code + '-' + (guest.version + 1), 'ru', expect.stringContaining('/belgrade/order.html#'));
+    guest.public_code + '-' + (guest.version + 1), 'ru', expect.stringContaining('/belgrade/order.html#'), null);
   expect(sendTelegram).toHaveBeenCalledExactlyOnceWith('301',
     expect.stringContaining('Заказ №' + guest.public_code + '\n' + cancellation + '\nhttps://plate.voronova.online/belgrade/order.html#'));
   const { rows } = await query(`SELECT state FROM belgrade_shop_notifications

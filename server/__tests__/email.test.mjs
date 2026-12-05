@@ -67,6 +67,27 @@ describe('email template escaping', () => {
     expect(message.html).not.toContain('Умная тарелка');
   });
 
+  it('puts the proposed date and time before the confirmation button and links both support chats', async () => {
+    vi.stubEnv('BELGRADE_WHATSAPP_PHONE', '+381 63 1234567');
+    vi.stubEnv('BELGRADE_VIBER_CHAT_URL', 'https://viber.me/381631234567');
+    const orderUrl = 'https://plate.voronova.online/belgrade/order.html#c3f75c07-c354-4fce-8409-36e232fb4a18';
+    const offer = { question: 'Подходит ли вам это время получения?', time: '15 июня 2099 г. · 12:00–14:00 (по Белграду)' };
+    try {
+      await email.sendBelgradeOrderUpdate('buyer@example.test', 'Заказ №123', ['Итого · 400 RSD'], 'ORDER-1', 'ru', orderUrl, offer);
+      const { html } = sendMail.mock.lastCall[0];
+      expect(html).toMatch(/Подходит ли вам это время получения\?<\/p>\s*<p[^>]*><strong>15 июня 2099 г\. · 12:00–14:00 \(по Белграду\)<\/strong>/);
+      const button = html.match(/<a class="em-button-link"[^>]*>Подтвердить&nbsp;&nbsp;&rarr;<\/a>/)?.[0];
+      expect(button).toContain('href="' + orderUrl + '"');
+      expect(html.indexOf(offer.time)).toBeLessThan(html.indexOf(button));
+      expect(html.indexOf(button)).toBeLessThan(html.indexOf('Итого · 400 RSD'));
+      expect(html).toContain('На странице заказа подтвердите это время или предложите другое.');
+      expect(html).toContain('<a href="https://wa.me/381631234567">Написать в WhatsApp</a>');
+      expect(html).toContain('<a href="https://viber.me/381631234567">Написать в Viber</a>');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('sends personal photo approval, rejection reasons and partial results with safe review links', async () => {
     await email.sendReviewPhotoResult('user@example.test','Каша <script>','recipe & test',17,[{status:'approved'}],'a'.repeat(64));
     let message=sendMail.mock.calls.at(-1)[0];

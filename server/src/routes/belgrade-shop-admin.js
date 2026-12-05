@@ -1,5 +1,5 @@
 const { requireAdmin } = require('../middleware');
-const { enqueue, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
+const { enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
@@ -468,7 +468,12 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       await client.query(`INSERT INTO belgrade_shop_order_events
         (order_id, order_version, actor_id, status, delivery_fee_rsd, fulfillment_date, fulfillment_time)
         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, updated.rows[0].version, request.user.sub, nextStatus, fee, date, time]);
-      await enqueue(client, id, ['email', 'buyer_telegram']);
+      if (action === 'accept_buyer_schedule') {
+        await enqueueScheduleConfirmation(client, { id, fulfillment: order.fulfillment, telegramLinked: order.telegramLinked },
+          config.buyerEnabled);
+      } else {
+        await enqueue(client, id, ['email', 'buyer_telegram']);
+      }
       await client.query('COMMIT');
       return { orderNumber: id, status: nextStatus, version: updated.rows[0].version };
     } catch (error) {

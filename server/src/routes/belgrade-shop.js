@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto');
-const { telegramConfig, buyerLink, registerTelegramWebhook, enqueue } = require('../belgrade-notifications');
+const { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleConfirmation } = require('../belgrade-notifications');
 const { checkoutQuote, readConfig } = require('../belgrade-delivery');
 const { findRegisteredAddress, suggestAddresses } = require('../belgrade-addresses');
 const { roadDelivery } = require('../belgrade-road-distance');
@@ -252,7 +252,7 @@ async function belgradeShopRoutes(fastify, options) {
     try {
       await client.query('BEGIN');
       const result = await respondToSchedule(client, { trackingToken: token, version, accept, counter });
-      if (result.confirmed) await enqueue(client, result.id, ['email', 'buyer_telegram']);
+      if (result.confirmed) await enqueueScheduleConfirmation(client, result, config.buyerEnabled);
       await client.query('COMMIT');
       if (result.outcome === 'outside_delivery_hours' || result.reason === 'deliveryHours') {
         return reply.code(400).send({ error: 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' });

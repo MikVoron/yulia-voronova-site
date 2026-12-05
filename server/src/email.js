@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const { appendSentCopy } = require('./imap-sent');
+const { contactLinks } = require('./belgrade-order-tracking');
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -688,22 +689,37 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
   return send(to, subject, wrapService(body), { messageId: '<review-reply-' + notificationId + '@voronova.online>' });
 }
 
-function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl) {
+function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {
   const help = {
-    ru: ['Нужна помощь?', 'Написать в Telegram', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин'],
-    'sr-Latn': ['Potrebna vam je pomoć?', 'Pišite nam na Telegramu', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
-    en: ['Need help?', 'Message us on Telegram', 'Yulia Voronova’s Kitchen', 'Belgrade', 'Open the shop']
+    ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой', city: 'Белград',
+      linkText: 'Открыть магазин', orderLabel: 'Мой заказ', confirm: 'Подтвердить',
+      confirmationHint: 'На странице заказа подтвердите это время или предложите другое.' },
+    'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove', city: 'Beograd',
+      linkText: 'Otvori prodavnicu', orderLabel: 'Moja porudžbina', confirm: 'Potvrdi',
+      confirmationHint: 'Na stranici porudžbine potvrdite ovaj termin ili predložite drugi.' },
+    en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen', city: 'Belgrade',
+      linkText: 'Open the shop', orderLabel: 'My order', confirm: 'Confirm',
+      confirmationHint: 'Open your order to confirm this time or suggest another.' }
   };
   if (!Object.hasOwn(help, locale)) locale = 'ru';
-  const [helpTitle, telegramLabel, name, city, linkText] = help[locale];
-  const contacts = smallText('<strong>' + helpTitle + '</strong><br>' +
-    '<a href="mailto:hello@voronova.online">hello@voronova.online</a><br>' +
-    '<a href="tel:+381631666403">+381 631666403</a><br>' +
-    '<a href="https://t.me/+380631666403">' + telegramLabel + '</a>');
-  const orderLabel = { ru: 'Мой заказ', 'sr-Latn': 'Moja porudžbina', en: 'My order' }[locale];
-  const orderLink = orderUrl ? paragraph('<a href="' + escHtml(orderUrl) + '">' + orderLabel + '</a>') : '';
-  const body = heading(escHtml(subject)) + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
-  return send(to, subject, wrap(body, null, false, false, '', { name, city, linkText, locale, preheader: lines[0] ?? subject }), {
+  const text = help[locale];
+  const { whatsapp, viber } = contactLinks();
+  const contacts = smallText([
+    '<strong>' + text.title + '</strong>',
+    '<a href="mailto:hello@voronova.online">hello@voronova.online</a>',
+    '<a href="tel:+381631666403">+381 631666403</a>',
+    '<a href="https://t.me/+380631666403">' + text.message('Telegram') + '</a>',
+    ...(whatsapp ? ['<a href="' + escHtml(whatsapp) + '">' + text.message('WhatsApp') + '</a>'] : []),
+    ...(viber ? ['<a href="' + escHtml(viber) + '">' + text.message('Viber') + '</a>'] : [])
+  ].join('<br>'));
+  const orderLink = orderUrl && !scheduleOffer ? paragraph('<a href="' + escHtml(orderUrl) + '">' + text.orderLabel + '</a>') : '';
+  const proposal = scheduleOffer ? paragraph(escHtml(scheduleOffer.question), '0 0 6px')
+    + paragraph('<strong>' + escHtml(scheduleOffer.time) + '</strong>', '0 0 12px')
+    + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '') : '';
+  const body = heading(escHtml(subject)) + proposal + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
+  const { name, city, linkText } = text;
+  const preheader = scheduleOffer?.question ?? lines[0] ?? subject;
+  return send(to, subject, wrap(body, null, false, false, '', { name, city, linkText, locale, preheader }), {
     from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
     replyTo: 'hello@voronova.online', messageId: '<belgrade-order-' + id + '@voronova.online>'
   });

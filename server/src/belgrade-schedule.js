@@ -149,6 +149,7 @@ async function respondToSchedule(client, {
       s.telegram_prompt_message_id, s.time_only, s.buyer_date::text, left(s.buyer_time::text,5) AS buyer_time,
       left(s.buyer_time_end::text,5) AS buyer_time_end,
       o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key, o.delivery_preference,
+      o.telegram_chat_id IS NOT NULL AS telegram_linked,
       ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
     WHERE (s.order_version=$2 AND ((o.id=$1 AND o.telegram_chat_id=$3) OR o.tracking_token=$4))
@@ -230,6 +231,7 @@ async function respondToSchedule(client, {
   await notifyAdmin(client, id, offer.delivery_fee_rsd, offer.fulfillment_date, offer.fulfillment_time,
     offer.fulfillment_time_end, 'schedule_' + outcome);
   return { outcome, locale, id, found: true, confirmed: accept,
+    fulfillment: offer.fulfillment, telegramLinked: offer.telegram_linked,
     fixedDate, start: offer.fulfillment_time.slice(0, 5), end: offer.fulfillment_time_end?.slice(0, 5) };
 }
 

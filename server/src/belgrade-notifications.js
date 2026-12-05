@@ -5,6 +5,7 @@ const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHou
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
+const kitchenContact = 'https://t.me/VoronovaKitchen_Belgrade';
 
 const copy = {
   ru: {
@@ -40,6 +41,8 @@ const copy = {
     offerTitle: 'Согласование доставки',
     offerContact: 'Напишите нам в Telegram, чтобы подтвердить сумму: https://t.me/+380631666403',
     schedule: 'Дата и время получения (Белград)', pickup: 'Самовывоз', delivery: 'Доставка',
+    pickupAddress: 'Адрес самовывоза: Белград, Савски-Венац, ул. Сараевская, д. 36.',
+    pickupReminder: 'Пожалуйста, напишите нам за час до приезда, во сколько вы будете. Так мы успеем подготовить заказ к выдаче.',
     scheduleQuestion: 'Подходит ли вам это время получения?',
     scheduleFee: fee => `Доставка стоит ${fee} RSD. Подтверждая интервал или предлагая другой, вы соглашаетесь с этой стоимостью.`,
     deliveryWindowQuestion: 'Подходит ли вам этот интервал доставки?',
@@ -100,6 +103,8 @@ const copy = {
     offerTitle: 'Dogovor o dostavi',
     offerContact: 'Pišite nam na Telegramu da potvrdite iznos: https://t.me/+380631666403',
     schedule: 'Datum i vreme preuzimanja (Beograd)', pickup: 'Lično preuzimanje', delivery: 'Dostava',
+    pickupAddress: 'Adresa za preuzimanje: Beograd, Savski venac, Sarajevska 36.',
+    pickupReminder: 'Molimo vas da nam sat vremena pre dolaska javite kada planirate da preuzmete porudžbinu kako bismo je pripremili za preuzimanje.',
     scheduleQuestion: 'Da li vam odgovara ovaj termin?',
     scheduleFee: fee => `Dostava košta ${fee} RSD. Potvrdom ili predlaganjem drugog termina prihvatate ovu cenu.`,
     deliveryWindowQuestion: 'Da li vam odgovara ovaj interval dostave?',
@@ -160,6 +165,8 @@ const copy = {
     offerTitle: 'Delivery fee for approval',
     offerContact: 'Message us on Telegram to confirm the amount: https://t.me/+380631666403',
     schedule: 'Collection or delivery time (Belgrade)', pickup: 'Pickup', delivery: 'Delivery',
+    pickupAddress: 'Pickup address: Sarajevska 36, Savski Venac, Belgrade.',
+    pickupReminder: 'Please let us know your expected arrival time an hour before you come so we can have your order ready for pickup.',
     scheduleQuestion: 'Does this time work for you?',
     scheduleFee: fee => `Delivery costs ${fee} RSD. By confirming or suggesting another time, you agree to this fee.`,
     deliveryWindowQuestion: 'Does this delivery window work for you?',
@@ -214,6 +221,11 @@ async function enqueue(client, orderId, channels) {
     FROM belgrade_shop_orders o CROSS JOIN unnest($2::text[]) AS channel
     WHERE o.id = $1 AND (channel NOT IN ('buyer_telegram', 'buyer_courier_telegram') OR o.telegram_chat_id IS NOT NULL)
     ON CONFLICT DO NOTHING`, [orderId, channels]);
+}
+
+function enqueueScheduleConfirmation(client, { id, fulfillment, telegramLinked }, buyerEnabled, channels = ['email', 'buyer_telegram']) {
+  if (fulfillment === 'pickup') channels = [buyerEnabled && telegramLinked ? 'buyer_telegram' : 'email'];
+  return enqueue(client, id, channels);
 }
 
 async function enqueueScheduleOffer(client, orderId, channels) {
@@ -342,7 +354,7 @@ function telegramLocale(sender) {
 }
 
 function buyerMessage(chatId, message, text, trackingToken) {
-  const buttons = [{ text: text.handoverContact, url: 'https://t.me/VoronovaKitchen_Belgrade' }];
+  const buttons = [{ text: text.handoverContact, url: kitchenContact }];
   if (trackingToken) buttons.unshift({ text: text.viewOrder, url: trackingUrl(trackingToken) });
   return { method: 'sendMessage', chat_id: chatId, text: message, reply_markup: { inline_keyboard: [buttons] } };
 }
@@ -545,7 +557,7 @@ async function recordTelegramSchedule(db, response) {
   try {
     await client.query('BEGIN');
     const result = await respondToSchedule(client, response);
-    if (result.confirmed) await enqueue(client, result.id, ['email']);
+    if (result.confirmed) await enqueueScheduleConfirmation(client, result, true, ['email']);
     await client.query('COMMIT');
     return result;
   } catch (error) {
@@ -564,13 +576,23 @@ function scheduleQuestion(row, text) {
   return row.fulfillment === 'delivery' && row.fulfillment_time_end ? text.deliveryWindowQuestion : text.scheduleQuestion;
 }
 
+function localizedScheduleWindow(row, text) {
+  const date = new Intl.DateTimeFormat(row.locale, { dateStyle: 'long', timeZone: 'UTC' })
+    .format(new Date(row.fulfillment_date + 'T00:00:00Z'));
+  const time = row.fulfillment_time + (row.fulfillment_time_end ? '–' + row.fulfillment_time_end : '');
+  return `${date} · ${time} (${text.scheduleZone})`;
+}
+
 function customerMessage(row) {
   const text = copy[row.locale];
   const format = new Intl.NumberFormat(row.locale);
   const money = value => format.format(value) + ' RSD';
   const offer = row.event_kind === 'delivery_offer';
   const title = text.title + row.public_code + (offer ? ' · ' + text.offerTitle : '');
-  const lines = [row.event_kind === 'schedule_offer' ? scheduleQuestion(row, text) : offer ? text.offer :
+  const scheduleOffer = row.event_kind === 'schedule_offer' ? {
+    question: scheduleQuestion(row, text), time: localizedScheduleWindow(row, text)
+  } : null;
+  const lines = scheduleOffer ? [] : [offer ? text.offer :
     row.buyer_time_accepted ? text.scheduleResults.buyer_accepted : text[row.order_status]];
   if (row.order_status !== 'cancelled') {
     lines.push(text.items + ' · ' + money(row.subtotal_rsd));
@@ -581,9 +603,10 @@ function customerMessage(row) {
       lines.push(text.pickup);
     }
     if (row.delivery_fee_rsd !== null) lines.push(text.total + ' · ' + money(row.subtotal_rsd + row.delivery_fee_rsd));
-    if (row.fulfillment_date) lines.push(text.schedule + ' · ' + scheduleWindow(row));
+    if (row.fulfillment_date && !scheduleOffer) lines.push(text.schedule + ' · ' + scheduleWindow(row));
+    if (row.pickup_schedule_agreed) lines.push(text.pickupAddress, text.pickupReminder);
   }
-  return { title, lines };
+  return { title, lines, scheduleOffer };
 }
 
 function productLines(row, locale) {
@@ -656,6 +679,9 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
          o.delivery_dates_version, o.delivery_selected_date::text, o.delivery_preference,
          (n.order_status='confirmed' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
            WHERE s.order_id=o.id AND s.order_version=n.order_version-2 AND s.time_only AND s.state='buyer_accepted')) AS buyer_time_accepted,
+         (o.fulfillment='pickup' AND n.order_status='confirmed' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
+           WHERE s.order_id=o.id AND ((s.order_version=n.order_version-1 AND s.state='accepted') OR
+             (s.order_version=n.order_version-2 AND s.state='buyer_accepted')))) AS pickup_schedule_agreed,
         o.delivery_address, o.delivery_zone_name, o.delivery_visit,
         (SELECT jsonb_agg(jsonb_build_object('names', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
           FROM belgrade_shop_order_lines l WHERE l.order_id=o.id AND l.product_names IS NOT NULL) AS product_lines`, [channels, lease]);
@@ -669,11 +695,12 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           if (row.event_kind === 'schedule_offer' && !scheduleAvailable) {
             state = 'skipped';
           } else {
-            const { title, lines } = customerMessage(row);
+            const { title, lines, scheduleOffer } = customerMessage(row);
             if (row.order_status === 'pending_confirmation' && row.event_kind === 'status' && row.preference_available) {
               lines.push(copy[row.locale].preferenceEmail);
             }
-            await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version, row.locale, trackingUrl(row.tracking_token));
+            await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version,
+              row.locale, trackingUrl(row.tracking_token), scheduleOffer);
           }
         } else if (row.channel === 'buyer_delivery_dates') {
           if (!row.telegram_chat_id || !row.delivery_date_required || row.delivery_selected_date ||
@@ -712,7 +739,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           } else {
             const text = copy[row.locale];
             await sendTelegram(row.telegram_chat_id, text.courierHandover, { inline_keyboard: [[
-              { text: text.handoverContact, url: 'https://t.me/VoronovaKitchen_Belgrade' }
+              { text: text.handoverContact, url: kitchenContact }
             ]] });
           }
         } else if (row.event_kind === 'delivery_preference_selected') {
@@ -752,10 +779,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           } else {
             const text = copy[row.locale];
             const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
-            const time = new Intl.DateTimeFormat(row.locale, { dateStyle: 'long', timeZone: 'UTC' })
-              .format(new Date(row.fulfillment_date + 'T00:00:00Z')) + ' · ' + row.fulfillment_time +
-              (row.fulfillment_time_end ? '–' + row.fulfillment_time_end : '');
-            const lines = [text[row.fulfillment] + ' · ' + time + ' (' + text.scheduleZone + ')', scheduleQuestion(row, text)];
+            const lines = [text[row.fulfillment] + ' · ' + localizedScheduleWindow(row, text), scheduleQuestion(row, text)];
             if (row.delivery_fee_source === 'manual') lines.push(text.scheduleFee(row.delivery_fee_rsd));
             await sendTelegram(row.telegram_chat_id, lines.join('\n'), { inline_keyboard: [[
               { text: text.scheduleYes, callback_data: callbackData('yes') },
@@ -767,7 +791,12 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           const text = copy[row.locale];
           const closing = row.event_kind === 'delivery_offer' ? text.offerContact :
             row.order_status === 'confirmed' && row.delivery_selected_date ? text.courierUpdates : text.telegramClosing[row.order_status];
-          await sendTelegram(row.telegram_chat_id, [title, ...lines, trackingUrl(row.tracking_token), ...(closing ? ['', closing] : [])].join('\n'));
+          const message = [title, ...lines, trackingUrl(row.tracking_token), ...(closing ? ['', closing] : [])].join('\n');
+          if (row.pickup_schedule_agreed) {
+            await sendTelegram(row.telegram_chat_id, message, { inline_keyboard: [[{ text: text.handoverContact, url: kitchenContact }]] });
+          } else {
+            await sendTelegram(row.telegram_chat_id, message);
+          }
         } else state = 'skipped';
       } catch (error) {
         state = deliveryFailure(error);
@@ -812,5 +841,5 @@ function startBelgradeNotifications(app) {
   void tick();
 }
 
-module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleOffer,
+module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer,
   createDispatcher, startBelgradeNotifications, telegramSend };
