@@ -10,6 +10,8 @@
       "catalog": "Каталог",
       "platform": "Умная тарелка",
       "note": "Полуфабрикаты передаём замороженными, в вакуумных пакетах.",
+      "photoCooked": "Готовые",
+      "photoFrozen": "Замороженные",
       "language": "Язык",
       "ingredients": "Состав",
       "cooking": "Как приготовить",
@@ -185,6 +187,8 @@
       "catalog": "Ponuda",
       "platform": "Umnaja tarelka",
       "note": "Proizvodi se isporučuju zamrznuti, u vakuumskim kesama.",
+      "photoCooked": "Pripremljeno",
+      "photoFrozen": "Zamrznuto",
       "language": "Jezik",
       "ingredients": "Sastojci",
       "cooking": "Kako pripremiti",
@@ -360,6 +364,8 @@
       "catalog": "Products",
       "platform": "SmartPlate",
       "note": "Products are supplied frozen in vacuum-sealed bags.",
+      "photoCooked": "Cooked",
+      "photoFrozen": "Frozen",
       "language": "Language",
       "ingredients": "Ingredients",
       "cooking": "How to cook",
@@ -664,7 +670,7 @@
     const [name, ingredients] = product[language];
     const details = productDetails.get(card.dataset.productId);
     const localized = details?.texts[language];
-    const image = card.querySelector('img');
+    const image = card.querySelector('.belgrade-dish');
     card.querySelector('h3').textContent = localized?.name ?? name;
     image.alt = localized?.name ?? name;
     card.querySelector('.belgrade-pack').textContent = details

@@ -83,7 +83,18 @@ body { margin: 0; }
   border-radius: 6px; overflow: hidden; background: #fdfaf6;
 }
 #belgrade-shop .belgrade-product[hidden] { display: none; }
-#belgrade-shop .belgrade-dish { width: 100%; display: block; aspect-ratio: 5/3; object-fit: cover; }
+#belgrade-shop .belgrade-product-photos {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
+}
+#belgrade-shop .belgrade-product-photos img {
+  display: block; width: 100%; height: auto; aspect-ratio: 1 / 1.12; object-fit: cover;
+}
+#belgrade-shop .belgrade-dish-frozen { object-position: center 53%; }
+#belgrade-shop .belgrade-product-photos figcaption {
+  display: grid; place-items: center; min-height: 30px; padding: 3px 4px;
+  border-bottom: 1px solid #eee8e2; background: #f8f1e9;
+  color: #47392e; font-size: 12px; font-weight: 600; text-align: center; overflow-wrap: anywhere;
+}
 #belgrade-shop .belgrade-card-body { display: flex; flex: 1; flex-direction: column; padding: 15px 16px; }
 #belgrade-shop h3 { font-size: 22px; min-height: 2.25em; }
 #belgrade-shop .belgrade-card-body h3 { font: 700 17px/1.35 Montserrat, system-ui, sans-serif; min-height: 2.7em; }
