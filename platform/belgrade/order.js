@@ -2,6 +2,7 @@
   const copy = {
     ru: {
       kitchenName: 'Кухня Юлии Вороновой',
+      kitchenChat: 'Задать вопрос кухне',
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
       items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
@@ -32,6 +33,7 @@
     },
     'sr-Latn': {
       kitchenName: 'Kuhinja Julije Voronove',
+      kitchenChat: 'Postavite pitanje kuhinji',
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
       items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
@@ -61,6 +63,7 @@
     },
     en: {
       kitchenName: 'Yulia Voronova’s Kitchen',
+      kitchenChat: 'Ask the kitchen a question',
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
       items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',

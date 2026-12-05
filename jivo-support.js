@@ -4,6 +4,7 @@
     window.__jivoSupportInitialized = true;
 
     var embedded = document.documentElement.hasAttribute('data-support-embed');
+    var widget = document.documentElement.getAttribute('data-support-widget') || 'dQilQUP0Lq';
     var pending = false;
     var script = null;
     var timer = null;
@@ -96,7 +97,7 @@
         }, 12000);
         if (!script) {
             script = document.createElement('script');
-            script.src = 'https://code.jivosite.com/widget/dQilQUP0Lq';
+            script.src = 'https://code.jivosite.com/widget/' + widget;
             script.async = true;
             script.onerror = function () {
                 clearTimer();

@@ -537,11 +537,13 @@ body { margin: 0; }
 #belgrade-shop .reference-footer-brand span { color: #ff741f; }
 #belgrade-shop .reference-footer-identity p { margin-top: 3px; }
 #belgrade-shop .reference-footer-nav { display: grid; gap: 5px; align-content: start; font-weight: 600; }
-#belgrade-shop .reference-footer-contacts, #belgrade-shop .reference-social-list { border-left: 1px solid #595959; padding-left: clamp(12px,2.3vw,29px); min-height: 78px; }
+#belgrade-shop .reference-footer-contacts, #belgrade-shop .reference-footer-social { border-left: 1px solid #595959; padding-left: clamp(12px,2.3vw,29px); min-height: 78px; }
+#belgrade-shop .reference-footer-social { display: grid; gap: 8px; align-content: start; padding-top: 14px; }
 #belgrade-shop .reference-footer-contacts a { display: flex; align-items: center; gap: 12px; min-height: 22px; }
 #belgrade-shop .reference-footer-contacts svg { width: 18px; height: 18px; flex: none; }
-#belgrade-shop .reference-social-list { display: flex; align-items: flex-start; gap: 8px; padding-top: 14px; }
+#belgrade-shop .reference-social-list { display: flex; align-items: flex-start; gap: 8px; }
 #belgrade-shop .reference-social-list a { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 6px; background: white; }
+#belgrade-shop a.reference-kitchen-news { justify-self: start; padding-block: 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 #belgrade-shop .reference-social-list svg { display: block; width: 18px; height: 18px; }
 #belgrade-shop .reference-facebook { color: #1877f2; font: 700 24px/1 Arial,sans-serif; }
 @media (max-width: 850px) {
@@ -554,8 +556,10 @@ body { margin: 0; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); justify-items: center; text-align: center; }
   #belgrade-shop .reference-footer-identity, #belgrade-shop .reference-footer-contacts a, #belgrade-shop .reference-social-list { justify-content: center; }
   #belgrade-shop .reference-footer-nav { justify-items: center; }
-  #belgrade-shop .reference-footer-contacts, #belgrade-shop .reference-social-list { border-left: 0; padding-left: 0; min-height: 0; }
-  #belgrade-shop .reference-social-list { flex-wrap: wrap; padding-top: 0; }
+  #belgrade-shop .reference-footer-contacts, #belgrade-shop .reference-footer-social { border-left: 0; padding-left: 0; min-height: 0; }
+  #belgrade-shop .reference-footer-social { padding-top: 0; }
+  #belgrade-shop .reference-social-list { flex-wrap: wrap; }
+  #belgrade-shop a.reference-kitchen-news { justify-self: center; }
 }
 @media (max-width: 560px) {
   #belgrade-shop .belgrade-catalog-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; }

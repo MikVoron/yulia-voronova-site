@@ -10,6 +10,12 @@
 	var SUPPORT_EMAIL = 'hello@voronova.online';
 	var CHAT_TITLE = 'Чат с Юлией';
 	var CHAT_ORIGIN = 'https://voronova.online';
+	var KITCHEN_CHAT_URL = CHAT_ORIGIN + '/kitchen-chat.html';
+	var CHAT_COPY = {
+		ru: { close: 'Закрыть чат', loading: 'Загружаем чат…', fallback: 'Чат загружается дольше обычного.', email: 'Написать на email' },
+		'sr-Latn': { close: 'Zatvori čet', loading: 'Učitavamo čet…', fallback: 'Učitavanje četa traje duže nego obično.', email: 'Pišite nam na e-poštu' },
+		en: { close: 'Close chat', loading: 'Loading chat…', fallback: 'The chat is taking longer than usual to load.', email: 'Email us' }
+	};
 	var chatFrame = null;
 	var chatLoading = null;
 	var chatFallback = null;
@@ -30,12 +36,15 @@
 		if (lastTrigger && typeof lastTrigger.focus === 'function') lastTrigger.focus();
 	}
 
-	function buildChat() {
+	function buildChat(trigger) {
+		var kitchen = trigger && typeof trigger.getAttribute === 'function' && trigger.getAttribute('data-support-open') === 'kitchen';
+		var chatTitle = kitchen ? trigger.textContent.trim() : CHAT_TITLE;
+		var copy = kitchen && CHAT_COPY[document.documentElement.lang] || CHAT_COPY.ru;
 		overlay = document.createElement('div');
 		overlay.className = 'support-chat-overlay';
 		overlay.setAttribute('role', 'dialog');
 		overlay.setAttribute('aria-modal', 'true');
-		overlay.setAttribute('aria-label', CHAT_TITLE);
+		overlay.setAttribute('aria-label', chatTitle);
 
 		var panel = document.createElement('div');
 		panel.className = 'support-chat-panel';
@@ -45,22 +54,22 @@
 
 		var title = document.createElement('div');
 		title.className = 'support-chat-title';
-		title.textContent = CHAT_TITLE;
+		title.textContent = chatTitle;
 
 		var close = document.createElement('button');
 		close.className = 'support-chat-close';
 		close.type = 'button';
-		close.setAttribute('aria-label', 'Закрыть чат');
+		close.setAttribute('aria-label', copy.close);
 		close.textContent = '\u00d7';
 		close.addEventListener('click', closeChat);
 
 		var frame = document.createElement('iframe');
 		frame.className = 'support-chat-frame';
-		frame.title = CHAT_TITLE;
-		frame.src = CHAT_URL;
+		frame.title = chatTitle;
+		frame.src = kitchen ? KITCHEN_CHAT_URL : CHAT_URL;
 		frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
 		chatFrame = frame;
-		frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+		frame.setAttribute('referrerpolicy', kitchen ? 'origin' : 'strict-origin-when-cross-origin');
 
 		var stage = document.createElement('div');
 		stage.className = 'support-chat-stage';
@@ -68,12 +77,15 @@
 		var loading = document.createElement('div');
 		loading.className = 'support-chat-loading';
 		loading.setAttribute('role', 'status');
-		loading.textContent = 'Загружаем чат…';
+		loading.textContent = copy.loading;
 
 		var fallback = document.createElement('div');
 		fallback.className = 'support-chat-fallback';
 		fallback.hidden = true;
-		fallback.innerHTML = 'Чат загружается дольше обычного.<a href="mailto:' + SUPPORT_EMAIL + '">Написать на email</a>';
+		var email = document.createElement('a');
+		email.href = 'mailto:' + SUPPORT_EMAIL;
+		email.textContent = copy.email;
+		fallback.append(copy.fallback, email);
 
 		chatLoading = loading;
 		chatFallback = fallback;
@@ -101,7 +113,7 @@
 	window.openJivo = function (event, trigger) {
 		if (event && typeof event.preventDefault === 'function') event.preventDefault();
 		lastTrigger = trigger || (event && event.currentTarget) || null;
-		if (!overlay) buildChat();
+		if (!overlay) buildChat(lastTrigger);
 		return false;
 	};
 

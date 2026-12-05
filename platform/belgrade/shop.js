@@ -177,8 +177,9 @@
       "faqContactIntro": "Если что-то непонятно в приготовлении или есть другой вопрос,",
       "faqContactLink": "напишите в Telegram",
       "faqContactAnswer": " — Юля ответит лично.",
-      "telegram": "Написать в Telegram",
-      "telegramKitchenChannel": "Канал кухни в Telegram",
+      "telegram": "Написать Кухне в Telegram",
+      "telegramKitchenChannel": "Подписаться на новости кухни",
+      "kitchenChat": "Задать вопрос кухне",
       "closed": "Приём заказов пока закрыт."
     },
     "sr-Latn": {
@@ -357,8 +358,9 @@
       "faqContactIntro": "Ako imate pitanje o pripremi ili vas zanima nešto drugo,",
       "faqContactLink": "pišite na Telegramu",
       "faqContactAnswer": " — Julija će vam lično odgovoriti.",
-      "telegram": "Pišite na Telegramu",
-      "telegramKitchenChannel": "Kanal kuhinje na Telegramu",
+      "telegram": "Pišite kuhinji na Telegramu",
+      "telegramKitchenChannel": "Pratite novosti iz kuhinje",
+      "kitchenChat": "Postavite pitanje kuhinji",
       "closed": "Poručivanje još nije dostupno."
     },
     "en": {
@@ -537,8 +539,9 @@
       "faqContactIntro": "If you have a question about cooking or anything else,",
       "faqContactLink": "message us on Telegram",
       "faqContactAnswer": " — Yulia will reply in person.",
-      "telegram": "Message on Telegram",
-      "telegramKitchenChannel": "Kitchen channel on Telegram",
+      "telegram": "Message the kitchen on Telegram",
+      "telegramKitchenChannel": "Subscribe to kitchen updates",
+      "kitchenChat": "Ask the kitchen a question",
       "closed": "Ordering is not open yet."
     }
   };
