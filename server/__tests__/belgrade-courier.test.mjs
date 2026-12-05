@@ -77,29 +77,35 @@ function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
 
-it.each(['viber', 'telegram'])('returns the same private link on retry and saves %s as the preferred chat', async contactChannel => {
+it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local phone and keeps the handle private', async contactChannel => {
   const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE id=$1',
     ['cutlets-chickpea-mushroom-dill']);
   const catalog = await buyerApp.inject({ method: 'GET', url: '/shop/belgrade/catalog' });
   expect(catalog.json().contactChannels).toContain(contactChannel);
   const payload = { requestId: randomUUID(), locale: 'ru', name: 'Customer', email: 'buyer@example.com',
-    phone: contactChannel === 'telegram' ? '0600000000' : '+381600000000', fulfillment: 'pickup', contactConsent: true, contactChannel,
+    phone: '0600000000', fulfillment: 'pickup', contactConsent: true, contactChannel, contactHandle: '  @guest_order  ',
     expectedSubtotalRsd: product.unit_price_rsd, items: [{ id: product.id, quantity: 1 }] };
   const submit = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload });
+  if (contactChannel !== 'telegram') {
+    const phoneOnly = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload: { ...payload, contactHandle: ' ' } });
+    expect(phoneOnly.json().error).toBe('INVALID_ORDER');
+  }
   const created = await submit();
   expect(created.statusCode).toBe(201);
+  expect(created.json()).not.toHaveProperty('contactHandle');
   const { orderNumber, trackingPath, telegramLink } = created.json();
   expect(telegramLink).toMatch(/^https:\/\/t\.me\/TestKitchenBot\?start=/);
   const token = trackingPath.split('#')[1];
   expect(token).not.toBe(payload.requestId);
   expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath, telegramLink, contactChannel });
   const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
+  expect(viewed.json()).not.toHaveProperty('contactHandle');
   expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/381631666403', viber: 'https://viber.me/381631666403' } });
   expect(viewed.json().items).toEqual([{ name: 'Нутовые котлеты с грибами', quantity: 1,
     photo: '/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp' }]);
   const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
   expect(listed.json().orders[0]).toMatchObject({
-    publicCode: orderNumber, contactChannel, trackingUrl: 'https://plate.voronova.online' + trackingPath
+    publicCode: orderNumber, contactChannel, contactHandle: '@guest_order', trackingUrl: 'https://plate.voronova.online' + trackingPath
   });
 });
 
@@ -175,6 +181,45 @@ it('offers the delivery fee and interval together when the address requires a ma
   expect((await buyerPost('/schedule', { version: offer.version, accept: true })).json().outcome).toBe('accepted');
   expect((await query(`SELECT status, delivery_fee_rsd, delivery_agreed_at FROM belgrade_shop_orders WHERE id=$1`, [guest.id])).rows[0])
     .toMatchObject({ status: 'confirmed', delivery_fee_rsd: 380, delivery_agreed_at: expect.any(Date) });
+});
+
+it.each(['zone', 'manual'])('confirms a %s delivery agreed outside the order page', async feeSource => {
+  const guest = await order({ status: 'pending_confirmation' });
+  const manual = feeSource === 'manual';
+  await query(`UPDATE belgrade_shop_orders SET contact_channel='telegram', delivery_fee_source=$2,
+    delivery_fee_rsd=$3 WHERE id=$1`, [guest.id, feeSource, manual ? null : 200]);
+  const put = (action, version, payload) => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action, version, ...payload } });
+  const buyerPost = (suffix, payload) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + suffix,
+    payload: { token: guest.tracking_token, ...payload } });
+  const dates = (await put('offer_dates', guest.version, { includeToday: false })).json();
+  const date = dates.offeredDeliveryDates[0];
+  await buyerPost('/delivery-date', { date, offerVersion: dates.version });
+  await buyerPost('/delivery-preference', { date, preference: 'first' });
+  const offered = (await put('offer_schedule', dates.version + 2, { fulfillmentTime: '11:00', fulfillmentTimeEnd: '12:00',
+    ...(manual && { deliveryFeeRsd: 200 }) })).json();
+  expect(offered.scheduleOffer.state).toBe('pending');
+
+  const confirm = (extra, version = offered.version) => put('confirm_agreed_delivery', version, {
+    fulfillmentDate: '2099-06-15', fulfillmentTime: '17:30', ...(manual && { deliveryFeeRsd: 350 }), ...extra
+  });
+  expect((await confirm({}, offered.version - 1)).json().error).toBe('ORDER_CHANGED');
+  expect((await confirm({ fulfillmentDate: '2000-01-01', ...(manual && { deliveryAgreed: true }) })).json().error).toBe('SCHEDULE_IN_PAST');
+  expect((await confirm({ fulfillmentTime: '07:00' })).json().error).toBe('SCHEDULE_OUTSIDE_DELIVERY_HOURS');
+  if (manual) expect((await confirm({})).json().error).toBe('DELIVERY_AGREEMENT_REQUIRED');
+  const saved = await confirm({ ...(manual && { deliveryAgreed: true }), ...(!manual && { fulfillmentTimeEnd: '18:30' }) });
+  expect(saved.json()).toMatchObject({ status: 'confirmed', version: offered.version + 1 });
+  const fee = manual ? 350 : 200;
+  expect((await buyerPost('', {})).json()).toMatchObject({ status: 'confirmed', fulfillmentDate: '2099-06-15',
+    fulfillmentTime: '17:30', fulfillmentTimeEnd: manual ? null : '18:30', scheduleOffer: null, deliveryFeeRsd: fee });
+  expect((await buyerPost('/schedule', { version: offered.version, accept: true })).statusCode).toBe(409);
+  const { rows: [stored] } = await query(`SELECT delivery_offer_rsd, delivery_agreed_at FROM belgrade_shop_orders WHERE id=$1`, [guest.id]);
+  expect(stored).toEqual(manual ? { delivery_offer_rsd: fee, delivery_agreed_at: expect.any(Date) }
+    : { delivery_offer_rsd: null, delivery_agreed_at: null });
+  const { rows: notices } = await query(`SELECT order_version, state, event_kind FROM belgrade_shop_notifications
+    WHERE order_id=$1 AND channel='email' ORDER BY order_version`, [guest.id]);
+  expect(notices).toEqual([{ order_version: offered.version, state: 'skipped', event_kind: 'schedule_offer' },
+    { order_version: offered.version + 1, state: 'pending', event_kind: 'status' }]);
 });
 
 it('lets a guest view and confirm a proposed time without linking a Telegram account', async () => {

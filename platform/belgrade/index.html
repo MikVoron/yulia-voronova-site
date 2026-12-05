@@ -47,7 +47,7 @@
   </script>
   <link rel="icon" href="kitchen-logo.webp">
   <link rel="stylesheet" href="shop.css?v=20261205-mobile-hero">
-  <script src="shop.js?v=20261205-hero-benefits" defer></script>
+  <script src="shop.js?v=20261205-checkout-contacts" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
@@ -471,6 +471,7 @@
         <a href="tel:+381631666403"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h4l2 5-2.5 2a15 15 0 0 0 6.5 6.5l2-2.5 5 2v4a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1Z"/></svg><span>+381 631666403</span></a>
         <a href="mailto:hello@voronova.online"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>hello@voronova.online</span></a>
         <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7ZM11 13 22 2"/></svg><span data-copy="telegram">Написать в Telegram</span></a>
+        <a href="https://t.me/smart_plate_kitchen_beograde" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7ZM11 13 22 2"/></svg><span data-copy="telegramKitchenChannel">Канал кухни в Telegram</span></a>
       </div>
       <div class="reference-social-list">
         <a href="https://plate.voronova.online/" target="_blank" rel="noopener" data-accessible="platform" aria-label="Умная тарелка"><img src="../plate-favicon.svg" alt="" width="18" height="18"></a>
@@ -518,7 +519,7 @@
               <label><input type="radio" name="fulfillment" value="delivery"><span data-copy="delivery">Доставка по Белграду</span></label>
             </fieldset>
             <label class="belgrade-checkout-address" hidden>
-              <span data-copy="checkoutAddress">Адрес доставки</span>
+              <span data-copy="checkoutAddressLine">Улица, дом и номер квартиры (если есть)</span>
               <textarea name="address" autocomplete="street-address" maxlength="300" rows="2" disabled></textarea>
             </label>
             <fieldset class="belgrade-zoned-address" hidden disabled>
@@ -535,9 +536,9 @@
                 </div>
               </div>
               <ul class="belgrade-address-suggestions" data-accessible="addressSuggestions" aria-label="Подсказки адреса" hidden></ul>
+              <label data-address-stage="3"><span data-copy="checkoutApartment">Номер квартиры (если есть)</span><input name="deliveryApartment" maxlength="32"></label>
               <details class="belgrade-address-details" data-address-stage="3">
-                <summary data-copy="checkoutMoreAddress">Квартира и детали доставки</summary>
-                <label><span data-copy="checkoutApartment">Квартира (необязательно)</span><input name="deliveryApartment" maxlength="32"></label>
+                <summary data-copy="checkoutMoreAddress">Подъезд, этаж и комментарий</summary>
                 <label><span data-copy="checkoutEntrance">Подъезд (необязательно)</span><input name="deliveryEntrance" maxlength="32"></label>
                 <label><span data-copy="checkoutFloor">Этаж (необязательно)</span><input name="deliveryFloor" maxlength="16"></label>
                 <label><span data-copy="checkoutComment">Комментарий (необязательно)</span><textarea name="deliveryComment" maxlength="300" rows="2"></textarea></label>
@@ -557,6 +558,9 @@
                 <option value="viber" hidden>Viber</option>
                 <option value="telegram" hidden disabled>Telegram</option>
               </select>
+            </label>
+            <label hidden><span data-copy="checkoutContactHandle">Ник в мессенджере (необязательно)</span>
+              <input name="contactHandle" maxlength="100" autocapitalize="none" spellcheck="false" disabled>
             </label>
             <label class="belgrade-checkout-consent"><input name="contactConsent" type="checkbox" required><span data-copy="checkoutConsent">Согласен на использование моих контактных данных для обработки заказа.</span></label>
           </section>

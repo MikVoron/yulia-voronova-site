@@ -590,7 +590,8 @@ function customerMessage(row) {
   const offer = row.event_kind === 'delivery_offer';
   const title = text.title + row.public_code + (offer ? ' · ' + text.offerTitle : '');
   const scheduleOffer = row.event_kind === 'schedule_offer' ? {
-    question: scheduleQuestion(row, text), time: localizedScheduleWindow(row, text)
+    question: scheduleQuestion(row, text), time: localizedScheduleWindow(row, text),
+    ...(row.delivery_fee_source === 'manual' && { feeNote: text.scheduleFee(row.delivery_fee_rsd) })
   } : null;
   const lines = scheduleOffer ? [] : [offer ? text.offer :
     row.buyer_time_accepted ? text.scheduleResults.buyer_accepted : text[row.order_status]];

@@ -75,10 +75,10 @@
       "stepFulfillment": "Доставка или самовывоз",
       "stepReview": "Контакты и итог",
       "checkoutStep": "Шаг {step} из {total}",
-      "addressHouseStep": "Дом и детали доставки",
+      "addressHouseStep": "Дом и квартира",
       "checkoutBack": "Назад",
       "checkoutNext": "Дальше",
-      "checkoutMoreAddress": "Квартира и детали доставки",
+      "checkoutMoreAddress": "Подъезд, этаж и комментарий",
       "checkoutDeliveryFee": "Доставка",
       "checkoutFeePending": "По согласованию",
       "checkoutTotalPending": "После согласования",
@@ -109,7 +109,9 @@
       "checkoutStreet": "Улица",
       "checkoutStreetExample": "Например, Krunska",
       "checkoutHouse": "Дом",
-      "checkoutApartment": "Квартира (необязательно)",
+      "checkoutApartment": "Номер квартиры (если есть)",
+      "checkoutAddressLine": "Улица, дом и номер квартиры (если есть)",
+      "checkoutContactHandle": "Ник в мессенджере (необязательно)",
       "checkoutEntrance": "Подъезд (необязательно)",
       "checkoutFloor": "Этаж (необязательно)",
       "checkoutComment": "Комментарий (необязательно)",
@@ -176,6 +178,7 @@
       "faqContactLink": "напишите в Telegram",
       "faqContactAnswer": " — Юля ответит лично.",
       "telegram": "Написать в Telegram",
+      "telegramKitchenChannel": "Канал кухни в Telegram",
       "closed": "Приём заказов пока закрыт."
     },
     "sr-Latn": {
@@ -252,10 +255,10 @@
       "stepFulfillment": "Dostava ili lično preuzimanje",
       "stepReview": "Kontakt i ukupan iznos",
       "checkoutStep": "Korak {step} od {total}",
-      "addressHouseStep": "Broj i detalji dostave",
+      "addressHouseStep": "Kućni broj i broj stana",
       "checkoutBack": "Nazad",
       "checkoutNext": "Dalje",
-      "checkoutMoreAddress": "Stan i detalji dostave",
+      "checkoutMoreAddress": "Ulaz, sprat i napomena",
       "checkoutDeliveryFee": "Dostava",
       "checkoutFeePending": "Po dogovoru",
       "checkoutTotalPending": "Nakon dogovora",
@@ -286,7 +289,9 @@
       "checkoutStreet": "Ulica",
       "checkoutStreetExample": "Na primer, Krunska",
       "checkoutHouse": "Kućni broj",
-      "checkoutApartment": "Stan (opciono)",
+      "checkoutApartment": "Broj stana (ako postoji)",
+      "checkoutAddressLine": "Ulica, kućni broj i broj stana (ako postoji)",
+      "checkoutContactHandle": "Korisničko ime u aplikaciji (opciono)",
       "checkoutEntrance": "Ulaz (opciono)",
       "checkoutFloor": "Sprat (opciono)",
       "checkoutComment": "Napomena (opciono)",
@@ -353,6 +358,7 @@
       "faqContactLink": "pišite na Telegramu",
       "faqContactAnswer": " — Julija će vam lično odgovoriti.",
       "telegram": "Pišite na Telegramu",
+      "telegramKitchenChannel": "Kanal kuhinje na Telegramu",
       "closed": "Poručivanje još nije dostupno."
     },
     "en": {
@@ -423,10 +429,10 @@
       "stepFulfillment": "Delivery or pickup",
       "stepReview": "Contact details and total",
       "checkoutStep": "Step {step} of {total}",
-      "addressHouseStep": "House number and delivery details",
+      "addressHouseStep": "House and apartment numbers",
       "checkoutBack": "Back",
       "checkoutNext": "Next",
-      "checkoutMoreAddress": "Flat and delivery details",
+      "checkoutMoreAddress": "Entrance, floor and delivery notes",
       "checkoutDeliveryFee": "Delivery",
       "checkoutFeePending": "To be agreed",
       "checkoutTotalPending": "After agreement",
@@ -457,7 +463,9 @@
       "checkoutStreet": "Street",
       "checkoutStreetExample": "For example, Krunska",
       "checkoutHouse": "House number",
-      "checkoutApartment": "Flat (optional)",
+      "checkoutApartment": "Apartment number (if applicable)",
+      "checkoutAddressLine": "Street, house number and apartment number (if applicable)",
+      "checkoutContactHandle": "Messaging username (optional)",
       "checkoutEntrance": "Entrance (optional)",
       "checkoutFloor": "Floor (optional)",
       "checkoutComment": "Delivery note (optional)",
@@ -530,6 +538,7 @@
       "faqContactLink": "message us on Telegram",
       "faqContactAnswer": " — Yulia will reply in person.",
       "telegram": "Message on Telegram",
+      "telegramKitchenChannel": "Kitchen channel on Telegram",
       "closed": "Ordering is not open yet."
     }
   };
@@ -787,6 +796,7 @@
     const copyFeedback = confirmation.querySelector('.belgrade-copy-feedback');
     const copyFallback = confirmation.querySelector('.belgrade-copy-fallback');
     const contactChannel = checkout.elements.contactChannel;
+    const contactHandle = checkout.elements.contactHandle;
     const quantities = new Map();
     const addressFields = ['area', 'street', 'house'].map(part => ({
       part, input: checkout.elements['delivery' + part[0].toUpperCase() + part.slice(1)]
@@ -1095,6 +1105,7 @@
         discountValue.textContent = '−' + formatPrice(discount);
       }
       checkout.hidden = step === 1;
+      contactHandle.closest('label').hidden = contactHandle.disabled = contactChannel.value === 'phone';
       const cartProducts = [...quantities.keys()].map(id => catalogue.get(id));
       for (const radio of fulfillmentOptions) {
         radio.disabled = cartProducts.some(product => !product[radio.value + 'Allowed']);
@@ -1303,6 +1314,7 @@
     });
     dialog.addEventListener('close', clearSuggestions);
     retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
+    contactChannel.addEventListener('change', () => { contactHandle.value = ''; });
     checkout.addEventListener('change', render);
     copyOrder.addEventListener('click', async () => {
       try {
@@ -1330,7 +1342,8 @@
       if (submitting || !orderingOpen || !quantities.size || submit.disabled) return;
       if (![...stepPanels[2].querySelectorAll('input')].every(field => field.reportValidity())) return;
       const phone = checkout.elements.phone;
-      const needsInternationalPhone = contactChannel.value === 'whatsapp' || contactChannel.value === 'viber';
+      const handle = contactHandle.disabled ? '' : contactHandle.value.trim();
+      const needsInternationalPhone = !handle && (contactChannel.value === 'whatsapp' || contactChannel.value === 'viber');
       if (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone.value.replace(/[\s().-]/g, ''))) {
         phone.setCustomValidity(copy[document.documentElement.lang].checkoutInternationalPhone);
         phone.reportValidity();
@@ -1347,6 +1360,7 @@
         email: fields.get('email'),
         phone: fields.get('phone'),
         ...(contactChannel.value !== 'phone' && { contactChannel: contactChannel.value }),
+        ...(handle && { contactHandle: handle }),
         fulfillment: fields.get('fulfillment'),
         address: fields.get('address') ?? undefined,
         ...(useQuote && { deliveryAddress: addressData(), deliveryQuoteKey: quote?.key }),

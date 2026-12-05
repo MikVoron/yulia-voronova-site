@@ -162,6 +162,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     reply.header('Cache-Control', 'private, no-store');
     const { status, before, order } = request.query;
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
+      o.contact_handle AS "contactHandle",
       o.delivery_preference AS "deliveryPreference",
       (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
       (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
@@ -244,7 +245,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         type: 'object', additionalProperties: false, required: ['action', 'version'],
         properties: {
           action: { enum: ['confirm', 'cancel', 'complete', 'offer_delivery', 'waive_delivery', 'restore_delivery', 'review_address',
-            'offer_dates', 'offer_schedule', 'accept_buyer_schedule'] },
+            'offer_dates', 'offer_schedule', 'accept_buyer_schedule', 'confirm_agreed_delivery'] },
           version: { type: 'integer', minimum: 1 },
           deliveryFeeRsd: { type: 'integer', minimum: 0, maximum: 100000 },
           deliveryAgreed: { const: true },
@@ -278,7 +279,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       };
       if (!order) return await reject(404, 'ORDER_NOT_FOUND');
       const manualDelivery = order.fulfillment === 'delivery' && order.deliveryFeeSource === 'manual';
-      const nextStatus = { confirm: 'confirmed', accept_buyer_schedule: 'confirmed', cancel: 'cancelled', complete: 'completed' }[action];
+      const agreedDelivery = action === 'confirm_agreed_delivery';
+      const nextStatus = { confirm: 'confirmed', accept_buyer_schedule: 'confirmed', confirm_agreed_delivery: 'confirmed',
+        cancel: 'cancelled', complete: 'completed' }[action];
       if ((action === 'cancel' || action === 'complete') && order.status === nextStatus) {
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: order.version };
@@ -357,12 +360,15 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       if (['offer_schedule', 'accept_buyer_schedule'].includes(action) && order.status !== 'pending_confirmation') {
         return await reject(409, 'INVALID_STATUS');
       }
+      if (agreedDelivery && (order.fulfillment !== 'delivery' || order.status !== 'pending_confirmation')) {
+        return await reject(409, 'INVALID_STATUS');
+      }
       if (order.deliveryDateRequired && action === 'confirm') return await reject(409, 'BUYER_SCHEDULE_CONFIRMATION_REQUIRED');
       if (order.deliveryDateRequired && ['offer_schedule', 'accept_buyer_schedule'].includes(action) &&
           (!order.offeredDeliveryDates.includes(order.deliveryDate) || !order.deliveryPreference)) {
         return await reject(409, 'DELIVERY_DATE_AND_PREFERENCE_REQUIRED');
       }
-      if (['confirm', 'complete', 'offer_schedule', 'accept_buyer_schedule'].includes(action) &&
+      if ((nextStatus === 'confirmed' || action === 'complete' || action === 'offer_schedule') &&
           !await productsAllowFulfillment(client, id, order.fulfillment)) {
         return await reject(409, 'PRODUCT_FULFILLMENT_UNAVAILABLE');
       }
@@ -371,7 +377,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       let date = order.fulfillmentDate;
       let time = order.fulfillmentTime;
       let timeEnd = order.fulfillmentTimeEnd;
-      const setsSchedule = action === 'confirm' || action === 'offer_schedule';
+      const setsSchedule = agreedDelivery || action === 'confirm' || action === 'offer_schedule';
       let recordAgreement = setsSchedule && manualDelivery && order.status === 'pending_confirmation';
       if (action === 'accept_buyer_schedule') {
         const { rows: [proposal] } = await client.query(`SELECT buyer_date::text, buyer_time::text, buyer_time_end::text,
@@ -392,26 +398,30 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         await client.query(`UPDATE belgrade_shop_schedule_offers SET state='buyer_accepted'
           WHERE order_id=$1 AND order_version=$2-1`, [id, version]);
       } else if (setsSchedule) {
-        if (order.deliveryDateRequired && fulfillmentDate && fulfillmentDate !== order.deliveryDate) {
+        const fixedDate = order.deliveryDateRequired && !agreedDelivery;
+        if (fixedDate && fulfillmentDate && fulfillmentDate !== order.deliveryDate) {
           return await reject(409, 'DELIVERY_DATE_CHANGED');
         }
-        date = order.deliveryDateRequired ? order.deliveryDate : fulfillmentDate;
+        date = fixedDate ? order.deliveryDate : fulfillmentDate;
         if (!validDate(date) || !fulfillmentTime) return await reject(400, 'SCHEDULE_REQUIRED');
         if ((action === 'offer_schedule' && !fulfillmentTimeEnd) ||
             (fulfillmentTimeEnd && fulfillmentTimeEnd <= fulfillmentTime)) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         if (!withinDeliveryHours(order.fulfillment, fulfillmentTime, fulfillmentTimeEnd)) {
           return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_HOURS');
         }
-        if (order.deliveryDateRequired && !withinDeliveryPreference(order.deliveryPreference, fulfillmentTime, fulfillmentTimeEnd)) {
+        if (fixedDate && !withinDeliveryPreference(order.deliveryPreference, fulfillmentTime, fulfillmentTimeEnd)) {
           return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
         }
-        const manualFee = needsDeliveryFee(order);
+        const manualFee = needsDeliveryFee(order) || (agreedDelivery && manualDelivery);
         if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
-        if (manualDelivery && action !== 'offer_schedule' && deliveryFeeRsd !== undefined) {
+        if (manualDelivery && action === 'confirm' && deliveryFeeRsd !== undefined) {
           return await reject(400, 'DELIVERY_OFFER_REQUIRED');
         }
         if (recordAgreement) {
-          if (action === 'offer_schedule') {
+          if (agreedDelivery) {
+            if (deliveryAgreed !== true) return await reject(400, 'DELIVERY_AGREEMENT_REQUIRED');
+            fee = deliveryFeeRsd;
+          } else if (action === 'offer_schedule') {
             fee = deliveryFeeRsd ?? order.deliveryOfferRsd;
             if (fee === null) return await reject(400, 'DELIVERY_FEE_REQUIRED');
           } else {
@@ -423,8 +433,10 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         time = fulfillmentTime;
         timeEnd = fulfillmentTimeEnd ?? null;
       }
+      if ((agreedDelivery || action === 'offer_schedule') && !await scheduleIsUpcoming(client, date, time)) {
+        return await reject(400, 'SCHEDULE_IN_PAST');
+      }
       if (action === 'offer_schedule') {
-        if (!await scheduleIsUpcoming(client, date, time)) return await reject(400, 'SCHEDULE_IN_PAST');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET version=version+1, updated_at=now(), delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
           WHERE id=$1 RETURNING version`, [id, recordAgreement, fee]);
@@ -460,11 +472,17 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
           WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
       }
+      if (agreedDelivery) {
+        await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+          WHERE order_id=$1 AND state='pending' AND (event_kind='schedule_offer'
+            OR channel IN ('buyer_delivery_dates', 'buyer_delivery_preference'))`, [id]);
+      }
       const updated = await client.query(`UPDATE belgrade_shop_orders
         SET status = $2, delivery_fee_rsd = $3, fulfillment_date = $4, fulfillment_time = $5, fulfillment_time_end = $7,
           delivery_agreed_at = CASE WHEN $6 THEN now() ELSE delivery_agreed_at END,
+          delivery_offer_rsd = CASE WHEN $8 THEN $3 ELSE delivery_offer_rsd END,
           version = version + 1, updated_at = now() WHERE id = $1 RETURNING version`,
-      [id, nextStatus, fee, date, time, recordAgreement, timeEnd]);
+      [id, nextStatus, fee, date, time, recordAgreement, timeEnd, agreedDelivery && manualDelivery]);
       await client.query(`INSERT INTO belgrade_shop_order_events
         (order_id, order_version, actor_id, status, delivery_fee_rsd, fulfillment_date, fulfillment_time)
         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, updated.rows[0].version, request.user.sub, nextStatus, fee, date, time]);

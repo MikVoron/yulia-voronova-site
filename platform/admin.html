@@ -2131,6 +2131,17 @@
                         <button class="adm-btn adm-btn-confirm" type="submit" value="offer_dates_tomorrow" formnovalidate>Предложить даты с завтрашнего дня</button>
                         <p data-order-dates-status role="status" hidden></p>
                     </div>
+                    <details class="belgrade-order-edit" data-order-agreed-delivery hidden>
+                        <summary>Доставка уже согласована с покупателем</summary>
+                        <div class="belgrade-admin-actions">
+                            <label>Дата доставки (Белград)<input name="agreedDate" type="date"></label>
+                            <label>Время доставки (Белград)<input name="agreedTime" type="time"></label>
+                            <label>До (если интервал)<input name="agreedTimeEnd" type="time"></label>
+                            <label data-agreed-fee hidden>Согласованная стоимость доставки, RSD<input name="agreedFee" type="number" min="0" max="100000" step="1"></label>
+                            <label data-agreed-fee-confirmation hidden><span><input name="agreedFeeConfirmed" type="checkbox"> Покупатель согласился с этой стоимостью</span></label>
+                            <button class="adm-btn adm-btn-confirm" type="submit" value="confirm_agreed_delivery" formnovalidate>Сохранить дату и подтвердить заказ</button>
+                        </div>
+                    </details>
                     <div class="belgrade-admin-actions" data-order-edit-fields>
                         <label data-order-offer-field hidden>Предложить доставку, RSD<input name="deliveryOfferRsd" type="number" min="0" max="100000" step="1" disabled></label>
                         <button class="adm-btn" type="submit" value="offer_delivery" formnovalidate hidden>Отправить стоимость</button>
@@ -2139,7 +2150,6 @@
                         <label><span data-order-schedule-end>До (если интервал)</span><input name="fulfillmentTimeEnd" type="time"></label>
                         <p data-order-delivery-hours hidden></p>
                         <label data-order-fee>Стоимость доставки, RSD<input name="deliveryFeeRsd" type="number" min="0" max="100000" step="1"></label>
-                        <label data-order-agreement hidden><span><input name="deliveryAgreed" type="checkbox" disabled> <span data-order-agreement-text></span></span></label>
                         <button class="adm-btn adm-btn-confirm" type="submit" value="offer_schedule" formnovalidate hidden>Предложить время</button>
                         <button class="adm-btn adm-btn-confirm" type="submit" value="accept_buyer_schedule" formnovalidate hidden>Принять время покупателя</button>
                         <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
@@ -2867,7 +2877,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261205-manual-delivery-schedule"></script>
+<script src="admin-belgrade.js?v=20261205-agreed-delivery"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

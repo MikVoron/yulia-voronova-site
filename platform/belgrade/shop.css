@@ -308,6 +308,7 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-order-page .belgrade-wrap { max-width: 640px; }
 #belgrade-shop .belgrade-order-page .belgrade-nav { justify-content: flex-start; }
+#belgrade-shop .belgrade-order-page .belgrade-heading { text-decoration: none; }
 #belgrade-shop .belgrade-order-page main { padding-block: clamp(24px, 6vw, 48px); }
 #belgrade-shop .belgrade-order-page h1 { font-size: clamp(32px, 6vw, 44px); }
 #belgrade-shop .belgrade-order-page h2 { font: 700 17px/1.4 Montserrat, system-ui, sans-serif; }

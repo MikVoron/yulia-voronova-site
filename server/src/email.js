@@ -57,6 +57,16 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
     .replace('{{FOOTER_NOTE}}', () => escHtml(newsletterFooterText || 'Вы получили это письмо, потому что подписались на новости проекта.'))
     .replace('{{UNSUBSCRIBE_LINK}}', () => unsubLink);
   const footer = newsletterFooter ? mailingFooter : standardFooter;
+  const masthead = brand ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0">
+								<tr>
+									<td valign="middle" style="padding-right:10px;"><img src="${escHtml(brandUrl + 'kitchen-logo.webp')}" alt="" width="52" height="52" style="display:block; border:0;"></td>
+									<td valign="middle" align="left">
+										<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:23px; font-weight:700; line-height:1.1; color:#111111; letter-spacing:-0.4px;">Умная <span style="color:#c73208;">тарелка</span></div>
+										<div style="margin-top:4px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:13px; line-height:1.3; font-weight:600; color:#111111;">${escHtml(brand.name)}</div>
+									</td>
+								</tr>
+							</table>` : `<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>
+							<div class="em-brand" style="margin-top:8px; font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:29px; font-weight:700; line-height:1.05; color:#171717; letter-spacing:-0.4px;">${brandName}</div>`;
   return `<!DOCTYPE html>
 <html lang="${brand?.locale ?? 'ru'}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -102,10 +112,7 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 					<!-- шапка бренда -->
 					<tr>
 						<td class="em-mast" align="center" style="padding:25px 28px 23px; border-bottom:1px solid #e5e1db;${brand ? ' background-color:#faf4eb; border-top:3px solid #c73208;' : ''}">
-							${brand ? `<img src="${escHtml(brandUrl + 'kitchen-logo.webp')}" alt="" width="60" height="60" style="display:block; margin:0 auto; border:0;">` : ''}
-							${brand ? '' : `<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>`}
-							<div class="em-brand" style="margin-top:8px; font-family:'Playfair Display',Georgia,'Times New Roman',serif; font-size:29px; font-weight:700; line-height:1.05; color:#171717; letter-spacing:-0.4px;">${brandName}</div>
-							${brand ? `<div style="margin-top:7px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:11px; line-height:1.4; color:#625d57;">${escHtml(brand.city)}</div>` : ''}
+							${masthead}
 						</td>
 					</tr>
 					<!-- основной контент -->
@@ -691,13 +698,13 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
 
 function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {
   const help = {
-    ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой', city: 'Белград',
+    ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой',
       linkText: 'Открыть магазин', orderLabel: 'Мой заказ', confirm: 'Подтвердить',
       confirmationHint: 'На странице заказа подтвердите это время или предложите другое.' },
-    'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove', city: 'Beograd',
+    'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove',
       linkText: 'Otvori prodavnicu', orderLabel: 'Moja porudžbina', confirm: 'Potvrdi',
       confirmationHint: 'Na stranici porudžbine potvrdite ovaj termin ili predložite drugi.' },
-    en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen', city: 'Belgrade',
+    en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen',
       linkText: 'Open the shop', orderLabel: 'My order', confirm: 'Confirm',
       confirmationHint: 'Open your order to confirm this time or suggest another.' }
   };
@@ -713,13 +720,15 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
     ...(viber ? ['<a href="' + escHtml(viber) + '">' + text.message('Viber') + '</a>'] : [])
   ].join('<br>'));
   const orderLink = orderUrl && !scheduleOffer ? paragraph('<a href="' + escHtml(orderUrl) + '">' + text.orderLabel + '</a>') : '';
-  const proposal = scheduleOffer ? paragraph(escHtml(scheduleOffer.question), '0 0 6px')
-    + paragraph('<strong>' + escHtml(scheduleOffer.time) + '</strong>', '0 0 12px')
-    + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '') : '';
-  const body = heading(escHtml(subject)) + proposal + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
-  const { name, city, linkText } = text;
-  const preheader = scheduleOffer?.question ?? lines[0] ?? subject;
-  return send(to, subject, wrap(body, null, false, false, '', { name, city, linkText, locale, preheader }), {
+  const intro = scheduleOffer ? heading(escHtml(scheduleOffer.time), escHtml(subject))
+    + paragraph(escHtml(scheduleOffer.question), '0 0 8px')
+    + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
+    + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '')
+    : heading(escHtml(subject));
+  const body = intro + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
+  const { name, linkText } = text;
+  const preheader = scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
+  return send(to, subject, wrap(body, null, false, false, '', { name, linkText, locale, preheader }), {
     from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
     replyTo: 'hello@voronova.online', messageId: '<belgrade-order-' + id + '@voronova.online>'
   });

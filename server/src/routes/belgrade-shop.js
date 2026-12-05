@@ -41,6 +41,7 @@ const orderSchema = {
     email: { type: 'string', minLength: 3, maxLength: 254 },
     phone: { type: 'string', minLength: 6, maxLength: 30 },
     contactChannel: { enum: ['phone', 'whatsapp', 'viber', 'telegram'] },
+    contactHandle: { type: 'string', maxLength: 100 },
     fulfillment: { enum: ['pickup', 'delivery'] },
     address: detailsField,
     deliveryAddress: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
@@ -57,7 +58,8 @@ function normalizeOrder(body) {
   const email = body.email.trim();
   const phone = body.phone.trim().replace(/[\s().-]/g, '');
   const contactChannel = body.contactChannel ?? 'phone';
-  const needsInternationalPhone = contactChannel === 'whatsapp' || contactChannel === 'viber';
+  const contactHandle = contactChannel === 'phone' ? '' : body.contactHandle?.trim() || '';
+  const needsInternationalPhone = !contactHandle && (contactChannel === 'whatsapp' || contactChannel === 'viber');
   const deliveryAddress = fulfillment === 'delivery' && body.deliveryAddress
     ? Object.fromEntries(['area', 'street', 'house', 'apartment', 'entrance', 'floor', 'comment']
       .map(key => [key, body.deliveryAddress[key]?.trim() ?? ''])) : null;
@@ -72,12 +74,14 @@ function normalizeOrder(body) {
 
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       !/^\+?\d{7,15}$/.test(phone) || (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
+      /[\p{Cc}\p{Zl}\p{Zp}]/u.test(contactHandle) ||
       (fulfillment === 'delivery' && !address) ||
       (deliveryAddress && (!deliveryAddress.area || !deliveryAddress.street || !deliveryAddress.house || !body.deliveryQuoteKey)) ||
       new Set(items.map(item => item.id)).size !== items.length) return null;
 
   return { locale, name, email, phone, fulfillment, address, items, expectedSubtotalRsd: body.expectedSubtotalRsd,
     ...(contactChannel !== 'phone' && { contactChannel }),
+    ...(contactHandle && { contactHandle }),
     ...(deliveryAddress && { deliveryAddress, deliveryQuoteKey: body.deliveryQuoteKey }) };
 }
 
@@ -387,13 +391,13 @@ async function belgradeShopRoutes(fastify, options) {
         const result = await client.query(
           `INSERT INTO belgrade_shop_orders
             (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
-              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
            ON CONFLICT (public_code) DO NOTHING
            RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd,
              goods_discount_rsd, created_at, tracking_token, contact_channel`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
-            order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone']
+            order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone', order.contactHandle ?? null]
         );
         [saved] = result.rows;
       }

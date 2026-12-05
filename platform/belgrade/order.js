@@ -1,6 +1,7 @@
 (() => {
   const copy = {
     ru: {
+      kitchenName: 'Кухня Юлии Вороновой',
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
       items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
@@ -30,6 +31,7 @@
       error: 'Не удалось связаться с сайтом. Попробуйте ещё раз.'
     },
     'sr-Latn': {
+      kitchenName: 'Kuhinja Julije Voronove',
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
       items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
@@ -58,6 +60,7 @@
       error: 'Veza sa sajtom nije uspela. Pokušajte ponovo.'
     },
     en: {
+      kitchenName: 'Yulia Voronova’s Kitchen',
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
       items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',
@@ -148,7 +151,8 @@
     locale = Object.hasOwn(copy, data.locale) ? data.locale : 'ru';
     const text = copy[locale];
     document.documentElement.lang = locale;
-    document.title = text.title + ' · Voronova Kitchen';
+    document.title = text.title + ' · ' + text.kitchenName;
+    document.querySelector('[data-kitchen-name]').textContent = text.kitchenName;
     for (const node of main.querySelectorAll('[data-text]')) node.textContent = text[node.dataset.text];
     retry.textContent = text.retry;
     const reference = text.reference + data.orderNumber;

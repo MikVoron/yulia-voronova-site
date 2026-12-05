@@ -44,11 +44,11 @@ beforeEach(() => {
 
 describe('email template escaping', () => {
   it.each([
-    ['ru', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин'],
-    ['sr-Latn', 'Kuhinja Julije Voronove', 'Beograd', 'Otvori prodavnicu'],
-    ['en', 'Yulia Voronova’s Kitchen', 'Belgrade', 'Open the shop'],
-    ['unknown', 'Кухня Юлии Вороновой', 'Белград', 'Открыть магазин']
-  ])('uses Kitchen branding for order emails in %s', async (locale, name, city, linkText) => {
+    ['ru', 'Кухня Юлии Вороновой', 'Открыть магазин'],
+    ['sr-Latn', 'Kuhinja Julije Voronove', 'Otvori prodavnicu'],
+    ['en', 'Yulia Voronova’s Kitchen', 'Open the shop'],
+    ['unknown', 'Кухня Юлии Вороновой', 'Открыть магазин']
+  ])('uses the storefront logo and Kitchen name in order emails in %s', async (locale, name, linkText) => {
     await email.sendBelgradeOrderUpdate('buyer@example.test', 'Order <123>', ['Delivery <confirmed>'], 'ORDER-1', locale);
 
     const message = sendMail.mock.calls[0][0];
@@ -57,28 +57,33 @@ describe('email template escaping', () => {
     expect(message.messageId).toBe('<belgrade-order-ORDER-1@voronova.online>');
     expect(message.html).toContain('lang="' + (locale === 'unknown' ? 'ru' : locale) + '"');
     expect(message.html).toContain('<title>' + name + '</title>');
-    expect(message.html).toContain('/belgrade/kitchen-logo.webp');
+    const masthead = message.html.match(/class="em-mast"[\s\S]*?<\/table>/)?.[0];
+    expect(masthead).toContain('/belgrade/kitchen-logo.webp');
+    expect(masthead).toContain('Умная <span style="color:#c73208;">тарелка</span>');
+    expect(masthead).toContain('>' + name + '</div>');
     expect(message.html).toContain('/belgrade/"');
-    expect(message.html).toContain('>' + city + '</div>');
     expect(message.html).toContain('>' + linkText + '</a>');
     expect(message.html).toContain('Order &lt;123&gt;');
     expect(message.html).toContain('Delivery &lt;confirmed&gt;');
     expect(message.html).not.toContain('class="em-author"');
-    expect(message.html).not.toContain('Умная тарелка');
   });
 
   it('puts the proposed date and time before the confirmation button and links both support chats', async () => {
     vi.stubEnv('BELGRADE_WHATSAPP_PHONE', '+381 63 1234567');
     vi.stubEnv('BELGRADE_VIBER_CHAT_URL', 'https://viber.me/381631234567');
     const orderUrl = 'https://plate.voronova.online/belgrade/order.html#c3f75c07-c354-4fce-8409-36e232fb4a18';
-    const offer = { question: 'Подходит ли вам это время получения?', time: '15 июня 2099 г. · 12:00–14:00 (по Белграду)' };
+    const offer = { question: 'Подходит ли вам это время получения?', time: '15 июня 2099 г. · 12:00–14:00 (по Белграду)',
+      feeNote: 'Доставка стоит 200 RSD.' };
     try {
       await email.sendBelgradeOrderUpdate('buyer@example.test', 'Заказ №123', ['Итого · 400 RSD'], 'ORDER-1', 'ru', orderUrl, offer);
       const { html } = sendMail.mock.lastCall[0];
-      expect(html).toMatch(/Подходит ли вам это время получения\?<\/p>\s*<p[^>]*><strong>15 июня 2099 г\. · 12:00–14:00 \(по Белграду\)<\/strong>/);
+      expect(html).toContain(offer.time + ' · ' + offer.question);
+      const timeHeading = html.match(/<h2 class="em-h1"[^>]*>15 июня 2099 г\. · 12:00–14:00 \(по Белграду\)<\/h2>/)?.[0];
+      expect(timeHeading).toBeTruthy();
       const button = html.match(/<a class="em-button-link"[^>]*>Подтвердить&nbsp;&nbsp;&rarr;<\/a>/)?.[0];
       expect(button).toContain('href="' + orderUrl + '"');
-      expect(html.indexOf(offer.time)).toBeLessThan(html.indexOf(button));
+      expect(html.indexOf(timeHeading)).toBeLessThan(html.indexOf(button));
+      expect(html.indexOf(offer.feeNote)).toBeLessThan(html.indexOf(button));
       expect(html.indexOf(button)).toBeLessThan(html.indexOf('Итого · 400 RSD'));
       expect(html).toContain('На странице заказа подтвердите это время или предложите другое.');
       expect(html).toContain('<a href="https://wa.me/381631234567">Написать в WhatsApp</a>');
