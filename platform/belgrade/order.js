@@ -2,6 +2,7 @@
   const copy = {
     ru: {
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
+      items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
       completed: 'Выдан', cancelled: 'Отменён', pending: 'Уточняется',
       deliveryOffer: 'Время и дата доставки', pickupOffer: 'Время и дата самовывоза',
@@ -30,6 +31,7 @@
     },
     'sr-Latn': {
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
+      items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
       completed: 'Uručena', cancelled: 'Otkazana', pending: 'Biće potvrđeno',
       deliveryOffer: 'Datum i vreme dostave', pickupOffer: 'Datum i vreme preuzimanja',
@@ -57,6 +59,7 @@
     },
     en: {
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
+      items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',
       completed: 'Handed over', cancelled: 'Cancelled', pending: 'To be confirmed',
       deliveryOffer: 'Delivery date and time', pickupOffer: 'Pickup date and time',
@@ -89,6 +92,8 @@
   const feedback = select('.belgrade-order-feedback');
   const offer = select('.belgrade-order-offer');
   const summary = select('.belgrade-order-summary');
+  const itemsPanel = select('.belgrade-order-items');
+  const itemsList = select('[data-order-items]');
   const help = select('.belgrade-order-help');
   const retry = select('[data-retry]');
   const offerActions = select('[data-offer-actions]');
@@ -155,6 +160,28 @@
     select('[data-total]').textContent = money(data.totalRsd);
     select('[data-fee-row]').hidden = data.status === 'cancelled' || data.fulfillment !== 'delivery';
     select('[data-total-row]').hidden = data.status === 'cancelled';
+    const items = data.items ?? [];
+    const plural = new Intl.PluralRules(locale);
+    itemsPanel.hidden = !items.length;
+    itemsList.replaceChildren(...items.map(({ name, photo, quantity }) => {
+      const row = document.createElement('li');
+      if (photo && /^\/images\/recipes\/[a-z0-9/_-]+\.(webp|jpe?g|png)$/i.test(photo)) {
+        const image = document.createElement('img');
+        image.alt = '';
+        image.width = image.height = 64;
+        image.addEventListener('error', () => image.remove(), { once: true });
+        image.src = photo;
+        row.append(image);
+      }
+      const details = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const packs = document.createElement('span');
+      packs.textContent = `${quantity} ${text.packs[plural.select(quantity)] ?? text.packs.other}`;
+      details.append(title, packs);
+      row.append(details);
+      return row;
+    }));
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
     const showDeliveryDate = data.status === 'pending_confirmation' && data.deliveryDate && !data.scheduleOffer && !data.buyerSchedule;
     select('[data-selected-date-row]').hidden = !showDeliveryDate;

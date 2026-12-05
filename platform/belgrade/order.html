@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Voronova Kitchen</title>
-  <link rel="stylesheet" href="shop.css?v=20261204-delivery-dates">
-  <script src="order.js?v=20261205-manual-delivery-schedule" defer></script>
+  <link rel="stylesheet" href="shop.css?v=20261205-order-items">
+  <script src="order.js?v=20261205-order-items" defer></script>
 </head>
 <body id="belgrade-shop">
   <div class="belgrade-order-page">
@@ -56,6 +56,10 @@
           <div data-fee-row hidden><dt data-text="delivery">Доставка</dt><dd data-fee></dd></div>
           <div data-total-row><dt data-text="total">Итого</dt><dd data-total></dd></div>
         </dl>
+        <div class="belgrade-order-items" hidden>
+          <h3 data-text="items">Состав заказа</h3>
+          <ul data-order-items role="list"></ul>
+        </div>
         <div class="belgrade-receipt-links">
           <button type="button" class="belgrade-order-secondary" data-copy-order data-text="copy">Скопировать ссылку</button>
           <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>

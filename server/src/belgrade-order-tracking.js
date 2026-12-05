@@ -2,6 +2,31 @@ const trackingTokenSchema = { type: 'string',
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' };
 const kitchenPhone = '380631666403';
 
+// The original catalogue entries have no details in the database.
+const legacyProductNames = new Map([
+  ['cutlets-chickpea-mushroom-dill', { ru: 'Нутовые котлеты с грибами',
+    'sr-Latn': 'Pljeskavice od leblebija i šampinjona', en: 'Chickpea and mushroom patties' }],
+  ['chickpea-sweet-potato-cutlets', { ru: 'Котлеты из нута и батата',
+    'sr-Latn': 'Pljeskavice od leblebija i batata', en: 'Chickpea and sweet potato patties' }],
+  ['red-lentil-cutlets', { ru: 'Котлеты из красной чечевицы',
+    'sr-Latn': 'Pljeskavice od crvenog sočiva', en: 'Red lentil patties' }],
+  ['cutlets-green-lentils-rice', { ru: 'Котлеты из зелёной чечевицы с рисом',
+    'sr-Latn': 'Pljeskavice od zelenog sočiva i pirinča', en: 'Green lentil and rice patties' }],
+  ['red-lentil-falafel', { ru: 'Фалафель из красной чечевицы',
+    'sr-Latn': 'Falafel od crvenog sočiva', en: 'Red lentil falafel' }]
+]);
+
+function trackingItems(lines, locale) {
+  return lines.map(({ id, name, photo, quantity }) => {
+    const legacyNames = legacyProductNames.get(id);
+    return {
+      name: name ?? legacyNames?.[locale] ?? id,
+      photo: photo ?? (legacyNames ? `/images/recipes/${id}/${id}-cover.webp` : null),
+      quantity
+    };
+  });
+}
+
 function trackingPath(token) {
   return '/belgrade/order.html#' + token;
 }
@@ -19,4 +44,4 @@ function contactLinks(env = process.env) {
   };
 }
 
-module.exports = { trackingTokenSchema, trackingPath, trackingUrl, contactLinks };
+module.exports = { trackingTokenSchema, trackingPath, trackingUrl, contactLinks, trackingItems };

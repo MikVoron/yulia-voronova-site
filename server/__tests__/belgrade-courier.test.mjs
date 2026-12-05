@@ -78,7 +78,8 @@ function issue(id, { replace = false, headers = adminHeaders } = {}) {
 }
 
 it.each(['viber', 'telegram'])('returns the same private link on retry and saves %s as the preferred chat', async contactChannel => {
-  const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE published AND orderable AND pickup_allowed LIMIT 1');
+  const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE id=$1',
+    ['cutlets-chickpea-mushroom-dill']);
   const catalog = await buyerApp.inject({ method: 'GET', url: '/shop/belgrade/catalog' });
   expect(catalog.json().contactChannels).toContain(contactChannel);
   const payload = { requestId: randomUUID(), locale: 'ru', name: 'Customer', email: 'buyer@example.com',
@@ -94,10 +95,33 @@ it.each(['viber', 'telegram'])('returns the same private link on retry and saves
   expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath, telegramLink, contactChannel });
   const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
   expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/380631666403', viber: 'https://viber.me/380631666403' } });
+  expect(viewed.json().items).toEqual([{ name: 'Нутовые котлеты с грибами', quantity: 1,
+    photo: '/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp' }]);
   const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
   expect(listed.json().orders[0]).toMatchObject({
     publicCode: orderNumber, contactChannel, trackingUrl: 'https://plate.voronova.online' + trackingPath
   });
+});
+
+it('shows saved items for an older order, including unpublished products, in the order language', async () => {
+  const guest = await order({ status: 'completed', chat: null, locale: 'sr-Latn' });
+  const other = await order();
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs, product_names)
+    VALUES ($1, 'cutlets-chicken-red-lentils', 2, 590, 0, '{"sr-Latn":"Pileće pljeskavice sa sočivom"}'),
+      ($1, 'red-lentil-falafel', 5, 490, 0, NULL), ($2, 'red-lentil-cutlets', 1, 350, 0, NULL)`, [guest.id, other.id]);
+  const view = token => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
+  const receipt = await view(guest.tracking_token);
+  expect(receipt.statusCode).toBe(200);
+  expect(receipt.headers['cache-control']).toBe('private, no-store');
+  expect(receipt.json().items).toEqual([
+    { name: 'Pileće pljeskavice sa sočivom', quantity: 2,
+      photo: '/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-cover.webp' },
+    { name: 'Falafel od crvenog sočiva', quantity: 5,
+      photo: '/images/recipes/red-lentil-falafel/red-lentil-falafel-cover.webp' }
+  ]);
+  const missing = await view(randomUUID());
+  expect(missing.statusCode).toBe(404);
+  expect(missing.json()).toEqual({ error: 'ORDER_NOT_FOUND' });
 });
 
 it('returns street suggestions for a single letter in the chosen district', async () => {

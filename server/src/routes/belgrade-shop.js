@@ -7,7 +7,7 @@ const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromoti
 const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, withinDeliveryHours, deliveryPreferences,
   deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate,
   timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
-const { trackingTokenSchema, trackingPath, contactLinks } = require('../belgrade-order-tracking');
+const { trackingTokenSchema, trackingPath, contactLinks, trackingItems } = require('../belgrade-order-tracking');
 
 const freeDeliveryAtRsd = 5000;
 const addressFields = {
@@ -176,6 +176,11 @@ async function belgradeShopRoutes(fastify, options) {
       (SELECT jsonb_build_object('date', s.buyer_date, 'start', left(s.buyer_time::text, 5), 'end', left(s.buyer_time_end::text, 5))
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version-1
           AND s.state='buyer_proposed' AND o.status='pending_confirmation') AS buyer_schedule,
+      (SELECT jsonb_agg(jsonb_build_object('id', l.product_id, 'quantity', l.quantity,
+        'name', coalesce(l.product_names ->> o.locale, p.details -> 'texts' -> o.locale ->> 'name'),
+        'photo', p.details ->> 'photo') ORDER BY l.product_id)
+        FROM belgrade_shop_order_lines l JOIN belgrade_shop_products p ON p.id=l.product_id
+        WHERE l.order_id=o.id) AS items,
       o.status='pending_confirmation' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
         WHERE s.order_id=o.id AND s.order_version=o.version-1 AND s.state='declined') AS waiting_for_new_time
       FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token]);
@@ -191,6 +196,7 @@ async function belgradeShopRoutes(fastify, options) {
     const deliveryFeeRsd = order.schedule_offer?.deliveryFeeRsd ??
       (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
     return { orderNumber: order.public_code, locale: order.locale, status: order.status,
+      items: trackingItems(order.items ?? [], order.locale),
       fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
       deliveryFeeRsd, scheduleOffer: order.schedule_offer, buyerSchedule: order.buyer_schedule, waitingForNewTime: order.waiting_for_new_time,
       deliveryHours: order.fulfillment === 'delivery' ? deliveryHours : null,
