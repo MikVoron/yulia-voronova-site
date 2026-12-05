@@ -567,12 +567,22 @@ body { margin: 0; }
   #belgrade-shop .reference-pitch { padding-block: 23px 18px; }
   #belgrade-shop .reference-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #belgrade-shop .reference-benefits li { max-width: none; align-content: start; }
-  #belgrade-shop .reference-photo { min-height: 0; margin-inline: -28px; }
-  #belgrade-shop .reference-photo::before { content: none; }
-  #belgrade-shop .reference-photo img {
-    position: static; width: 100%; height: auto; aspect-ratio: 1 / 1.15;
+  #belgrade-shop .reference-benefits span { white-space: pre-line; }
+  #belgrade-shop .reference-photo {
+    --portrait-headroom: 24px;
+    min-height: 0; margin-inline: -28px; padding-block-start: var(--portrait-headroom);
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 min(2vw, 10px));
     mask-image: linear-gradient(to bottom, transparent, #000 min(2vw, 10px));
+  }
+  #belgrade-shop .reference-photo::before {
+    /* Extend the top strip of the kitchen background above the portrait. */
+    inset: var(--portrait-headroom) 0 auto; width: auto; height: 3px;
+    background-size: 100% auto; mask-image: none;
+    transform: scaleY(-8); transform-origin: top;
+  }
+  #belgrade-shop .reference-photo img {
+    position: static; width: 100%; height: auto; aspect-ratio: 1 / 1.15;
+    mask-image: none;
   }
   #belgrade-shop .reference-bio { padding: 15px; }
   #belgrade-shop .reference-footer-grid { grid-template-columns: minmax(0,1fr); gap: 16px; overflow-wrap: anywhere; }
