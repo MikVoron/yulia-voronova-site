@@ -80,14 +80,17 @@
       "checkoutDeliveryFee": "Доставка",
       "checkoutFeePending": "По согласованию",
       "checkoutTotalPending": "После согласования",
+      "checkoutFeeAddressReview": "Проверяем адрес",
+      "checkoutTotalAddressReview": "После проверки адреса",
       "cartPreview": "Предпросмотр корзины. Приём заказов пока закрыт.",
       "cartEmpty": "Пока здесь ничего нет",
       "cartSubtotal": "Сумма товаров",
       "goodsDiscount": "Скидка на товары · 5%",
       "promotionFirst": "Первая доставка — бесплатно",
       "promotionAllOrders": "Бесплатная доставка до {date} включительно",
+      "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
       "promotionRepeat": "Повторная доставка — {price}",
-      "promotionAddressReview": "Нужно уточнить адрес, чтобы применить условия акции. Свяжемся с вами до подтверждения заказа.",
+      "promotionAddressReview": "Проверим, действует ли бесплатная доставка по вашему адресу. Если доставка платная, согласуем сумму до подтверждения заказа.",
       "cartFreeDelivery": "Доставка по Белграду бесплатна",
       "cartDeliveryPending": "Стоимость доставки уточняется после получения адреса.",
       "cartTotal": "Итого наличными",
@@ -112,8 +115,8 @@
       "quoteLoading": "Рассчитываем доставку…",
       "quoteError": "Не удалось рассчитать доставку.",
       "quoteRetry": "Повторить расчёт",
-      "quoteManual": "Не удалось автоматически определить тариф для этого адреса. Доставка платная, стоимость согласуем с вами до подтверждения заказа.",
-      "quoteManualReceipt": "Свяжемся с вами, чтобы согласовать стоимость доставки.",
+      "quoteManual": "Проверим адрес. Если доставка платная, согласуем сумму до подтверждения заказа.",
+      "quoteManualReceipt": "Проверим адрес и сообщим условия доставки до подтверждения заказа.",
       "quoteManualSubmit": "Отправить заявку",
       "quoteUnavailable": "По этому адресу доставка недоступна. Выберите самовывоз.",
       "quoteChanged": "Тариф изменился. Проверьте новые условия доставки перед отправкой.",
@@ -252,14 +255,17 @@
       "checkoutDeliveryFee": "Dostava",
       "checkoutFeePending": "Po dogovoru",
       "checkoutTotalPending": "Nakon dogovora",
+      "checkoutFeeAddressReview": "Proveravamo adresu",
+      "checkoutTotalAddressReview": "Posle provere adrese",
       "cartPreview": "Pregled korpe. Poručivanje još nije dostupno.",
       "cartEmpty": "Ovde još nema ničega",
       "cartSubtotal": "Ukupna cena proizvoda",
       "goodsDiscount": "Popust na proizvode · 5%",
       "promotionFirst": "Prva dostava je besplatna",
       "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
+      "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
       "promotionRepeat": "Ponovna dostava — {price}",
-      "promotionAddressReview": "Potrebno je da proverimo adresu zbog akcije. Javićemo vam se pre potvrde porudžbine.",
+      "promotionAddressReview": "Proverićemo da li je dostava na vašu adresu besplatna. Ako se naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
       "cartFreeDelivery": "Besplatna dostava u Beogradu",
       "cartDeliveryPending": "Cenu dostave potvrđujemo nakon što dobijemo adresu.",
       "cartTotal": "Ukupno za plaćanje gotovinom",
@@ -284,8 +290,8 @@
       "quoteLoading": "Obračunavamo dostavu…",
       "quoteError": "Nije moguće obračunati dostavu.",
       "quoteRetry": "Pokušajte ponovo",
-      "quoteManual": "Cenu dostave za ovu adresu nismo mogli da izračunamo automatski. Dostava se naplaćuje, a cenu ćemo dogovoriti s vama pre potvrde porudžbine.",
-      "quoteManualReceipt": "Kontaktiraćemo vas radi dogovora o ceni dostave.",
+      "quoteManual": "Proverićemo adresu. Ako se dostava naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
+      "quoteManualReceipt": "Proverićemo adresu i javiti vam uslove dostave pre potvrde porudžbine.",
       "quoteManualSubmit": "Pošalji zahtev",
       "quoteUnavailable": "Dostava na ovu adresu nije dostupna. Izaberite lično preuzimanje.",
       "quoteChanged": "Tarifa se promenila. Proverite nove uslove dostave pre slanja.",
@@ -418,14 +424,17 @@
       "checkoutDeliveryFee": "Delivery",
       "checkoutFeePending": "To be agreed",
       "checkoutTotalPending": "After agreement",
+      "checkoutFeeAddressReview": "Checking address",
+      "checkoutTotalAddressReview": "After address check",
       "cartPreview": "Cart preview. Ordering is not open yet.",
       "cartEmpty": "There’s nothing here yet",
       "cartSubtotal": "Items subtotal",
       "goodsDiscount": "Items discount · 5%",
       "promotionFirst": "First delivery is free",
       "promotionAllOrders": "Free delivery through {date}",
+      "promotionBanner": "Free delivery in eligible zones through {date}",
       "promotionRepeat": "Repeat delivery — {price}",
-      "promotionAddressReview": "We’ll check your address for the promotion and contact you before confirming your order.",
+      "promotionAddressReview": "We’ll check whether delivery to your address is free. If there’s a fee, we’ll agree it with you before confirming your order.",
       "cartFreeDelivery": "Free delivery in Belgrade",
       "cartDeliveryPending": "We’ll confirm the delivery fee once we have your address.",
       "cartTotal": "Cash total",
@@ -450,8 +459,8 @@
       "quoteLoading": "Calculating delivery…",
       "quoteError": "We couldn’t calculate delivery.",
       "quoteRetry": "Try again",
-      "quoteManual": "We couldn’t calculate delivery for this address automatically. Delivery is paid, and we’ll agree the fee with you before confirming your order.",
-      "quoteManualReceipt": "We’ll contact you to agree the delivery fee.",
+      "quoteManual": "We’ll check your address. If there’s a delivery fee, we’ll agree it with you before confirming your order.",
+      "quoteManualReceipt": "We’ll check your address and let you know the delivery terms before confirming your order.",
       "quoteManualSubmit": "Submit request",
       "quoteUnavailable": "Delivery to this address is unavailable. Please choose pickup.",
       "quoteChanged": "The delivery rate has changed. Review the new terms before submitting.",
@@ -1106,18 +1115,19 @@
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
         ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units } : null);
       const manualQuote = useQuote && quote?.kind === 'manual';
+      const reviewPromotion = manualQuote && (freeDeliveryPromotionThrough || quote.reason === 'promotion_address_review');
       let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
       let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
       if (deliveryPromotion) {
         deliveryPromotion.hidden = !freeDeliveryPromotionThrough;
         deliveryPromotion.textContent = freeDeliveryPromotionThrough
-          ? text.promotionAllOrders.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+          ? text.promotionBanner.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
       }
       if (zonedDelivery) {
         deliveryInfo.textContent = freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
         const quoteMessages = {
           loading: text.quoteLoading, incomplete: text.quotePrompt, error: text.quoteError,
-          manual: quote?.reason === 'promotion_address_review' ? text.promotionAddressReview : text.quoteManual,
+          manual: reviewPromotion ? text.promotionAddressReview : text.quoteManual,
           unavailable: text.quoteUnavailable
         };
         fee = deliverySelected ? quote?.deliveryFeeRsd ?? null : 0;
@@ -1141,12 +1151,14 @@
       checkoutDelivery.textContent = methodNotice || promotionCopy || (deliverySelected ? deliveryText : text.pickupText);
       checkoutDelivery.classList.toggle('belgrade-delivery-notice', manualQuote);
       for (const row of extraAmounts) row.hidden = !showAmounts;
-      deliveryFeeValue.textContent = fee === null ? text.checkoutFeePending : formatPrice(fee);
+      deliveryFeeValue.textContent = fee === null
+        ? (reviewPromotion ? text.checkoutFeeAddressReview : text.checkoutFeePending) : formatPrice(fee);
       if (standardFee) {
         standardFee.hidden = !promotionCopy || quote.standardDeliveryFeeRsd <= fee;
         standardFee.textContent = standardFee.hidden ? '' : formatPrice(quote.standardDeliveryFeeRsd);
       }
-      orderTotalValue.textContent = fee === null ? text.checkoutTotalPending : formatPrice(subtotal - discount + fee);
+      orderTotalValue.textContent = fee === null
+        ? (reviewPromotion ? text.checkoutTotalAddressReview : text.checkoutTotalPending) : formatPrice(subtotal - discount + fee);
       destination.textContent = !deliverySelected ? text.pickupText :
         (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment].filter(Boolean).join(', ') : address.value.trim());
       if (retryQuote) retryQuote.hidden = !showDeliveryDetails || step === 1 || !useQuote || quote?.kind !== 'error';

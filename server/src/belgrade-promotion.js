@@ -51,13 +51,14 @@ async function applyPromotion(db, quote, identity, promotion, date, simulatedVis
   const rate = activePromotionRates(promotion, date)?.[quote.zoneId];
   const visit = identity ? simulatedVisit ?? await classifyAddress(db, identity) : null;
   if (quote.kind !== 'quoted') return { ...quote, visit };
-  if (rate && !visit) return { kind: 'manual', reason: 'promotion_address_review',
+  const freeForAllOrders = rate?.first === 0 && rate?.repeat === 0;
+  if (rate && !visit && !freeForAllOrders) return { kind: 'manual', reason: 'promotion_address_review',
     zoneId: quote.zoneId, zoneName: quote.zoneName, standardDeliveryFeeRsd: quote.standardDeliveryFeeRsd };
-  const promoFee = rate?.[visit];
+  const promoFee = freeForAllOrders ? 0 : rate?.[visit];
   if (promoFee === undefined || promoFee > quote.deliveryFeeRsd) return { ...quote, visit };
   return { ...quote, visit, deliveryFeeRsd: promoFee,
-    ...(rate.first === 0 && rate.repeat === 0 && { freeDeliveryThrough: promotion.endsOn }),
-    rateReason: visit === 'first' ? 'promotion_first' : 'promotion_repeat',
+    ...(freeForAllOrders && { freeDeliveryThrough: promotion.endsOn }),
+    rateReason: visit === 'first' ? 'promotion_first' : visit === 'repeat' ? 'promotion_repeat' : 'promotion_all',
     promotionId: promotion.id };
 }
 

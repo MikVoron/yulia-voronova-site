@@ -16,6 +16,7 @@ const registerAdmin = require('../src/routes/belgrade-shop-admin');
 const registerShop = require('../src/routes/belgrade-shop');
 const { contactLinks } = require('../src/belgrade-order-tracking');
 const { suggestAddresses } = require('../src/belgrade-addresses');
+const { applyPromotion } = require('../src/belgrade-promotion');
 
 const pg = new PGlite();
 const query = (sql, params) => pg.query(sql, params);
@@ -109,6 +110,22 @@ it('returns street suggestions for a single letter in the chosen district', asyn
   expect(await suggestAddresses(db, importId, { field: 'street', area: 'Vračar', query: 'K' }))
     .toEqual([{ value: 'Krunska' }]);
   expect(await suggestAddresses(db, importId, { field: 'street', area: 'Vračar', query: '' })).toEqual([]);
+});
+
+it('quotes zero for a known free zone without requiring first or repeat order history', async () => {
+  const date = '2026-12-05';
+  const promotion = { id: randomUUID(), enabled: true, startsOn: '2026-11-29', endsOn: '2026-12-31',
+    rates: { free: { first: 0, repeat: 0 }, firstOnly: { first: 0, repeat: 300 } } };
+  const quote = { kind: 'quoted', zoneId: 'free', deliveryFeeRsd: 400, standardDeliveryFeeRsd: 400 };
+  expect(await applyPromotion(db, quote, null, promotion, date)).toMatchObject({
+    kind: 'quoted', deliveryFeeRsd: 0, freeDeliveryThrough: promotion.endsOn,
+    visit: null, rateReason: 'promotion_all', promotionId: promotion.id
+  });
+  expect(await applyPromotion(db, { ...quote, zoneId: 'firstOnly' }, null, promotion, date))
+    .toMatchObject({ kind: 'manual', reason: 'promotion_address_review' });
+  expect(await applyPromotion(db, { kind: 'manual', reason: 'unmatched' }, null, promotion, date))
+    .toMatchObject({ kind: 'manual', reason: 'unmatched' });
+  expect(await applyPromotion(db, quote, null, promotion, '2027-01-01')).toMatchObject({ kind: 'quoted', deliveryFeeRsd: 400 });
 });
 
 it('offers the delivery fee and interval together when the address requires a manual quote', async () => {
