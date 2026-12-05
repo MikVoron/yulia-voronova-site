@@ -15,6 +15,7 @@ const { closeCourierTracking } = require('../src/belgrade-courier');
 const registerAdmin = require('../src/routes/belgrade-shop-admin');
 const registerShop = require('../src/routes/belgrade-shop');
 const { contactLinks } = require('../src/belgrade-order-tracking');
+const { suggestAddresses } = require('../src/belgrade-addresses');
 
 const pg = new PGlite();
 const query = (sql, params) => pg.query(sql, params);
@@ -30,7 +31,7 @@ let adminHeaders, app, buyerApp, updateId = 0;
 beforeAll(async () => {
   await pg.exec('CREATE ROLE smartplate');
   const dir = new URL('../migrations/', import.meta.url);
-  for (const filename of readdirSync(dir).filter(name => /^0[456]\d_belgrade_/.test(name)).sort()) {
+  for (const filename of readdirSync(dir).filter(name => /^0[4567]\d_belgrade_/.test(name)).sort()) {
     await pg.exec(readFileSync(new URL(filename, dir), 'utf8'));
   }
   vi.stubEnv('JWT_SECRET', 'isolated-courier-jwt-secret-only-for-validation');
@@ -50,7 +51,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   send.mockReset().mockResolvedValue({ message_id: 100 });
-  await pg.exec('TRUNCATE belgrade_shop_orders CASCADE');
+  await pg.exec('TRUNCATE belgrade_shop_orders, belgrade_shop_courier_map_stops CASCADE');
 });
 
 afterAll(async () => {
@@ -96,6 +97,43 @@ it.each(['viber', 'telegram'])('returns the same private link on retry and saves
   expect(listed.json().orders[0]).toMatchObject({
     publicCode: orderNumber, contactChannel, trackingUrl: 'https://plate.voronova.online' + trackingPath
   });
+});
+
+it('returns street suggestions for a single letter in the chosen district', async () => {
+  const importId = 'a'.repeat(64);
+  await query(`INSERT INTO belgrade_address_imports(id,streets_sha256,houses_sha256,source_srid) VALUES ($1,$1,$1,25834)`, [importId]);
+  await query(`INSERT INTO belgrade_addresses
+    (import_id,address_id,street_id,settlement_id,district,street,house,district_key,street_key,house_key,easting,northing)
+    VALUES ($1,'1','1','1','Vračar','Krunska','12','vracar','krunska','12',1,1),
+           ($1,'2','2','2','Zemun','Karađorđeva','3','zemun','karadjordjeva','3',1,1)`, [importId]);
+  expect(await suggestAddresses(db, importId, { field: 'street', area: 'Vračar', query: 'K' }))
+    .toEqual([{ value: 'Krunska' }]);
+  expect(await suggestAddresses(db, importId, { field: 'street', area: 'Vračar', query: '' })).toEqual([]);
+});
+
+it('offers the delivery fee and interval together when the address requires a manual quote', async () => {
+  const guest = await order({ status: 'pending_confirmation' });
+  await query(`UPDATE belgrade_shop_orders SET delivery_fee_source='manual', delivery_fee_rsd=NULL WHERE id=$1`, [guest.id]);
+  const put = (action, version, payload) => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action, version, ...payload } });
+  const dates = (await put('offer_dates', guest.version, { includeToday: false })).json();
+  const date = dates.offeredDeliveryDates[0];
+  const buyerPost = (suffix, payload) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + suffix,
+    payload: { token: guest.tracking_token, ...payload } });
+  expect((await buyerPost('/delivery-date', { date, offerVersion: dates.version })).statusCode).toBe(200);
+  expect((await buyerPost('/delivery-preference', { date, preference: 'second' })).statusCode).toBe(200);
+  const version = dates.version + 2;
+  const interval = { fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00' };
+  expect((await put('offer_schedule', version, interval)).json().error).toBe('DELIVERY_FEE_REQUIRED');
+  const offer = (await put('offer_schedule', version, { ...interval, deliveryFeeRsd: 380 })).json();
+  expect((await buyerPost('', {})).json()).toMatchObject({ status: 'pending_confirmation', totalRsd: 780,
+    scheduleOffer: { date, start: '16:00', end: '18:00', recordDeliveryAgreement: true, deliveryFeeRsd: 380 } });
+  const sendTelegram = vi.fn();
+  await createDispatcher({ database: db, channels: ['buyer_telegram'], sendTelegram })();
+  expect(sendTelegram).toHaveBeenCalledWith('301', expect.stringContaining('Доставка стоит 380 RSD'), expect.any(Object));
+  expect((await buyerPost('/schedule', { version: offer.version, accept: true })).json().outcome).toBe('accepted');
+  expect((await query(`SELECT status, delivery_fee_rsd, delivery_agreed_at FROM belgrade_shop_orders WHERE id=$1`, [guest.id])).rows[0])
+    .toMatchObject({ status: 'confirmed', delivery_fee_rsd: 380, delivery_agreed_at: expect.any(Date) });
 });
 
 it('lets a guest view and confirm a proposed time without linking a Telegram account', async () => {
@@ -684,19 +722,27 @@ it('switches to the next order even when Telegram never delivered a stop update 
   ]);
 });
 
-it('restarts a live map for the same order after a native stop with no webhook update', async () => {
+it('restarts a live map for the same order without waiting for Telegram to close the old buyer map', async () => {
   const delivery = await order();
   await assign(delivery);
   await button(401, 'track', delivery.id);
   await point(401, { messageId: 10 });
   expect((await button(401, 'track', delivery.id)).json().text).toContain('Начните новую трансляцию');
   await point(401, { edited: true, messageId: 10, period: 0 });
+  send.mockRejectedValueOnce(new Error('Telegram temporarily unavailable'));
+  await closeCourierTracking(db, send);
+  send.mockResolvedValueOnce({ message_id: 101 });
   expect((await point(401, { messageId: 11 })).json().text).toContain('Покупатель видит вашу геопозицию');
+  await query('UPDATE belgrade_shop_courier_map_stops SET retry_at=now()');
+  await closeCourierTracking(db, send);
   expect(send.mock.calls).toEqual([
     ['sendLocation', expect.objectContaining({ chat_id: '301' })],
     ['stopMessageLiveLocation', { chat_id: '301', message_id: 100 }],
-    ['sendLocation', expect.objectContaining({ chat_id: '301' })]
+    ['sendLocation', expect.objectContaining({ chat_id: '301' })],
+    ['stopMessageLiveLocation', { chat_id: '301', message_id: 100 }]
   ]);
+  expect((await query('SELECT buyer_message_id FROM belgrade_shop_couriers WHERE order_id=$1', [delivery.id])).rows[0].buyer_message_id)
+    .toBe(101);
 });
 
 it('keeps courier location feedback separate from a completed purchase in the same Telegram chat', async () => {

@@ -180,7 +180,8 @@ async function respondToSchedule(client, {
   }
   if (promptBuyer || (accept && offer.telegram_prompt_message_id)) {
     if (!offer.telegram_prompt_message_id) {
-      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes, bounds);
+      const agreementFee = offer.record_delivery_agreement ? offer.delivery_fee_rsd : null;
+      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes, bounds, agreementFee);
       await client.query(`UPDATE belgrade_shop_schedule_offers SET telegram_prompt_message_id=$3
         WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, messageId]);
     }

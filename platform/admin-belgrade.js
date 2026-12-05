@@ -494,7 +494,7 @@
             const hint = form.querySelector('[data-order-delivery-hours]');
             hint.textContent = (order.deliveryScheduleWindow ? 'Покупатель выбрал · ' : 'Часы доставки · ') +
                 scheduleBounds.start + '–' + scheduleBounds.end + ' по Белграду';
-            hint.hidden = manual && !hasOffer;
+            hint.hidden = false;
         }
         fulfillmentDate.value = order.fulfillmentDate ?? '';
         fulfillmentTime.value = order.fulfillmentTime ?? '';
@@ -518,9 +518,6 @@
             deliveryOfferRsd.closest('label').hidden = deliveryOfferRsd.disabled = false;
             form.querySelector('[value="offer_delivery"]').hidden = false;
             confirm.hidden = !hasOffer;
-            for (const input of [fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd]) {
-                input.closest('label').hidden = input.disabled = !hasOffer;
-            }
             if (hasOffer) {
                 deliveryAgreed.closest('label').hidden = deliveryAgreed.disabled = false;
                 deliveryAgreed.required = true;
@@ -536,7 +533,7 @@
         const dateStatus = dateActions.querySelector('[data-order-dates-status]');
         const actionStatus = form.querySelector('[data-order-action-status]');
         let submitting = false;
-        offerButton.hidden = order.status !== 'pending_confirmation' || (manual && !hasOffer);
+        offerButton.hidden = order.status !== 'pending_confirmation';
         acceptBuyer.hidden = order.scheduleOffer?.state !== 'buyer_proposed';
         if (order.deliveryDateRequired) {
             dateActions.hidden = !order.canOfferDeliveryDates;
@@ -546,6 +543,7 @@
             offerButton.hidden ||= waitingForBuyer;
             acceptBuyer.hidden ||= waitingForBuyer;
             confirm.hidden = true;
+            if (manual) deliveryAgreed.closest('label').hidden = deliveryAgreed.disabled = true;
             fulfillmentDate.value = order.deliveryDate ?? '';
             fulfillmentDate.closest('label').hidden = fulfillmentDate.disabled = true;
             for (const input of [fulfillmentTime, fulfillmentTimeEnd]) {
@@ -567,7 +565,8 @@
             const waiting = ['pending', 'awaiting_buyer_time'].includes(offer?.state);
             const delivery = scheduleDeliveryState(offer);
             const sameWindow = waiting && offer.date === fulfillmentDate.value && offer.start === fulfillmentTime.value &&
-                Boolean(fulfillmentTimeEnd.value) && offer.end === fulfillmentTimeEnd.value;
+                Boolean(fulfillmentTimeEnd.value) && offer.end === fulfillmentTimeEnd.value &&
+                (!manual || deliveryOfferRsd.valueAsNumber === order.deliveryOfferRsd);
             const waitingLabel = { pending: 'Предложение в очереди', sending: 'Отправляется…',
                 sent: 'Ожидаем ответа покупателя', uncertain: 'Отправка не подтверждена' }[delivery];
             offerButton.disabled = sameWindow && (offer.state === 'awaiting_buyer_time' || Boolean(waitingLabel));
@@ -577,7 +576,7 @@
                 offerButton.textContent = 'Отправить предложение ещё раз';
             } else {
                 offerButton.textContent = order.deliveryDateRequired
-                    ? (offer ? 'Предложить другой интервал' : 'Предложить интервал доставки')
+                    ? (manual ? 'Предложить интервал и стоимость' : offer ? 'Предложить другой интервал' : 'Предложить интервал доставки')
                     : (offer ? 'Предложить другое время' : 'Предложить время');
             }
         }
@@ -667,13 +666,16 @@
                     if (order.needsDeliveryFee && (!deliveryFeeRsd.value || !deliveryFeeRsd.validity.valid)) {
                         return fieldError(deliveryFeeRsd, errors.DELIVERY_FEE_REQUIRED);
                     }
-                    if (manual && !deliveryAgreed.checked) return fieldError(deliveryAgreed, errors.DELIVERY_AGREEMENT_REQUIRED);
+                    if (manual && (!deliveryOfferRsd.value || !deliveryOfferRsd.validity.valid)) {
+                        return fieldError(deliveryOfferRsd, errors.DELIVERY_FEE_REQUIRED);
+                    }
                 }
                 if (!order.deliveryDateRequired) body.fulfillmentDate = fulfillmentDate.value;
                 body.fulfillmentTime = fulfillmentTime.value;
                 if (fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
                 if (order.needsDeliveryFee) body.deliveryFeeRsd = Number(deliveryFeeRsd.value);
-                if (manual) body.deliveryAgreed = deliveryAgreed.checked;
+                if (manual && action === 'offer_schedule') body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
+                if (manual && action === 'confirm') body.deliveryAgreed = deliveryAgreed.checked;
             }
             const controls = [...form.querySelectorAll('button:not(:disabled)')];
             submitting = true;
@@ -691,6 +693,7 @@
                     order.deliveryDatesNotification = saved.deliveryDatesNotification;
                 }
                 if (saved.scheduleOffer) {
+                    if (manual && action === 'offer_schedule') order.deliveryOfferRsd = body.deliveryFeeRsd;
                     order.scheduleOffer = saved.scheduleOffer;
                     acceptBuyer.hidden = true;
                     renderScheduleOffer(article, order.scheduleOffer);

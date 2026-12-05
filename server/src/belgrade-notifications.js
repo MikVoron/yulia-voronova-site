@@ -41,6 +41,7 @@ const copy = {
     offerContact: 'Напишите нам в Telegram, чтобы подтвердить сумму: https://t.me/+380631666403',
     schedule: 'Дата и время получения (Белград)', pickup: 'Самовывоз', delivery: 'Доставка',
     scheduleQuestion: 'Подходит ли вам это время получения?',
+    scheduleFee: fee => `Доставка стоит ${fee} RSD. Подтверждая интервал или предлагая другой, вы соглашаетесь с этой стоимостью.`,
     deliveryWindowQuestion: 'Подходит ли вам этот интервал доставки?',
     scheduleYes: 'Подходит', scheduleNo: 'Предложить другое время',
     schedulePrompt: 'Укажите дату в формате ДД.ММ.ГГГГ и время по Белграду. Например, 18:00 или 18.00–19.00.',
@@ -100,6 +101,7 @@ const copy = {
     offerContact: 'Pišite nam na Telegramu da potvrdite iznos: https://t.me/+380631666403',
     schedule: 'Datum i vreme preuzimanja (Beograd)', pickup: 'Lično preuzimanje', delivery: 'Dostava',
     scheduleQuestion: 'Da li vam odgovara ovaj termin?',
+    scheduleFee: fee => `Dostava košta ${fee} RSD. Potvrdom ili predlaganjem drugog termina prihvatate ovu cenu.`,
     deliveryWindowQuestion: 'Da li vam odgovara ovaj interval dostave?',
     scheduleYes: 'Odgovara mi', scheduleNo: 'Predloži drugi termin',
     schedulePrompt: 'Unesite datum u formatu DD.MM.GGGG i vreme po Beogradu, na primer 18:00 ili 18.00–19.00.',
@@ -159,6 +161,7 @@ const copy = {
     offerContact: 'Message us on Telegram to confirm the amount: https://t.me/+380631666403',
     schedule: 'Collection or delivery time (Belgrade)', pickup: 'Pickup', delivery: 'Delivery',
     scheduleQuestion: 'Does this time work for you?',
+    scheduleFee: fee => `Delivery costs ${fee} RSD. By confirming or suggesting another time, you agree to this fee.`,
     deliveryWindowQuestion: 'Does this delivery window work for you?',
     scheduleYes: 'Works for me', scheduleNo: 'Suggest another time',
     schedulePrompt: 'Enter the date as DD.MM.YYYY, followed by the time in Belgrade, for example 18:00 or 18.00–19.00.',
@@ -408,12 +411,13 @@ async function scheduleCallback(db, callback, send) {
   let edited = false;
   if (chatId && version <= 2147483647) {
     result = await recordTelegramSchedule(db, { id, version, chatId, accept: action === 'yes',
-      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes, bounds) => {
+      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes, bounds, agreementFee) => {
         const text = copy[locale];
         const prompt = await send('sendMessage', {
           chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${windowMinutes
             ? counterWindowPrompt(locale, windowMinutes, bounds) : text.exactTimePrompt}` : text.schedulePrompt,
-            ...(fulfillment === 'delivery' && !windowMinutes ? [bounds ? text.withinHalf(bounds) : text.scheduleErrors.deliveryHours] : [])].join('\n'),
+            ...(fulfillment === 'delivery' && !windowMinutes ? [bounds ? text.withinHalf(bounds) : text.scheduleErrors.deliveryHours] : []),
+            ...(agreementFee === null ? [] : [text.scheduleFee(agreementFee)])].join('\n'),
           reply_markup: { force_reply: true },
           reply_parameters: { message_id: callback.message.message_id, allow_sending_without_reply: true }
         });
@@ -452,7 +456,8 @@ async function buyerGuidance(db, chatId, sender) {
       o.fulfillment_date::text, left(o.fulfillment_time::text,5) AS fulfillment_time,
       left(o.fulfillment_time_end::text,5) AS fulfillment_time_end,
       s.state AS schedule_state, s.time_only, s.telegram_prompt_message_id,
-      s.fulfillment_time::text AS offer_start, s.fulfillment_time_end::text AS offer_end
+      s.fulfillment_time::text AS offer_start, s.fulfillment_time_end::text AS offer_end,
+      CASE WHEN s.record_delivery_agreement THEN s.delivery_fee_rsd END AS agreement_fee
     FROM belgrade_shop_orders o
     LEFT JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND o.status='pending_confirmation' AND (
       (s.order_version=o.version AND s.state='pending' AND (s.telegram_prompt_message_id IS NOT NULL OR
@@ -472,6 +477,7 @@ async function buyerGuidance(db, chatId, sender) {
       const minutes = order.time_only && timeWindowMinutes(order.offer_start, order.offer_end);
       feedback = minutes ? counterWindowPrompt(order.locale, minutes, deliveryPreferenceWindow(order.delivery_preference)) :
         order.time_only ? text.exactTimePrompt : text.schedulePrompt;
+      if (order.agreement_fee !== null) feedback += '\n' + text.scheduleFee(order.agreement_fee);
     }
     else if (order.schedule_state === 'pending') feedback = text.useScheduleButtons;
     else if (order.delivery_selected_date && !order.selected_date_open) feedback = text.dateUnavailable;
@@ -749,7 +755,9 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
             const time = new Intl.DateTimeFormat(row.locale, { dateStyle: 'long', timeZone: 'UTC' })
               .format(new Date(row.fulfillment_date + 'T00:00:00Z')) + ' · ' + row.fulfillment_time +
               (row.fulfillment_time_end ? '–' + row.fulfillment_time_end : '');
-            await sendTelegram(row.telegram_chat_id, [text[row.fulfillment] + ' · ' + time + ' (' + text.scheduleZone + ')', scheduleQuestion(row, text)].join('\n'), { inline_keyboard: [[
+            const lines = [text[row.fulfillment] + ' · ' + time + ' (' + text.scheduleZone + ')', scheduleQuestion(row, text)];
+            if (row.delivery_fee_source === 'manual') lines.push(text.scheduleFee(row.delivery_fee_rsd));
+            await sendTelegram(row.telegram_chat_id, lines.join('\n'), { inline_keyboard: [[
               { text: text.scheduleYes, callback_data: callbackData('yes') },
               { text: text.scheduleNo, callback_data: callbackData('no') }
             ]] });

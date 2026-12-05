@@ -407,11 +407,18 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         const manualFee = needsDeliveryFee(order);
         if (manualFee && deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
-        if (manualDelivery && deliveryFeeRsd !== undefined) return await reject(400, 'DELIVERY_OFFER_REQUIRED');
+        if (manualDelivery && action !== 'offer_schedule' && deliveryFeeRsd !== undefined) {
+          return await reject(400, 'DELIVERY_OFFER_REQUIRED');
+        }
         if (recordAgreement) {
-          if (order.deliveryOfferRsd === null) return await reject(400, 'DELIVERY_OFFER_REQUIRED');
-          if (deliveryAgreed !== true) return await reject(400, 'DELIVERY_AGREEMENT_REQUIRED');
-          fee = order.deliveryOfferRsd;
+          if (action === 'offer_schedule') {
+            fee = deliveryFeeRsd ?? order.deliveryOfferRsd;
+            if (fee === null) return await reject(400, 'DELIVERY_FEE_REQUIRED');
+          } else {
+            if (order.deliveryOfferRsd === null) return await reject(400, 'DELIVERY_OFFER_REQUIRED');
+            if (deliveryAgreed !== true) return await reject(400, 'DELIVERY_AGREEMENT_REQUIRED');
+            fee = order.deliveryOfferRsd;
+          }
         } else fee = manualFee ? deliveryFeeRsd : order.deliveryFeeRsd ?? 0;
         time = fulfillmentTime;
         timeEnd = fulfillmentTimeEnd ?? null;
@@ -419,7 +426,12 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       if (action === 'offer_schedule') {
         if (!await scheduleIsUpcoming(client, date, time)) return await reject(400, 'SCHEDULE_IN_PAST');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
-          SET version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id]);
+          SET version=version+1, updated_at=now(), delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
+          WHERE id=$1 RETURNING version`, [id, recordAgreement, fee]);
+        if (recordAgreement) {
+          await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+            WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
+        }
         await client.query(`INSERT INTO belgrade_shop_schedule_offers
           (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd,
            record_delivery_agreement, time_only)

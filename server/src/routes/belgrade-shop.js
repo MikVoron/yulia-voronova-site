@@ -167,7 +167,8 @@ async function belgradeShopRoutes(fastify, options) {
         THEN (${openDeliveryDates})::text[] ELSE ARRAY[]::text[] END AS delivery_dates,
       (SELECT jsonb_build_object('version', s.order_version, 'date', s.fulfillment_date,
         'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
-        'deliveryFeeRsd', s.delivery_fee_rsd, 'canAccept', s.telegram_prompt_message_id IS NULL, 'timeOnly', s.time_only)
+        'deliveryFeeRsd', s.delivery_fee_rsd, 'recordDeliveryAgreement', s.record_delivery_agreement,
+        'canAccept', s.telegram_prompt_message_id IS NULL, 'timeOnly', s.time_only)
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version
           AND s.state='pending' AND o.status='pending_confirmation'
           AND (s.telegram_prompt_message_id IS NOT NULL OR

@@ -30,7 +30,7 @@ async function suggestAddresses(db, importId, { field, area = '', street = '', q
       WHERE import_id=$1 AND district_key LIKE $2 ORDER BY value LIMIT 10`, [importId, prefix(term)]);
     return rows;
   }
-  if (!district || (field === 'street' && term.length < 2)) return [];
+  if (!district || (field === 'street' && !term)) return [];
   if (field === 'street') {
     const { rows } = await db.query(`SELECT DISTINCT street AS value FROM belgrade_addresses
       WHERE import_id=$1 AND district_key=$2 AND street_key LIKE $3 ORDER BY value LIMIT 10`, [importId, district, prefix(term)]);

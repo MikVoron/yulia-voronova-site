@@ -4,8 +4,8 @@ const invitePattern = /^\/start courier_([A-Za-z0-9_-]{32})$/;
 const callbackPattern = /^bgcourier:(eta|track|stop|delivered):([1-9][0-9]{0,17})$/;
 const trackingLimit = 60 * 60;
 const trackingPrompt = 'Откройте меню вложений → «Геопозиция» → «Транслировать геопозицию». Начните новую трансляцию в этом чате. Покупатель увидит карту не дольше часа.';
-const trackingRestart = 'Геопозиция покупателю не отправлена. Если в чате уже есть активная трансляция, остановите её в Telegram. ' +
-  'Затем нажмите «Поделиться геопозицией» в карточке доставки и начните новую трансляцию в этом чате.';
+const trackingRestart = 'Геопозиция покупателю не отправлена. Нажмите «Поделиться геопозицией» в нужной карточке доставки ' +
+  'и начните новую трансляцию через меню вложений в этом чате.';
 const arrival = {
   ru: (code) => 'Заказ №' + code + '\nКурьер уже рядом и будет у вас примерно через 15 минут.',
   'sr-Latn': (code) => 'Porudžbina br. ' + code + '\nKurir je u blizini i stiže za oko 15 minuta.',
@@ -115,22 +115,24 @@ async function deactivateTracking(client, id) {
     WHERE order_id=$1`, [id]);
 }
 
-async function stopTracking(client, id, courier, send) {
-  await deactivateTracking(client, id);
-  if (courier.buyer_message_id && courier.tracking_expires_at > new Date()) {
-    try {
-      await send('stopMessageLiveLocation', { chat_id: courier.buyer_chat_id, message_id: Number(courier.buyer_message_id) });
-    } catch (error) {
-      // Retain the outgoing message for another cleanup attempt on transient failures.
-      if (error.telegramStatus !== 400 && error.telegramStatus !== 403) return false;
-    }
+async function stopBuyerMap(send, chatId, messageId) {
+  try {
+    await send('stopMessageLiveLocation', { chat_id: chatId, message_id: Number(messageId) });
+    return true;
+  } catch (error) {
+    return error.telegramStatus === 400 || error.telegramStatus === 403;
   }
-  await client.query(`UPDATE belgrade_shop_couriers SET buyer_chat_id=NULL, buyer_message_id=NULL,
-    tracking_expires_at=NULL WHERE order_id=$1`, [id]);
-  return true;
 }
 
-async function startTracking(client, id, chatId, courier, callback, updateId, send) {
+async function stopTracking(client, id, courier, send) {
+  await deactivateTracking(client, id);
+  if (courier.buyer_message_id && courier.tracking_expires_at > new Date() &&
+      !await stopBuyerMap(send, courier.buyer_chat_id, courier.buyer_message_id)) return;
+  await client.query(`UPDATE belgrade_shop_couriers SET buyer_chat_id=NULL, buyer_message_id=NULL,
+    tracking_expires_at=NULL WHERE order_id=$1`, [id]);
+}
+
+async function startTracking(client, id, chatId, courier, callback, updateId) {
   const { rows: [previous] } = await client.query(`SELECT c.order_id::text, c.last_update_id::text
     FROM belgrade_shop_couriers c JOIN belgrade_shop_orders o ON o.id=c.order_id
     WHERE c.courier_chat_id=$1 AND c.order_id<>$2 AND c.tracking_requested_at IS NOT NULL
@@ -140,13 +142,15 @@ async function startTracking(client, id, chatId, courier, callback, updateId, se
     return answer(callback, 'Уже есть более новая команда. Откройте нужный заказ и нажмите «Поделиться геопозицией».', true);
   }
   if (!previous && updateId === Number(courier.last_update_id)) return answer(callback, trackingPrompt, true);
-  if (courier.buyer_message_id && !await stopTracking(client, id, courier, send)) {
-    return answer(callback, 'Telegram пока не подтвердил остановку карты. Нажмите «Поделиться геопозицией» ещё раз чуть позже.', true);
+  if (courier.buyer_message_id && courier.tracking_expires_at > new Date()) {
+    await client.query(`INSERT INTO belgrade_shop_courier_map_stops (chat_id, message_id, expires_at)
+      VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [courier.buyer_chat_id, courier.buyer_message_id, courier.tracking_expires_at]);
   }
   // Detach the old location immediately. The worker closes the old buyer message independently.
   if (previous) await deactivateTracking(client, previous.order_id);
   await client.query(`UPDATE belgrade_shop_couriers SET tracking_requested_at=statement_timestamp(),
-    tracking_expires_at=statement_timestamp() + interval '5 minutes', source_message_id=NULL, last_update_id=$2 WHERE order_id=$1`, [id, updateId]);
+    tracking_expires_at=statement_timestamp() + interval '5 minutes', source_message_id=NULL, last_update_id=$2,
+    buyer_chat_id=NULL, buyer_message_id=NULL WHERE order_id=$1`, [id, updateId]);
   return answer(callback, trackingPrompt, true);
 }
 
@@ -172,7 +176,7 @@ async function courierCallback(db, callback, match, updateId, send, enqueueHando
     }
     if (!order.telegram_chat_id) return answer(callback, 'Покупатель не подключил уведомления в Telegram. Свяжитесь с ним напрямую.', true);
     if (action === 'eta') return answer(callback, await notifyArrival(client, id, order, courier, send));
-    return startTracking(client, id, chatId, courier, callback, updateId, send);
+    return startTracking(client, id, chatId, courier, callback, updateId);
   }, action === 'track' ? chatId : null);
 }
 
@@ -282,6 +286,17 @@ async function closeCourierTracking(db, send) {
         await stopTracking(client, id, courier, send);
       }
     });
+  }
+  await db.query('DELETE FROM belgrade_shop_courier_map_stops WHERE expires_at<=now()');
+  const { rows: retired } = await db.query(`SELECT chat_id::text, message_id::text
+    FROM belgrade_shop_courier_map_stops WHERE retry_at<=now() ORDER BY retry_at LIMIT 10`);
+  for (const { chat_id: chatId, message_id: messageId } of retired) {
+    if (await stopBuyerMap(send, chatId, messageId)) {
+      await db.query('DELETE FROM belgrade_shop_courier_map_stops WHERE chat_id=$1 AND message_id=$2', [chatId, messageId]);
+    } else {
+      await db.query(`UPDATE belgrade_shop_courier_map_stops SET retry_at=now() + interval '30 seconds'
+        WHERE chat_id=$1 AND message_id=$2`, [chatId, messageId]);
+    }
   }
 }
 

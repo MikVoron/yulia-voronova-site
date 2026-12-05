@@ -885,7 +885,7 @@
       const { part, input } = addressFields[index];
       const { area, street } = addressData();
       const query = input.value.trim();
-      if ((part === 'street' && (!area || query.length < 2)) || (part === 'house' && (!area || !street))) return;
+      if ((part === 'street' && (!area || !query)) || (part === 'house' && (!area || !street))) return;
       suggestionField = input;
       const version = suggestionVersion;
       suggestionTimer = window.setTimeout(async () => {

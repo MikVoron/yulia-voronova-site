@@ -14,6 +14,7 @@
       deliveryDate: 'Дата доставки', chooseDeliveryDate: 'Выберите дату доставки', dateUnavailable: 'Эта дата больше недоступна.',
       exactTime: 'Время',
       windowEnd: 'До',
+      scheduleFee: fee => `Доставка стоит ${fee} RSD. Подтверждая интервал или предлагая другой, вы соглашаетесь с этой стоимостью.`,
       withinHalf: ({ start, end }) => `Выберите интервал в пределах ${start}–${end} по Белграду.`,
       counterWindow: duration => `Укажите начало и конец нового интервала. Его длительность должна остаться прежней (${duration}).`,
       deliveryHours: ({ start, end }) => `Доставка доступна с ${start} до ${end} по Белграду.`,
@@ -41,6 +42,7 @@
       deliveryDate: 'Datum dostave', chooseDeliveryDate: 'Izaberite datum dostave', dateUnavailable: 'Ovaj datum više nije dostupan.',
       exactTime: 'Vreme',
       windowEnd: 'Do',
+      scheduleFee: fee => `Dostava košta ${fee} RSD. Potvrdom ili predlaganjem drugog termina prihvatate ovu cenu.`,
       withinHalf: ({ start, end }) => `Izaberite interval od ${start} do ${end} po beogradskom vremenu.`,
       counterWindow: duration => `Unesite početak i kraj novog intervala istog trajanja (${duration}).`,
       deliveryHours: ({ start, end }) => `Dostava od ${start} do ${end} po Beogradu.`,
@@ -67,6 +69,7 @@
       deliveryDate: 'Delivery date', chooseDeliveryDate: 'Choose a delivery date', dateUnavailable: 'This date is no longer available.',
       exactTime: 'Time',
       windowEnd: 'End time',
+      scheduleFee: fee => `Delivery costs ${fee} RSD. By confirming or suggesting another time, you agree to this fee.`,
       withinHalf: ({ start, end }) => `Choose a window between ${start} and ${end} Belgrade time.`,
       counterWindow: duration => `Enter a new start and end time for a window of the same length (${duration}).`,
       deliveryHours: ({ start, end }) => `Delivery is available from ${start} to ${end} Belgrade time.`,
@@ -168,6 +171,9 @@
       const { date, start, end, canAccept, timeOnly, counterDurationMinutes } = data.scheduleOffer;
       select('#order-offer-title').textContent = data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
       select('[data-offer-time]').textContent = windowText(date, start, end);
+      const fee = select('[data-offer-fee]');
+      fee.hidden = !data.scheduleOffer.recordDeliveryAgreement;
+      fee.textContent = fee.hidden ? '' : text.scheduleFee(data.scheduleOffer.deliveryFeeRsd);
       closeCounter.hidden = canAccept === false;
       const fields = counterForm.elements;
       fields.date.closest('label').hidden = fields.date.disabled = Boolean(timeOnly);
