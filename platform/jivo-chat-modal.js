@@ -38,7 +38,7 @@
 
 	function buildChat(trigger) {
 		var kitchen = trigger && typeof trigger.getAttribute === 'function' && trigger.getAttribute('data-support-open') === 'kitchen';
-		var chatTitle = kitchen ? trigger.textContent.trim() : CHAT_TITLE;
+		var chatTitle = kitchen ? trigger.getAttribute('aria-label') || trigger.textContent.trim() : CHAT_TITLE;
 		var copy = kitchen && CHAT_COPY[document.documentElement.lang] || CHAT_COPY.ru;
 		overlay = document.createElement('div');
 		overlay.className = 'support-chat-overlay';

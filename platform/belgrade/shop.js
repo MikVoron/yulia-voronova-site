@@ -180,6 +180,7 @@
       "telegram": "Написать Кухне в Telegram",
       "telegramKitchenChannel": "Подписаться на новости кухни",
       "kitchenChat": "Задать вопрос кухне",
+      "kitchenChatShort": "Чат",
       "closed": "Приём заказов пока закрыт."
     },
     "sr-Latn": {
@@ -361,6 +362,7 @@
       "telegram": "Pišite kuhinji na Telegramu",
       "telegramKitchenChannel": "Pratite novosti iz kuhinje",
       "kitchenChat": "Postavite pitanje kuhinji",
+      "kitchenChatShort": "Čet",
       "closed": "Poručivanje još nije dostupno."
     },
     "en": {
@@ -542,6 +544,7 @@
       "telegram": "Message the kitchen on Telegram",
       "telegramKitchenChannel": "Subscribe to kitchen updates",
       "kitchenChat": "Ask the kitchen a question",
+      "kitchenChatShort": "Chat",
       "closed": "Ordering is not open yet."
     }
   };
