@@ -698,7 +698,7 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
   const [helpTitle, telegramLabel, name, city, linkText] = help[locale];
   const contacts = smallText('<strong>' + helpTitle + '</strong><br>' +
     '<a href="mailto:hello@voronova.online">hello@voronova.online</a><br>' +
-    '<a href="tel:+380631666403">+380 63 1666 403</a><br>' +
+    '<a href="tel:+381631666403">+381 631666403</a><br>' +
     '<a href="https://t.me/+380631666403">' + telegramLabel + '</a>');
   const orderLabel = { ru: 'Мой заказ', 'sr-Latn': 'Moja porudžbina', en: 'My order' }[locale];
   const orderLink = orderUrl ? paragraph('<a href="' + escHtml(orderUrl) + '">' + orderLabel + '</a>') : '';

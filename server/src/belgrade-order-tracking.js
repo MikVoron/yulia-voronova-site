@@ -1,6 +1,6 @@
 const trackingTokenSchema = { type: 'string',
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' };
-const kitchenPhone = '380631666403';
+const kitchenPhone = '381631666403';
 
 // The original catalogue entries have no details in the database.
 const legacyProductNames = new Map([

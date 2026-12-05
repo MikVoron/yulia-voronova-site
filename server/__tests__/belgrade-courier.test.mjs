@@ -94,7 +94,7 @@ it.each(['viber', 'telegram'])('returns the same private link on retry and saves
   expect(token).not.toBe(payload.requestId);
   expect((await submit()).json()).toMatchObject({ orderNumber, trackingPath, telegramLink, contactChannel });
   const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
-  expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/380631666403', viber: 'https://viber.me/380631666403' } });
+  expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/381631666403', viber: 'https://viber.me/381631666403' } });
   expect(viewed.json().items).toEqual([{ name: 'Нутовые котлеты с грибами', quantity: 1,
     photo: '/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp' }]);
   const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
