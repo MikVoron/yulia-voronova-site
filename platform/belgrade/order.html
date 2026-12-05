@@ -8,7 +8,7 @@
   <title>Мой заказ · Кухня Юлии Вороновой</title>
   <link rel="stylesheet" href="shop.css?v=20261205-order-brand">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
-  <script src="order.js?v=20261205-kitchen-chat" defer></script>
+  <script src="order.js?v=20261205-delivery-first" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-kitchen-chat" defer></script>
 </head>
 <body id="belgrade-shop">
@@ -48,7 +48,20 @@
           </div>
         </form>
       </section>
-      <section class="belgrade-order-summary" aria-labelledby="order-reference" hidden>
+      <section class="belgrade-order-summary" data-delivery-dates aria-labelledby="delivery-dates-title" hidden>
+        <h2 id="delivery-dates-title" data-text="chooseDeliveryDate">Выберите дату доставки</h2>
+        <div class="belgrade-receipt-links" data-date-actions></div>
+      </section>
+      <section class="belgrade-order-summary" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
+        <h2 id="delivery-preference-title" data-text="preferenceTitle">Когда вам удобнее принять доставку?</h2>
+        <div class="belgrade-receipt-links" data-preference-actions>
+          <button class="belgrade-order-secondary" type="button" data-preference="first">08:00–15:00</button>
+          <button class="belgrade-order-secondary" type="button" data-preference="second">15:00–22:00</button>
+          <button class="belgrade-order-secondary" type="button" data-preference="any" data-text="preferenceAny">Любое время</button>
+        </div>
+        <p data-preference-saved role="status" hidden></p>
+      </section>
+      <section class="belgrade-order-summary" data-order-summary aria-labelledby="order-reference" hidden>
         <h2 id="order-reference"></h2>
         <dl>
           <div><dt data-text="status">Статус</dt><dd data-status></dd></div>
@@ -68,19 +81,6 @@
           <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
         </div>
         <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
-      </section>
-      <section class="belgrade-order-summary" data-delivery-dates aria-labelledby="delivery-dates-title" hidden>
-        <h2 id="delivery-dates-title" data-text="chooseDeliveryDate">Выберите дату доставки</h2>
-        <div class="belgrade-receipt-links" data-date-actions></div>
-      </section>
-      <section class="belgrade-order-summary" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
-        <h2 id="delivery-preference-title" data-text="preferenceTitle">Когда вам удобнее принять доставку?</h2>
-        <div class="belgrade-receipt-links" data-preference-actions>
-          <button class="belgrade-order-secondary" type="button" data-preference="first">08:00–15:00</button>
-          <button class="belgrade-order-secondary" type="button" data-preference="second">15:00–22:00</button>
-          <button class="belgrade-order-secondary" type="button" data-preference="any" data-text="preferenceAny">Любое время</button>
-        </div>
-        <p data-preference-saved role="status" hidden></p>
       </section>
       <section class="belgrade-order-help" aria-labelledby="order-help-title" hidden>
         <h2 id="order-help-title" data-text="help">Вопрос по заказу?</h2>

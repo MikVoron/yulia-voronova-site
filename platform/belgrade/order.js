@@ -97,7 +97,7 @@
   const endpoint = main.dataset.endpoint;
   const feedback = select('.belgrade-order-feedback');
   const offer = select('.belgrade-order-offer');
-  const summary = select('.belgrade-order-summary');
+  const summary = select('[data-order-summary]');
   const itemsPanel = select('.belgrade-order-items');
   const itemsList = select('[data-order-items]');
   const help = select('.belgrade-order-help');

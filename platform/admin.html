@@ -1799,6 +1799,7 @@
         .belgrade-order-card form label { min-width: 0; }
         .belgrade-order-edit { width: 100%; }
         .belgrade-order-edit[open] > summary { margin-bottom: 8px; }
+        .belgrade-order-card [data-order-agreed-delivery] > summary { display: list-item; list-style-position: inside; width: fit-content; max-width: 100%; }
         .belgrade-order-card .belgrade-order-primary { background: #aa350f; color: white; border-color: #aa350f; }
         .belgrade-order-card .belgrade-order-primary:hover:not(:disabled) { background: #8c2a0b; color: white; }
         .belgrade-order-back { display: none; }
@@ -2126,22 +2127,22 @@
                 </details>
                 <form class="belgrade-admin-actions belgrade-order-block" data-order-actions>
                     <h4>Обработка заказа</h4>
-                    <div class="belgrade-admin-actions" data-order-date-actions hidden>
-                        <button class="adm-btn adm-btn-confirm" type="submit" value="offer_dates_today" formnovalidate>Предложить даты, включая сегодня</button>
-                        <button class="adm-btn adm-btn-confirm" type="submit" value="offer_dates_tomorrow" formnovalidate>Предложить даты с завтрашнего дня</button>
-                        <p data-order-dates-status role="status" hidden></p>
-                    </div>
                     <details class="belgrade-order-edit" data-order-agreed-delivery hidden>
-                        <summary>Доставка уже согласована с покупателем</summary>
+                        <summary class="adm-btn belgrade-order-primary">Указать согласованные дату и время</summary>
                         <div class="belgrade-admin-actions">
                             <label>Дата доставки (Белград)<input name="agreedDate" type="date"></label>
                             <label>Время доставки (Белград)<input name="agreedTime" type="time"></label>
                             <label>До (если интервал)<input name="agreedTimeEnd" type="time"></label>
                             <label data-agreed-fee hidden>Согласованная стоимость доставки, RSD<input name="agreedFee" type="number" min="0" max="100000" step="1"></label>
                             <label data-agreed-fee-confirmation hidden><span><input name="agreedFeeConfirmed" type="checkbox"> Покупатель согласился с этой стоимостью</span></label>
-                            <button class="adm-btn adm-btn-confirm" type="submit" value="confirm_agreed_delivery" formnovalidate>Сохранить дату и подтвердить заказ</button>
+                            <button class="adm-btn adm-btn-confirm" type="submit" value="confirm_agreed_delivery" formnovalidate>Подтвердить и перенести в «К выдаче»</button>
                         </div>
                     </details>
+                    <div class="belgrade-admin-actions" data-order-date-actions hidden>
+                        <button class="adm-btn adm-btn-confirm" type="submit" value="offer_dates_today" formnovalidate>Предложить даты, включая сегодня</button>
+                        <button class="adm-btn adm-btn-confirm" type="submit" value="offer_dates_tomorrow" formnovalidate>Предложить даты с завтрашнего дня</button>
+                        <p data-order-dates-status role="status" hidden></p>
+                    </div>
                     <div class="belgrade-admin-actions" data-order-edit-fields>
                         <label data-order-offer-field hidden>Предложить доставку, RSD<input name="deliveryOfferRsd" type="number" min="0" max="100000" step="1" disabled></label>
                         <button class="adm-btn" type="submit" value="offer_delivery" formnovalidate hidden>Отправить стоимость</button>
@@ -2877,7 +2878,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261205-agreed-delivery"></script>
+<script src="admin-belgrade.js?v=20261205-order-confirmation"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

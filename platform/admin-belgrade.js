@@ -477,7 +477,9 @@
             form.remove();
             return article;
         }
-        article.querySelector('[data-courier-controls]').before(form);
+        const pendingDelivery = delivery && order.status === 'pending_confirmation';
+        if (pendingDelivery) article.querySelector('.belgrade-order-delivery').after(form);
+        else article.querySelector('[data-courier-controls]').before(form);
         if (order.status === 'confirmed') {
             const fields = form.querySelector('[data-order-edit-fields]');
             const edit = document.createElement('details');
@@ -514,7 +516,7 @@
         if (!order.needsDeliveryFee) deliveryFeeRsd.closest('label').remove();
         const confirm = form.querySelector('[value="confirm"]');
         const agreedDelivery = form.querySelector('[data-order-agreed-delivery]');
-        if (delivery && order.status === 'pending_confirmation') {
+        if (pendingDelivery) {
             agreedDelivery.hidden = false;
             confirm.hidden = true;
             const offer = order.scheduleOffer;
@@ -547,6 +549,7 @@
         const dateButtons = [...dateActions.querySelectorAll('button')];
         const dateStatus = dateActions.querySelector('[data-order-dates-status]');
         const actionStatus = form.querySelector('[data-order-action-status]');
+        if (pendingDelivery) agreedDelivery.after(actionStatus);
         let submitting = false;
         offerButton.hidden = order.status !== 'pending_confirmation';
         acceptBuyer.hidden = order.scheduleOffer?.state !== 'buyer_proposed';
@@ -664,6 +667,7 @@
                 body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
             }
             if (action === 'confirm_agreed_delivery') {
+                if (!agreedDelivery.open) return;
                 if (!agreedDate.value) return fieldError(agreedDate, 'Укажите согласованную дату доставки.');
                 if (!agreedTime.value) return fieldError(agreedTime, 'Укажите согласованное время доставки.');
                 if (agreedTimeEnd.value && agreedTimeEnd.value <= agreedTime.value) {
@@ -738,7 +742,11 @@
                     action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
                     'Заказ №' + reference + ' обновлён.';
                 actionStatus.textContent = notice;
-                await loadPage(false, notice);
+                if (action === 'confirm_agreed_delivery' && saved.status === 'confirmed' && article.isConnected) {
+                    await changeFilter('confirmed', order.orderNumber, notice);
+                } else {
+                    await loadPage(false, notice);
+                }
             } catch (error) {
                 actionStatus.textContent = errors[error.message] ?? 'Не удалось сохранить заказ.';
             } finally {
@@ -955,12 +963,14 @@
             more.parentElement.hidden = !next;
             renderQueue(selectedNumber);
             if (orderNumber && selected) showOrder(selected, true);
-            if (notice && !append && selected?.order.orderNumber !== selectedNumber) {
+            if (notice && !append && !orderNumber && selected?.order.orderNumber !== selectedNumber) {
                 queue.dataset.orderScreen = 'list';
                 back.hidden = true;
             }
             message.textContent = notice || (entries.length ? '' : 'Заказов пока нет.');
-            if (focusInDetail && !append) {
+            if (notice && orderNumber && selected) {
+                detail.querySelector('[data-order-title]').focus({ preventScroll: true });
+            } else if (focusInDetail && !append) {
                 const currentTitle = selected?.order.orderNumber === selectedNumber && detail.querySelector('[data-order-title]');
                 (currentTitle || message).focus({ preventScroll: true });
             }
@@ -972,9 +982,9 @@
         }
     }
 
-    function changeFilter(value) {
+    function changeFilter(value, keepOrder = null, notice = '') {
         filter = value;
-        orderNumber = null;
+        orderNumber = keepOrder;
         archive.hidden = filter !== 'closed';
         for (const button of filters) {
             button.setAttribute('aria-pressed', String(button.dataset.orderFilter === filter));
@@ -985,7 +995,7 @@
         showOrder(undefined);
         renderQueue();
         searchEmpty.hidden = true;
-        return loadPage();
+        return loadPage(false, notice);
     }
 
     for (const button of filters) {
