@@ -1827,6 +1827,21 @@
         #sec-belgrade-delivery .belgrade-admin-actions { margin-block: 8px; }
         #sec-belgrade-delivery textarea { width: 100%; min-height: 92px; padding: 8px; font: inherit; }
         #sec-belgrade-delivery form > label:has(textarea) { display: grid; gap: 4px; margin-block: 8px; }
+        .belgrade-schedule-tools { margin-block: 12px; }
+        .belgrade-schedule-day { margin-top: 24px; }
+        .belgrade-schedule-day h3 { font-size: 17px; margin-bottom: 8px; }
+        .belgrade-schedule-list { list-style: none; }
+        .belgrade-schedule-order {
+            display: grid; grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr) minmax(0, 1fr);
+            gap: 10px 20px; font-size: 14px;
+        }
+        .belgrade-schedule-order a { color: #a23311; }
+        .belgrade-schedule-order [data-schedule-time] { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+        .belgrade-schedule-order [data-schedule-items] { margin-block: 0 6px; }
+        .belgrade-schedule-order [data-schedule-address] { white-space: pre-line; }
+        @media (max-width: 720px) {
+            .belgrade-schedule-order { grid-template-columns: minmax(0, 1fr); }
+        }
     </style>
 </head>
 <body>
@@ -1864,12 +1879,53 @@
     <button class="adm-tab" data-tab="categories" data-admin-click="9ddbe8a190e7">Категории</button>
     <div class="adm-nav-group" aria-hidden="true">Кухня · Белград</div>
     <button class="adm-tab" type="button" data-tab="belgrade-orders" data-admin-action="dashboard-tab" data-admin-tab="belgrade-orders"><span class="adm-tab-kitchen-mobile" aria-hidden="true">Кухня · </span>Заказы и остатки <span class="adm-tab-badge" id="belgrade-orders-badge" style="display:none"></span></button>
+    <button class="adm-tab" type="button" data-tab="belgrade-delivery-schedule" data-admin-action="dashboard-tab" data-admin-tab="belgrade-delivery-schedule"><span class="adm-tab-kitchen-mobile" aria-hidden="true">Кухня · </span>План доставок</button>
     <button class="adm-tab" type="button" data-tab="belgrade-delivery" data-admin-action="dashboard-tab" data-admin-tab="belgrade-delivery"><span class="adm-tab-kitchen-mobile" aria-hidden="true">Кухня · </span>Доставка</button>
     <div class="adm-nav-group" aria-hidden="true">Система</div>
     <button class="adm-tab" data-tab="audit" data-admin-click="c829355ef746">Журнал действий</button>
 </div>
 
 <div class="adm-main">
+    <section class="adm-section" id="sec-belgrade-delivery-schedule" aria-labelledby="belgrade-delivery-schedule-title">
+        <h2 class="adm-section-title" id="belgrade-delivery-schedule-title">План доставок</h2>
+        <p class="belgrade-order-meta">Согласованные доставки по времени Белграда</p>
+        <div class="belgrade-admin-actions belgrade-schedule-tools">
+            <label>Дата доставки <input type="date" data-schedule-date></label>
+            <button type="button" class="adm-btn" data-schedule-upcoming>С сегодняшнего дня</button>
+            <button type="button" class="adm-btn" data-schedule-refresh>Обновить</button>
+        </div>
+        <p class="belgrade-order-message" data-schedule-message role="status"></p>
+        <div data-schedule-days></div>
+        <template data-schedule-day>
+            <section class="belgrade-schedule-day">
+                <h3><time></time></h3>
+                <ul class="belgrade-schedule-list"></ul>
+            </section>
+        </template>
+        <template data-schedule-order>
+            <li class="belgrade-admin-order belgrade-schedule-order">
+                <div>
+                    <strong data-schedule-time></strong>
+                    <p><span class="belgrade-order-status" data-schedule-status></span></p>
+                    <a data-schedule-order-link></a>
+                </div>
+                <div>
+                    <strong data-schedule-customer></strong>
+                    <p data-schedule-address></p>
+                    <p class="belgrade-order-meta" data-schedule-zone hidden></p>
+                    <p><a data-schedule-phone></a></p>
+                    <p class="belgrade-order-meta" data-schedule-contact hidden></p>
+                    <p class="belgrade-order-meta" data-schedule-email hidden></p>
+                </div>
+                <div>
+                    <ul data-schedule-items aria-label="Состав заказа"></ul>
+                    <p data-schedule-fee hidden></p>
+                    <p><strong data-schedule-total></strong></p>
+                </div>
+            </li>
+        </template>
+    </section>
+
     <section class="adm-section" id="sec-belgrade-delivery" aria-labelledby="belgrade-delivery-title">
         <h2 class="adm-section-title" id="belgrade-delivery-title">Доставка · Белград</h2>
         <p>Проверка адреса учитывает черновики по выбору. После включения расчёта корзина использует только рабочие зоны.</p>
@@ -2902,7 +2958,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261206-order-email"></script>
-<script src="admin.js?v=20261203-december-subscription"></script>
+<script src="admin-belgrade.js?v=20261206-delivery-schedule"></script>
+<script src="admin.js?v=20261206-delivery-schedule"></script>
 </body>
 </html>

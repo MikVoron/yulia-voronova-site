@@ -87,6 +87,31 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     return result;
   });
 
+  fastify.get('/admin/shop/belgrade/delivery-schedule', {
+    preHandler: requireAdmin,
+    schema: { querystring: { type: 'object', additionalProperties: false, properties: { date: scheduleDateField } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { date } = request.query;
+    if (date !== undefined && !validDate(date)) return reply.code(400).send({ error: 'INVALID_DELIVERY_DATE' });
+    const { rows } = await db.query(`SELECT o.id::text AS "orderNumber", o.public_code AS "publicCode",
+      o.status, o.customer_name AS "customerName", o.phone, o.email, o.contact_channel AS "contactChannel",
+      o.contact_handle AS "contactHandle", o.delivery_address AS address, o.delivery_zone_name AS "deliveryZoneName",
+      o.fulfillment_date::text AS "fulfillmentDate", left(o.fulfillment_time::text, 5) AS "fulfillmentTime",
+      left(o.fulfillment_time_end::text, 5) AS "fulfillmentTimeEnd", o.subtotal_rsd AS "subtotalRsd",
+      o.delivery_fee_rsd AS "deliveryFeeRsd", c.handover_reported_at AS "courierReportedAt",
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('productId', l.product_id,
+        'productNames', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
+        FROM belgrade_shop_order_lines l WHERE l.order_id = o.id), '[]'::jsonb) AS items
+      FROM belgrade_shop_orders o LEFT JOIN belgrade_shop_couriers c ON c.order_id = o.id
+      WHERE o.fulfillment = 'delivery' AND o.status IN ('confirmed', 'completed')
+        AND o.fulfillment_time IS NOT NULL
+        AND (o.fulfillment_date = $1::date OR
+          ($1::date IS NULL AND o.fulfillment_date >= (now() AT TIME ZONE 'Europe/Belgrade')::date))
+      ORDER BY o.fulfillment_date, o.fulfillment_time, o.id`, [date ?? null]);
+    return { orders: rows };
+  });
+
   fastify.get(productsPath, { preHandler: requireAdmin }, async (_request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { rows } = await db.query(`SELECT ${productColumns}, s.packs AS "fulfilledPacks", s.orders AS "fulfilledOrders"

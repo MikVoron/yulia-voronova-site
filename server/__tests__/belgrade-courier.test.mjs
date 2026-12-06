@@ -27,6 +27,7 @@ const send = vi.fn(async () => ({ message_id: 100 }));
 const sendOrderMessage = vi.fn(async () => ({ messageId: '<test-order-message@example.com>' }));
 const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
 const ordersPath = '/admin/shop/belgrade/orders';
+const deliverySchedulePath = '/admin/shop/belgrade/delivery-schedule';
 const webhookPath = '/shop/belgrade/telegram/webhook';
 let adminHeaders, app, buyerApp, updateId = 0;
 
@@ -78,6 +79,51 @@ async function order({ status = 'confirmed', fulfillment = 'delivery', chat = 30
 function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
+
+it('lists only agreed deliveries by Belgrade date and time, with historical days available to admins', async () => {
+  const { rows: [{ today }] } = await query("SELECT (now() AT TIME ZONE 'Europe/Belgrade')::date::text AS today");
+  const past = '2000-01-01';
+  const later = await order();
+  const tomorrow = await order();
+  const earlier = await order({ status: 'completed' });
+  const cancelled = await order({ status: 'cancelled' });
+  const pending = await order({ status: 'pending_confirmation' });
+  const pickup = await order({ fulfillment: 'pickup' });
+  const historical = await order({ status: 'completed' });
+  await order(); // Old confirmed order without an agreed slot.
+  await query(`UPDATE belgrade_shop_orders SET fulfillment_date=$1,
+    fulfillment_time=CASE WHEN id=$2 THEN time '12:00' ELSE time '09:00' END
+    WHERE id=ANY($3::bigint[])`, [today, later.id, [later.id, earlier.id, cancelled.id, pending.id, pickup.id]]);
+  await query('UPDATE belgrade_shop_orders SET fulfillment_date=$2, fulfillment_time=$3 WHERE id=$1',
+    [tomorrow.id, '2099-06-15', '08:00']);
+  await query('UPDATE belgrade_shop_orders SET fulfillment_date=$2, fulfillment_time=$3 WHERE id=$1',
+    [historical.id, past, '10:00']);
+  const fullAddress = 'Vračar, Krunska 51, кв. 7, подъезд B, этаж 3, домофон 7';
+  await query(`UPDATE belgrade_shop_orders SET fulfillment_time_end='13:30', contact_channel='telegram',
+    contact_handle='@customer', delivery_address=$2 WHERE id=$1`, [later.id, fullAddress]);
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs, product_names)
+    VALUES ($1, 'red-lentil-falafel', 2, 200, 0, '{"ru":"Фалафель"}')`, [later.id]);
+
+  const list = (date, headers = adminHeaders) => app.inject({ method: 'GET', headers,
+    url: deliverySchedulePath + (date ? '?date=' + date : '') });
+  expect((await list(null, {})).statusCode).toBe(401);
+  const buyerToken = generateAccessToken({ id: randomUUID(), email: later.email, role: 'user' });
+  expect((await list(null, { authorization: 'Bearer ' + buyerToken })).statusCode).toBe(403);
+  expect((await list('2099-02-31')).statusCode).toBe(400);
+
+  const response = await list();
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['cache-control']).toBe('private, no-store');
+  const { orders } = response.json();
+  expect(orders.map(row => row.orderNumber)).toEqual([earlier.id, later.id, tomorrow.id].map(String));
+  expect(orders[1]).toMatchObject({ fulfillmentDate: today, fulfillmentTime: '12:00', fulfillmentTimeEnd: '13:30',
+    customerName: later.customer_name, address: fullAddress, contactChannel: 'telegram', contactHandle: '@customer',
+    phone: later.phone, email: later.email, deliveryFeeRsd: 200, subtotalRsd: 400,
+    items: [{ productId: 'red-lentil-falafel', productNames: { ru: 'Фалафель' }, quantity: 2 }] });
+  expect(orders[1]).not.toHaveProperty('trackingToken');
+  expect((await list(today)).json().orders.map(row => row.orderNumber)).toEqual([earlier.id, later.id].map(String));
+  expect((await list(past)).json().orders).toMatchObject([{ orderNumber: String(historical.id), status: 'completed' }]);
+});
 
 it('lets only an admin send a message to the email stored on the order', async () => {
   const saved = await order({ status: 'pending_confirmation', locale: 'en' });
@@ -260,6 +306,9 @@ it('offers the delivery fee and interval together when the address requires a ma
   const interval = { fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00' };
   expect((await put('offer_schedule', version, interval)).json().error).toBe('DELIVERY_FEE_REQUIRED');
   const offer = (await put('offer_schedule', version, { ...interval, deliveryFeeRsd: 380 })).json();
+  const plan = async () => (await app.inject({ method: 'GET', url: deliverySchedulePath + '?date=' + date,
+    headers: adminHeaders })).json().orders;
+  expect(await plan()).toEqual([]);
   expect((await buyerPost('', {})).json()).toMatchObject({ status: 'pending_confirmation', totalRsd: 780,
     scheduleOffer: { date, start: '16:00', end: '18:00', recordDeliveryAgreement: true, deliveryFeeRsd: 380 } });
   const sendTelegram = vi.fn();
@@ -268,6 +317,8 @@ it('offers the delivery fee and interval together when the address requires a ma
   expect((await buyerPost('/schedule', { version: offer.version, accept: true })).json().outcome).toBe('accepted');
   expect((await query(`SELECT status, delivery_fee_rsd, delivery_agreed_at FROM belgrade_shop_orders WHERE id=$1`, [guest.id])).rows[0])
     .toMatchObject({ status: 'confirmed', delivery_fee_rsd: 380, delivery_agreed_at: expect.any(Date) });
+  expect(await plan()).toMatchObject([{ orderNumber: String(guest.id), fulfillmentDate: date,
+    fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00', deliveryFeeRsd: 380 }]);
 });
 
 it.each(['zone', 'manual'])('confirms a %s delivery agreed outside the order page', async feeSource => {

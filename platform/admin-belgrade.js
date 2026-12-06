@@ -101,6 +101,8 @@
         'red-lentil-falafel': 'Фалафель из красной чечевицы',
         'cutlets-chicken-red-lentils': 'Куриные котлеты с красной чечевицей'
     };
+    const productName = item => item.productNames?.ru ?? productNames[item.productId] ?? item.productId;
+    const contactChannels = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' };
     const errors = {
         ORDER_CHANGED: 'Заказ изменился. Обновите список.',
         INVALID_STATUS: 'Действие недоступно для этого статуса. Обновите список.',
@@ -413,7 +415,7 @@
         email.disabled = !order.email;
         email.addEventListener('click', () => openOrderEmail(order, article.querySelector('[data-order-email-status]')));
         article.querySelector('[data-order-contact-email]').textContent = order.email;
-        const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' }[order.contactChannel];
+        const preferredContact = contactChannels[order.contactChannel];
         if (preferredContact) {
             const contact = article.querySelector('[data-order-contact-channel]');
             contact.textContent = 'Предпочитает ' + preferredContact + (order.contactHandle ? ' · ' + order.contactHandle : '');
@@ -511,9 +513,8 @@
         const items = article.querySelector('[data-order-items]');
         for (const item of order.items) {
             const row = document.createElement('li');
-            const name = item.productNames?.ru ?? productNames[item.productId] ?? item.productId;
             const product = document.createElement('span');
-            product.textContent = name;
+            product.textContent = productName(item);
             if (item.reservedPacks && order.status !== 'cancelled') {
                 const reserve = document.createElement('small');
                 reserve.className = 'belgrade-order-meta';
@@ -1087,7 +1088,108 @@
     section.querySelector('[data-open-delivery]').addEventListener('click', () => window.switchTab('belgrade-delivery'));
     stockRefresh?.addEventListener('click', () => loadStock());
     productManagement?.addEventListener('toggle', () => { if (productManagement.open) void loadProducts(); });
-    window.AdminBelgrade = { refreshAttention, load(fetchApi) {
+    function setupDeliverySchedule() {
+        const panel = document.getElementById('sec-belgrade-delivery-schedule');
+        if (!panel) return;
+        const dateInput = panel.querySelector('[data-schedule-date]');
+        const upcoming = panel.querySelector('[data-schedule-upcoming]');
+        const refreshSchedule = panel.querySelector('[data-schedule-refresh]');
+        const notice = panel.querySelector('[data-schedule-message]');
+        const days = panel.querySelector('[data-schedule-days]');
+        const dayTemplate = panel.querySelector('[data-schedule-day]');
+        const orderTemplate = panel.querySelector('[data-schedule-order]');
+        const dayFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'full', timeZone: 'UTC' });
+        let fetchSchedule;
+        let requestVersion = 0;
+
+        function renderDelivery(order) {
+            const row = orderTemplate.content.firstElementChild.cloneNode(true);
+            const find = field => row.querySelector('[data-schedule-' + field + ']');
+            const show = (field, value) => {
+                const element = find(field);
+                element.textContent = value;
+                element.hidden = !value;
+            };
+            show('time', [order.fulfillmentTime, order.fulfillmentTimeEnd].filter(Boolean).join('–'));
+            const status = find('status');
+            status.dataset.orderState = order.status;
+            status.textContent = order.status === 'completed' ? 'Доставлен' :
+                order.courierReportedAt ? 'Курьер сообщил о вручении' : 'Подтверждён';
+            const link = find('order-link');
+            link.href = '?tab=belgrade-orders&order=' + encodeURIComponent(order.orderNumber);
+            link.textContent = 'Заказ №' + (order.publicCode ?? order.orderNumber);
+            show('customer', order.customerName);
+            show('address', order.address);
+            show('zone', order.deliveryZoneName);
+            const phone = find('phone');
+            phone.href = 'tel:' + order.phone;
+            phone.textContent = order.phone;
+            show('contact', [contactChannels[order.contactChannel], order.contactHandle].filter(Boolean).join(' · '));
+            show('email', order.email);
+            const items = find('items');
+            for (const item of order.items) {
+                const product = document.createElement('li');
+                product.textContent = productName(item) + ' × ' + item.quantity;
+                items.append(product);
+            }
+            items.hidden = !order.items.length;
+            const fee = order.deliveryFeeRsd;
+            show('fee', 'Доставка · ' + (fee === null ? 'тариф уточняется' : formatPrice(fee)));
+            show('total', fee === null ? 'Товары · ' + formatPrice(order.subtotalRsd) :
+                'Итого · ' + formatPrice(order.subtotalRsd + fee));
+            return row;
+        }
+
+        async function loadSchedule() {
+            const version = ++requestVersion;
+            const date = dateInput.value;
+            const today = belgradeDate.format();
+            const query = date ? '?date=' + encodeURIComponent(date) : '';
+            refreshSchedule.disabled = true;
+            notice.textContent = 'Загрузка плана доставок…';
+            days.replaceChildren();
+            try {
+                const { orders } = await fetchSchedule('/admin/shop/belgrade/delivery-schedule' + query);
+                if (version !== requestVersion) return;
+                const groups = new Map();
+                for (const order of orders) {
+                    const day = order.fulfillmentDate;
+                    if (!groups.has(day)) {
+                        const group = dayTemplate.content.firstElementChild.cloneNode(true);
+                        const heading = group.querySelector('time');
+                        heading.dateTime = day;
+                        heading.textContent = (day === today ? 'Сегодня · ' : '') +
+                            dayFormat.format(new Date(day + 'T00:00:00Z'));
+                        groups.set(day, group.querySelector('ul'));
+                        days.append(group);
+                    }
+                    groups.get(day).append(renderDelivery(order));
+                }
+                notice.textContent = orders.length ? '' : date ? 'На эту дату нет согласованных доставок.' :
+                    'С сегодняшнего дня нет согласованных доставок.';
+            } catch {
+                if (version === requestVersion) {
+                    days.replaceChildren();
+                    notice.textContent = 'Не удалось загрузить план доставок.';
+                }
+            } finally {
+                if (version === requestVersion) refreshSchedule.disabled = false;
+            }
+        }
+
+        dateInput.addEventListener('change', loadSchedule);
+        refreshSchedule.addEventListener('click', loadSchedule);
+        upcoming.addEventListener('click', () => {
+            dateInput.value = '';
+            void loadSchedule();
+        });
+        return fetchApi => {
+            fetchSchedule = fetchApi;
+            return loadSchedule();
+        };
+    }
+
+    window.AdminBelgrade = { refreshAttention, loadDeliverySchedule: setupDeliverySchedule(), load(fetchApi) {
         api = fetchApi;
         void loadOrdering();
         if (!stock.hidden) void loadStock();

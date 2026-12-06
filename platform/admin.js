@@ -63,7 +63,7 @@
     }
 
     // ── Tabs ──
-    var ADMIN_TABS = ['dashboard', 'users', 'payments', 'news', 'recipes', 'recipe-views', 'review-photos', 'video-requests', 'categories', 'feedback', 'audit', 'belgrade-orders', 'belgrade-delivery'];
+    var ADMIN_TABS = ['dashboard', 'users', 'payments', 'news', 'recipes', 'recipe-views', 'review-photos', 'video-requests', 'categories', 'feedback', 'audit', 'belgrade-orders', 'belgrade-delivery-schedule', 'belgrade-delivery'];
 
     function normalizeAdminTab(tab) {
         return ADMIN_TABS.includes(tab) ? tab : 'users';
@@ -86,6 +86,7 @@
         if (tab === 'categories') loadCategoriesList();
         if (tab === 'feedback') loadFeedback('waiting_admin');
         if (tab === 'belgrade-orders') window.AdminBelgrade?.load(api);
+        if (tab === 'belgrade-delivery-schedule') window.AdminBelgrade?.loadDeliverySchedule?.(api);
         if (tab === 'belgrade-delivery') window.AdminBelgradeDelivery?.load(api);
         if (tab === 'audit') loadAudit();
         loadStats();
