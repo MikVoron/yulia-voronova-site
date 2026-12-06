@@ -68,6 +68,20 @@ describe('email template escaping', () => {
     expect(message.html).not.toContain('class="em-author"');
   });
 
+  it('sends a manual order message with Kitchen branding, a reply address and escaped multiline text', async () => {
+    await email.sendBelgradeOrderMessage('buyer@example.test', {
+      reference: 'BG-TEST', locale: 'sr-Latn', text: 'Zdravo {{FOOTER}}!\r\n\r\nA&B <script>'
+    });
+    const message = sendMail.mock.lastCall[0];
+    expect(message.to).toBe('buyer@example.test');
+    expect(message.from.name).toBe('Kuhinja Julije Voronove');
+    expect(message.replyTo).toBe('hello@voronova.online');
+    expect(message.subject).toBe('Porudžbina br. BG-TEST');
+    expect(message.html).toContain('/belgrade/kitchen-logo.webp');
+    expect(message.html).toContain('Zdravo {{FOOTER}}!<br><br>A&amp;B &lt;script&gt;');
+    expect(message.html).toContain('>Otvori prodavnicu</a>');
+  });
+
   it('puts the proposed date and time before the confirmation button and links both support chats', async () => {
     vi.stubEnv('BELGRADE_WHATSAPP_PHONE', '+381 63 1234567');
     vi.stubEnv('BELGRADE_VIBER_CHAT_URL', 'https://viber.me/381631234567');

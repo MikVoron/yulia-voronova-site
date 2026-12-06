@@ -10,6 +10,7 @@ const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
 const { trackingUrl } = require('../belgrade-order-tracking');
 const { releaseStock } = require('../belgrade-order-management');
+const { sendBelgradeOrderMessage } = require('../email');
 
 const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
 const statuses = ['pending_confirmation', 'confirmed', 'completed', 'cancelled'];
@@ -48,6 +49,7 @@ function needsDeliveryFee(order) {
 
 module.exports = async function belgradeShopAdmin(fastify, options) {
   const db = options.database ?? require('../db');
+  const sendOrderMessage = options.sendOrderMessage ?? sendBelgradeOrderMessage;
   const config = options.telegramConfig ?? telegramConfig();
   const addressImportId = options.addressImportId ?? process.env.BELGRADE_ADDRESS_IMPORT_ID;
   registerBelgradeDeliveryAdmin(fastify, db, options.addressImportId, options.roadDelivery);
@@ -205,6 +207,35 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       }),
       next: result.rows.length > 25 ? orders.at(-1).orderNumber : null
     };
+  });
+
+  fastify.post(path + '/:id/email', {
+    preHandler: requireAdmin,
+    config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
+    bodyLimit: 40000,
+    schema: {
+      params: objectSchema({ id: idSchema }),
+      body: objectSchema({ text: { ...stringField(6000), pattern: '\\S' } })
+    }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { id } = request.params;
+    const { rows: [order] } = await db.query('SELECT public_code, email, locale FROM belgrade_shop_orders WHERE id = $1', [id]);
+    if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+    const email = order.email?.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[<>,;:"()[\]\\\x00-\x1f\x7f]/.test(email)) {
+      return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
+    }
+    try {
+      const result = await sendOrderMessage(email, {
+        reference: order.public_code ?? id, locale: order.locale, text: request.body.text.trim()
+      });
+      request.log.info({ orderId: id, adminId: request.user.sub, messageId: result?.messageId }, 'Kitchen order email accepted by SMTP');
+      return { email };
+    } catch (error) {
+      request.log.error({ orderId: id, code: error.code, responseCode: error.responseCode }, 'Kitchen order email send failed');
+      return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+    }
   });
 
   fastify.post(path + '/:id/courier-invite', {

@@ -1784,6 +1784,11 @@
         .belgrade-order-contact a { text-decoration: none; }
         .belgrade-order-contact-details { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
         .belgrade-order-contact-details summary { width: fit-content; padding-block: 6px; cursor: pointer; }
+        #belgrade-order-email-dialog { margin: auto; width: calc(100% - 32px); max-width: 560px; color: var(--text); }
+        #belgrade-order-email-dialog::backdrop { background: rgba(21,19,15,.42); backdrop-filter: blur(8px); }
+        #belgrade-order-email-dialog textarea { resize: vertical; }
+        #belgrade-order-email-dialog [data-email-recipient] { overflow-wrap: anywhere; }
+        #belgrade-order-email-dialog [data-email-error] { color: var(--red); }
         .belgrade-order-card [data-order-tracking] { margin-top: 6px; }
         .belgrade-order-card [data-order-contact-channel], .belgrade-order-card [data-order-telegram-linked], .belgrade-order-card [data-order-copy-status] { flex-basis: 100%; }
         .belgrade-order-card [data-order-copy-status]:empty { display: none; }
@@ -2081,10 +2086,11 @@
                     <a class="adm-btn" data-order-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
                     <a class="adm-btn" data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Telegram</a>
                     <a class="adm-btn" data-order-phone>Позвонить</a>
-                    <a class="adm-btn" data-order-email>Написать на email</a>
+                    <button class="adm-btn" type="button" data-order-email aria-haspopup="dialog">Написать на email</button>
                     <span class="belgrade-order-meta" data-order-contact-channel hidden></span>
                     <span class="belgrade-order-meta" data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
                 </div>
+                <p class="belgrade-order-meta" data-order-email-status role="status"></p>
                 <details class="belgrade-order-contact-details">
                     <summary>Телефон и email</summary>
                     <p data-order-contact-phone></p>
@@ -2814,6 +2820,22 @@
     </div>
 </div>
 
+<dialog class="adm-modal" id="belgrade-order-email-dialog" aria-labelledby="belgrade-order-email-title">
+    <form>
+        <h2 class="adm-modal-title" id="belgrade-order-email-title">Письмо по заказу <span data-email-order></span></h2>
+        <p class="adm-modal-field belgrade-order-meta">Кому <strong data-email-recipient></strong></p>
+        <div class="adm-modal-field">
+            <label class="adm-modal-label" for="belgrade-order-email-text">Текст письма от Кухни</label>
+            <textarea class="adm-modal-input" id="belgrade-order-email-text" rows="7" maxlength="6000" required autofocus></textarea>
+        </div>
+        <p class="belgrade-order-meta" data-email-error role="alert"></p>
+        <div class="adm-modal-actions">
+            <button class="adm-btn" type="button" data-email-cancel>Отмена</button>
+            <button class="adm-btn adm-btn-confirm" type="submit">Отправить письмо</button>
+        </div>
+    </form>
+</dialog>
+
 <!-- Personal message modal -->
 <div class="adm-modal-bg" id="personal-message-modal">
     <div class="adm-modal" style="max-width:620px">
@@ -2880,7 +2902,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261206-buyer-cancel"></script>
+<script src="admin-belgrade.js?v=20261206-order-email"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

@@ -117,19 +117,16 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 					</tr>
 					<!-- основной контент -->
 					<tr>
-						<td class="em-content" style="padding:32px 36px 34px; font-family:'Montserrat',Arial,Helvetica,sans-serif; color:#33302d;">{{BODY}}</td>
+						<td class="em-content" style="padding:32px 36px 34px; font-family:'Montserrat',Arial,Helvetica,sans-serif; color:#33302d;">${body}</td>
 					</tr>
-					{{SUPPORT_BLOCK}}
-					{{FOOTER}}
+					${supportBlock}
+					${footer}
 				</table>
 			</td>
 		</tr>
 	</table>
 </body>
-</html>`
-    .replace('{{BODY}}', () => body)
-    .replace('{{SUPPORT_BLOCK}}', () => supportBlock)
-    .replace('{{FOOTER}}', () => footer);
+</html>`;
 }
 
 function wrapService(body) {
@@ -696,20 +693,36 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
   return send(to, subject, wrapService(body), { messageId: '<review-reply-' + notificationId + '@voronova.online>' });
 }
 
+const BELGRADE_EMAIL_TEXT = {
+  ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой',
+    linkText: 'Открыть магазин', orderLabel: 'Мой заказ', orderNumber: 'Заказ №', confirm: 'Подтвердить',
+    confirmationHint: 'На странице заказа подтвердите это время или предложите другое.' },
+  'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove',
+    linkText: 'Otvori prodavnicu', orderLabel: 'Moja porudžbina', orderNumber: 'Porudžbina br. ', confirm: 'Potvrdi',
+    confirmationHint: 'Na stranici porudžbine potvrdite ovaj termin ili predložite drugi.' },
+  en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen',
+    linkText: 'Open the shop', orderLabel: 'My order', orderNumber: 'Order #', confirm: 'Confirm',
+    confirmationHint: 'Open your order to confirm this time or suggest another.' }
+};
+
+function sendBelgradeEmail(to, subject, body, { locale, preheader, messageId }) {
+  const { name, linkText } = BELGRADE_EMAIL_TEXT[locale];
+  return send(to, subject, wrap(body, null, false, false, '', { name, linkText, locale, preheader }), {
+    from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
+    replyTo: 'hello@voronova.online', messageId
+  });
+}
+
+function sendBelgradeOrderMessage(to, { reference, locale, text }) {
+  if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
+  const subject = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
+  const body = heading(escHtml(subject)) + paragraph(escHtml(text).replace(/\r\n?|\n/g, '<br>'));
+  return sendBelgradeEmail(to, subject, body, { locale, preheader: text.split(/[\r\n]/, 1)[0].slice(0, 150) });
+}
+
 function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {
-  const help = {
-    ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой',
-      linkText: 'Открыть магазин', orderLabel: 'Мой заказ', confirm: 'Подтвердить',
-      confirmationHint: 'На странице заказа подтвердите это время или предложите другое.' },
-    'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove',
-      linkText: 'Otvori prodavnicu', orderLabel: 'Moja porudžbina', confirm: 'Potvrdi',
-      confirmationHint: 'Na stranici porudžbine potvrdite ovaj termin ili predložite drugi.' },
-    en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen',
-      linkText: 'Open the shop', orderLabel: 'My order', confirm: 'Confirm',
-      confirmationHint: 'Open your order to confirm this time or suggest another.' }
-  };
-  if (!Object.hasOwn(help, locale)) locale = 'ru';
-  const text = help[locale];
+  if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
+  const text = BELGRADE_EMAIL_TEXT[locale];
   const { whatsapp, viber } = contactLinks();
   const contacts = smallText([
     '<strong>' + text.title + '</strong>',
@@ -726,16 +739,13 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
     + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '')
     : heading(escHtml(subject));
   const body = intro + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
-  const { name, linkText } = text;
   const preheader = scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
-  return send(to, subject, wrap(body, null, false, false, '', { name, linkText, locale, preheader }), {
-    from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
-    replyTo: 'hello@voronova.online', messageId: '<belgrade-order-' + id + '@voronova.online>'
-  });
+  return sendBelgradeEmail(to, subject, body, { locale, preheader, messageId: '<belgrade-order-' + id + '@voronova.online>' });
 }
 
 module.exports = {
   sendBelgradeOrderUpdate,
+  sendBelgradeOrderMessage,
   sendReviewDiscussionReply,
   sendReviewPhotoResult,
   sendReviewLike,

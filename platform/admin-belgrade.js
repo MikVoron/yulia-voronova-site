@@ -62,6 +62,12 @@
     const more = section.querySelector('#belgrade-admin-more');
     const template = section.querySelector('#belgrade-admin-order');
     const rowTemplate = section.querySelector('#belgrade-admin-order-row');
+    const emailDialog = document.getElementById('belgrade-order-email-dialog');
+    const emailForm = emailDialog.querySelector('form');
+    const emailText = emailForm.querySelector('textarea');
+    const emailError = emailForm.querySelector('[data-email-error]');
+    const emailSubmit = emailForm.querySelector('[type="submit"]');
+    const emailCancel = emailForm.querySelector('[data-email-cancel]');
     const queue = section.querySelector('#belgrade-kitchen-orders');
     const detail = section.querySelector('[data-order-detail]');
     const back = section.querySelector('[data-order-back]');
@@ -122,10 +128,55 @@
     let filter = '';
     let entries = [];
     let selected;
+    let emailTarget;
     const requested = new URLSearchParams(location.search).get('order');
     let orderNumber = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
 
     const formatPrice = price => money.format(price) + ' RSD';
+
+    function openOrderEmail(order, status) {
+        emailTarget = { orderNumber: order.orderNumber, status };
+        emailDialog.querySelector('[data-email-order]').textContent = '№' + (order.publicCode ?? order.orderNumber);
+        emailDialog.querySelector('[data-email-recipient]').textContent = order.email;
+        emailForm.reset();
+        emailError.textContent = '';
+        emailDialog.showModal();
+    }
+
+    emailCancel.addEventListener('click', () => emailDialog.close());
+    emailDialog.addEventListener('cancel', event => {
+        if (emailSubmit.disabled) event.preventDefault();
+    });
+    emailForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (emailSubmit.disabled || !emailTarget) return;
+        const text = emailText.value.trim();
+        if (!text) {
+            emailError.textContent = 'Введите текст письма.';
+            emailText.focus();
+            return;
+        }
+        const { orderNumber, status } = emailTarget;
+        emailError.textContent = '';
+        emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = true;
+        emailSubmit.textContent = 'Отправляем…';
+        try {
+            const result = await api(endpoint + '/' + orderNumber + '/email', { method: 'POST', body: { text } });
+            if (!result?.email) throw new Error('ORDER_EMAIL_SEND_FAILED');
+            emailDialog.close();
+            status.textContent = 'Письмо отправлено на ' + result.email + '.';
+        } catch (error) {
+            emailError.textContent = {
+                ORDER_NOT_FOUND: 'Заказ не найден. Обновите список заказов.',
+                INVALID_ORDER_EMAIL: 'В заказе указан некорректный email.',
+                403: 'Для отправки письма нужны права администратора.',
+                429: 'Достигнут лимит отправки. Попробуйте позже.'
+            }[error.message] ?? 'Не удалось подтвердить отправку письма.';
+        } finally {
+            emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = false;
+            emailSubmit.textContent = 'Отправить письмо';
+        }
+    });
 
     function statusLabel(order, compact = false) {
         if (order.status !== 'pending_confirmation') return statuses[order.status];
@@ -359,8 +410,8 @@
         phone.href = 'tel:' + order.phone;
         article.querySelector('[data-order-contact-phone]').textContent = order.phone;
         const email = article.querySelector('[data-order-email]');
-        email.href = 'mailto:' + encodeURIComponent(order.email).replace('%40', '@') +
-            '?subject=' + encodeURIComponent('Заказ №' + reference);
+        email.disabled = !order.email;
+        email.addEventListener('click', () => openOrderEmail(order, article.querySelector('[data-order-email-status]')));
         article.querySelector('[data-order-contact-email]').textContent = order.email;
         const preferredContact = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' }[order.contactChannel];
         if (preferredContact) {

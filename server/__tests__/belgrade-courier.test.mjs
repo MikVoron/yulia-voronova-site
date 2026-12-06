@@ -24,6 +24,7 @@ const db = { query, pool: { connect: async () => ({ query, release() {} }) } };
 const config = { buyerEnabled: true, adminEnabled: true, adminChat: '-501',
   secret: 'local-test-webhook-secret-only-for-validation', username: 'TestKitchenBot' };
 const send = vi.fn(async () => ({ message_id: 100 }));
+const sendOrderMessage = vi.fn(async () => ({ messageId: '<test-order-message@example.com>' }));
 const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
 const ordersPath = '/admin/shop/belgrade/orders';
 const webhookPath = '/shop/belgrade/telegram/webhook';
@@ -42,7 +43,7 @@ beforeAll(async () => {
   adminHeaders = { authorization: 'Bearer ' + generateAccessToken(admin) };
   app = Fastify();
   app.addHook('onRoute', createAdminRouteGuard(requireAdmin));
-  await app.register(registerAdmin, { database: db, telegramConfig: config });
+  await app.register(registerAdmin, { database: db, telegramConfig: config, sendOrderMessage });
   registerTelegramWebhook(app, { db, config, send });
   await app.ready();
   buyerApp = Fastify();
@@ -52,6 +53,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   send.mockReset().mockResolvedValue({ message_id: 100 });
+  sendOrderMessage.mockReset().mockResolvedValue({ messageId: '<test-order-message@example.com>' });
   await pg.exec('TRUNCATE belgrade_shop_orders, belgrade_shop_courier_map_stops CASCADE');
 });
 
@@ -76,6 +78,43 @@ async function order({ status = 'confirmed', fulfillment = 'delivery', chat = 30
 function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
+
+it('lets only an admin send a message to the email stored on the order', async () => {
+  const saved = await order({ status: 'pending_confirmation', locale: 'en' });
+  const url = ordersPath + '/' + saved.id + '/email';
+  const payload = { text: '  Your order\nThanks!  ', email: 'different@example.com' };
+  const submit = headers => app.inject({ method: 'POST', url, headers, payload });
+  expect((await submit({})).statusCode).toBe(401);
+  const buyerToken = generateAccessToken({ id: randomUUID(), email: saved.email, role: 'user' });
+  expect((await submit({ authorization: 'Bearer ' + buyerToken })).statusCode).toBe(403);
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+
+  const result = await submit(adminHeaders);
+  expect(result.statusCode).toBe(200);
+  expect(result.json()).toEqual({ email: saved.email });
+  expect(sendOrderMessage).toHaveBeenCalledExactlyOnceWith(saved.email, {
+    reference: saved.public_code, locale: 'en', text: 'Your order\nThanks!'
+  });
+  const { rows: [current] } = await query('SELECT status, version FROM belgrade_shop_orders WHERE id = $1', [saved.id]);
+  expect(current).toEqual({ status: saved.status, version: saved.version });
+});
+
+it('rejects empty messages and ambiguous addresses and reports SMTP failures', async () => {
+  const saved = await order();
+  const submit = (text, id = saved.id) => app.inject({ method: 'POST', url: ordersPath + '/' + id + '/email',
+    headers: adminHeaders, payload: { text } });
+  expect((await submit('  \n ')).statusCode).toBe(400);
+  expect((await submit('Hello', '999999999999999999')).statusCode).toBe(404);
+  await query('UPDATE belgrade_shop_orders SET email = $1 WHERE id = $2', ['buyer@example.com,other@example.com', saved.id]);
+  expect((await submit('Hello')).json()).toEqual({ error: 'INVALID_ORDER_EMAIL' });
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+
+  await query('UPDATE belgrade_shop_orders SET email = $1 WHERE id = $2', [saved.email, saved.id]);
+  sendOrderMessage.mockRejectedValueOnce(new Error('SMTP failure'));
+  const response = await submit('Hello');
+  expect(response.statusCode).toBe(502);
+  expect(response.json()).toEqual({ error: 'ORDER_EMAIL_SEND_FAILED' });
+});
 
 it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local phone and keeps the handle private', async contactChannel => {
   const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE id=$1',
