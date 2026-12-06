@@ -470,6 +470,7 @@
         if (order.trackingUrl) {
             const tracking = article.querySelector('[data-order-tracking]');
             const field = tracking.querySelector('[data-order-link]');
+            tracking.querySelector('[data-order-open]').href = order.trackingUrl;
             tracking.hidden = false;
             tracking.querySelector('[data-order-copy]').addEventListener('click', async () => {
                 try {
