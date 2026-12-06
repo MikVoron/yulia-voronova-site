@@ -373,6 +373,30 @@ it('quotes zero for a known free zone without requiring first or repeat order hi
   expect(await applyPromotion(db, quote, null, promotion, '2027-01-01')).toMatchObject({ kind: 'quoted', deliveryFeeRsd: 400 });
 });
 
+it('completes an agreed free delivery before its address is linked to the registry', async () => {
+  const guest = await order();
+  await query(`UPDATE belgrade_shop_orders SET delivery_fee_source='manual', delivery_fee_rsd=0,
+    delivery_agreed_at=now(), fulfillment_date='2026-12-06', fulfillment_time='14:00', fulfillment_time_end='16:00'
+    WHERE id=$1`, [guest.id]);
+  const { rows: [promotion] } = await query('SELECT enabled FROM belgrade_delivery_promotion');
+  await query('UPDATE belgrade_delivery_promotion SET enabled=true');
+  try {
+    const response = await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+      headers: adminHeaders, payload: { action: 'complete', version: guest.version } });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ status: 'completed', version: guest.version + 1 });
+
+    const saved = await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders });
+    expect(saved.json().orders[0]).toMatchObject({ status: 'completed', deliveryFeeRsd: 0,
+      fulfillmentDate: '2026-12-06', fulfillmentTime: '14:00', fulfillmentTimeEnd: '16:00',
+      address: guest.delivery_address, hasAddressHistory: false });
+    const review = await app.inject({ url: '/admin/shop/belgrade/delivery/promotion-history', headers: adminHeaders });
+    expect(review.json().orders).toContainEqual({ orderNumber: String(guest.id), publicCode: guest.public_code });
+  } finally {
+    await query('UPDATE belgrade_delivery_promotion SET enabled=$1', [promotion.enabled]);
+  }
+});
+
 it('offers the delivery fee and interval together when the address requires a manual quote', async () => {
   const guest = await order({ status: 'pending_confirmation' });
   await query(`UPDATE belgrade_shop_orders SET delivery_fee_source='manual', delivery_fee_rsd=NULL WHERE id=$1`, [guest.id]);

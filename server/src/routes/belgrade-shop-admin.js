@@ -555,11 +555,6 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
           WHERE order_id=$1 AND channel='buyer_telegram' AND state='pending'`, [id]);
       }
-      if (action === 'complete' && order.fulfillment === 'delivery' && fee === 0 &&
-          !order.hasAddressHistory && order.deliveryRateReason !== 'outside_reviewed') {
-        const { rows: [promotion] } = await client.query('SELECT enabled FROM belgrade_delivery_promotion');
-        if (promotion.enabled) return await reject(409, 'ADDRESS_REVIEW_REQUIRED');
-      }
       if (manualDelivery && (action === 'cancel' || recordAgreement)) {
         await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
           WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
