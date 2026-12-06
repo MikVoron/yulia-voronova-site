@@ -769,14 +769,13 @@
             dateButtons.forEach(button => { button.disabled = !emailScheduling && offered && !retry; });
             dateStatus.hidden = !offered;
             dateStatus.textContent = !offered ? '' : ({
-                pending: emailScheduling ? 'Письмо с датами в очереди.' : 'Даты поставлены в очередь Telegram.',
-                sending: emailScheduling ? 'Отправляем письмо с датами…' : 'Отправляем даты в Telegram…',
+                pending: order.telegramDeliveryDatesNotification ? 'Даты поставлены в очередь Telegram.' : 'Письмо с датами в очереди.',
+                sending: order.telegramDeliveryDatesNotification ? 'Отправляем даты в Telegram…' : 'Отправляем письмо с датами…',
                 sent: 'Даты отправлены. Ждём выбора покупателя.',
-                uncertain: emailScheduling ? 'Отправка письма пока не подтверждена. Даты доступны по ссылке на заказ.' :
-                    'Telegram пока не подтвердил отправку. Даты доступны по ссылке на заказ.',
+                uncertain: 'Отправка пока не подтверждена. Даты доступны по ссылке на заказ.',
                 failed: 'Не удалось отправить предложение. Можно отправить даты ещё раз.',
                 skipped: 'Сообщение не отправлено. Можно отправить даты ещё раз.'
-            }[state] ?? 'Даты доступны по ссылке на заказ. Бот отправит их после подключения.');
+            }[state] ?? 'Даты доступны по ссылке на заказ.');
         }
 
         function watchDelivery(attempts = 12) {
@@ -798,6 +797,7 @@
                     }
                     order.scheduleOffer = latest.scheduleOffer;
                     order.deliveryDatesNotification = latest.deliveryDatesNotification;
+                    order.telegramDeliveryDatesNotification = latest.telegramDeliveryDatesNotification;
                     renderScheduleOffer(article, order.scheduleOffer);
                     updateOfferButton();
                     updateDateButtons();
@@ -902,6 +902,7 @@
                 if (offerDates) {
                     order.offeredDeliveryDates = saved.offeredDeliveryDates;
                     order.deliveryDatesNotification = saved.deliveryDatesNotification;
+                    order.telegramDeliveryDatesNotification = saved.telegramDeliveryDatesNotification;
                     if (body.availability) order.emailAvailability = body.availability;
                 }
                 if (saved.scheduleOffer) {

@@ -109,14 +109,20 @@
   };
   const emailCopy = {
     ru: { waiting: 'Дата доставки согласовывается', welcome: 'Спасибо за заказ! Подбираем даты доставки и пришлём вам варианты на почту.',
+      telegramWelcome: 'Спасибо за заказ! Подбираем даты доставки и пришлём вам варианты в Telegram.',
+      telegramNext: 'Подберём двухчасовые интервалы в выбранной половине дня и пришлём их в Telegram.',
       next: 'Подберём двухчасовые интервалы в выбранной половине дня и пришлём их на почту.', change: 'Выбрать другую дату',
       confirmed: 'Доставка согласована', thanks: 'Спасибо за заказ! До встречи.', address: 'Адрес доставки',
       question: day => 'Когда вам удобно принять доставку ' + day + '?', choose: 'Подтвердить время', chooseHeading: 'Выберите время доставки' },
     'sr-Latn': { waiting: 'Dogovaramo datum dostave', welcome: 'Hvala na porudžbini! Poslaćemo vam dostupne datume mejlom.',
+      telegramWelcome: 'Hvala na porudžbini! Poslaćemo vam dostupne datume u Telegramu.',
+      telegramNext: 'Poslaćemo vam dvočasovne termine u izabranom delu dana u Telegramu.',
       next: 'Poslaćemo vam dvočasovne termine u izabranom delu dana.', change: 'Izaberite drugi datum',
       confirmed: 'Dostava je dogovorena', thanks: 'Hvala na porudžbini! Vidimo se.', address: 'Adresa dostave',
       question: day => 'Kada vam odgovara dostava ' + day + '?', choose: 'Potvrdite termin', chooseHeading: 'Izaberite vreme dostave' },
     en: { waiting: 'We’re arranging your delivery date', welcome: 'Thanks for your order! We’ll email you the available delivery dates.',
+      telegramWelcome: 'Thanks for your order! We’ll send you the available delivery dates on Telegram.',
+      telegramNext: 'We’ll send two-hour options within the part of the day you chose on Telegram.',
       next: 'We’ll email two-hour options within the part of the day you chose.', change: 'Choose a different date',
       confirmed: 'Delivery is confirmed', thanks: 'Thanks for your order! See you soon.', address: 'Delivery address',
       question: day => 'What time works for delivery on ' + day + '?', choose: 'Confirm time', chooseHeading: 'Choose your delivery time' }
@@ -259,7 +265,7 @@
     const waitingDates = data.status === 'pending_confirmation' && !Object.keys(data.emailAvailability ?? {}).length && !data.deliveryDate;
     emailFlow.hidden = !emailScheduling || (!waitingDates && !confirmed);
     emailFlow.querySelector('h2').textContent = confirmed ? email.confirmed : email.waiting;
-    emailFlow.querySelector('p').textContent = confirmed ? email.thanks : email.welcome;
+    emailFlow.querySelector('p').textContent = confirmed ? email.thanks : data.updatesInTelegram ? email.telegramWelcome : email.welcome;
     address.hidden = !confirmed || !data.deliveryAddress;
     address.querySelector('dt').textContent = email.address;
     address.querySelector('dd').textContent = data.deliveryAddress ?? '';
@@ -338,7 +344,7 @@
     preferenceSaved.hidden = !data.deliveryPreference;
     const next = select('[data-preference-next]');
     next.hidden = !emailScheduling || preferencePanel.hidden;
-    next.textContent = email.next;
+    next.textContent = data.updatesInTelegram ? email.telegramNext : email.next;
     changeDeliveryDate.hidden = !draftDate;
     changeDeliveryDate.textContent = email.change;
     if (draftDate) preferencePanel.querySelector('h2').textContent = email.question(dateLabel(draftDate));

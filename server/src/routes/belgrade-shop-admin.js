@@ -3,8 +3,8 @@ const { enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer, telegramConf
 const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
-  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification,
-  withinDeliveryPreference, timeWindowMinutes } = require('../belgrade-schedule');
+  openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification, telegramDeliveryDatesNotification,
+  withinDeliveryPreference, timeWindowMinutes, twoHourEnd } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -190,6 +190,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
       (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
       ${deliveryDatesNotification} AS "deliveryDatesNotification",
+      ${telegramDeliveryDatesNotification} AS "telegramDeliveryDatesNotification",
       (SELECT jsonb_build_object(
         'date', s.fulfillment_date, 'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'state', CASE WHEN s.state='pending' AND (s.order_version<>o.version OR o.status<>'pending_confirmation'
@@ -368,7 +369,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
           o.delivery_preference AS "deliveryPreference", o.delivery_email_availability AS "emailAvailability",
           (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
-          ${deliveryDatesNotification} AS "deliveryDatesNotification"
+          ${deliveryDatesNotification} AS "deliveryDatesNotification",
+          ${telegramDeliveryDatesNotification} AS "telegramDeliveryDatesNotification"
         FROM belgrade_shop_orders o WHERE id = $1 FOR UPDATE`, [id]);
       const order = result.rows[0];
       const reject = async (status, error) => {
@@ -405,16 +407,17 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (sameDates && !['failed', 'skipped'].includes(order.deliveryDatesNotification)) {
           await client.query('COMMIT');
           return { orderNumber: id, status: order.status, version: order.version, offeredDeliveryDates: offeredDates,
-            deliveryDatesNotification: order.deliveryDatesNotification };
+            deliveryDatesNotification: order.deliveryDatesNotification, telegramDeliveryDatesNotification: order.telegramDeliveryDatesNotification };
         }
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders SET delivery_dates=$2::date[],
             delivery_dates_version=version+1, delivery_selected_date=NULL, delivery_preference=NULL,
             delivery_email_availability=$3, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
         [id, offeredDates, emailScheduling ? JSON.stringify(availability) : null]);
-        const notification = await enqueueDeliveryDates(client, id);
+        const notification = await enqueueDeliveryDates(client, id, config.buyerEnabled);
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version, offeredDeliveryDates: offeredDates,
-          deliveryDatesNotification: notification };
+          deliveryDatesNotification: notification?.state ?? null,
+          telegramDeliveryDatesNotification: notification?.channel === 'buyer_delivery_dates' };
       }
       if (order.deliveryHouseKey) await lockAddress(client, { house: order.deliveryHouseKey });
       if (action === 'review_address') {
@@ -548,7 +551,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (emailScheduling) {
           if (timeWindowMinutes(time, timeEnd) !== 120) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
           if (alternativeStart) {
-            const end = String(Number(alternativeStart.slice(0, 2)) + 2).padStart(2, '0') + alternativeStart.slice(2);
+            const end = twoHourEnd(alternativeStart);
             if (alternativeStart === time || !withinDeliveryPreference(order.deliveryPreference, alternativeStart, end) ||
                 !await scheduleIsUpcoming(client, date, alternativeStart)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
             if (alternativeStart > time) {
@@ -570,7 +573,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
            record_delivery_agreement, time_only, alternative_start)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
           order.deliveryDateRequired, additionalStart]);
-        const channels = !emailScheduling && config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email'];
+        const channels = config.buyerEnabled && order.telegramLinked
+          ? emailScheduling ? ['buyer_telegram'] : ['email', 'buyer_telegram'] : ['email'];
         if (!await enqueueScheduleOffer(client, id, channels)) {
           return await reject(409, 'SCHEDULE_NOTIFICATION_NOT_QUEUED');
         }

@@ -22,7 +22,11 @@ const openEmailAvailability = `(
   ) available
 )`;
 const deliveryDatesNotification = `(SELECT n.state FROM belgrade_shop_notifications n WHERE n.order_id=o.id
-  AND n.order_version=o.delivery_dates_version AND (n.channel='buyer_delivery_dates' OR n.event_kind='delivery_dates_email'))`;
+  AND n.order_version=o.delivery_dates_version AND (n.channel='buyer_delivery_dates' OR n.event_kind='delivery_dates_email')
+  ORDER BY (n.channel='buyer_delivery_dates' AND o.telegram_chat_id IS NOT NULL) DESC, n.channel='email' DESC LIMIT 1)`;
+const telegramDeliveryDatesNotification = `EXISTS (SELECT 1 FROM belgrade_shop_notifications n WHERE n.order_id=o.id
+  AND n.order_version=o.delivery_dates_version AND n.channel='buyer_delivery_dates'
+  AND (o.telegram_chat_id IS NOT NULL OR o.delivery_email_availability IS NULL))`;
 const deliveryDateRequired = `o.fulfillment='delivery' AND o.status='pending_confirmation' AND (
   o.delivery_email_availability IS NOT NULL OR o.delivery_dates IS NOT NULL OR ((o.telegram_chat_id IS NOT NULL OR coalesce(o.contact_channel='telegram', false))
     AND NOT EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id)))`;
@@ -39,25 +43,26 @@ async function deliveryDateOptions(client) {
   return clock;
 }
 
-async function enqueueDeliveryDates(client, id) {
-  const { rows: [email] } = await client.query(`INSERT INTO belgrade_shop_notifications
+async function enqueueDeliveryDates(client, id, telegramEnabled = true) {
+  const { rows: [notification] } = await client.query(`INSERT INTO belgrade_shop_notifications
       (order_id, order_version, channel, order_status, event_kind)
-    SELECT o.id, o.delivery_dates_version, 'email', o.status, 'delivery_dates_email'
-    FROM belgrade_shop_orders o WHERE o.id=$1 AND o.delivery_email_availability IS NOT NULL
-    ON CONFLICT DO NOTHING RETURNING state`, [id]);
-  if (email) return email.state;
-  const { rows } = await client.query(`INSERT INTO belgrade_shop_notifications (order_id, order_version, channel, order_status)
-    SELECT o.id, o.delivery_dates_version, 'buyer_delivery_dates', o.status FROM belgrade_shop_orders o
-    WHERE o.id=$1 AND o.delivery_email_availability IS NULL AND o.telegram_chat_id IS NOT NULL AND (${deliveryDateRequired}) AND o.delivery_selected_date IS NULL
-      AND cardinality(${openDeliveryDates}) > 0
-    ON CONFLICT DO NOTHING RETURNING state`, [id]);
-  return rows[0]?.state ?? null;
+    SELECT o.id, o.delivery_dates_version,
+      CASE WHEN destination.telegram THEN 'buyer_delivery_dates' ELSE 'email' END, o.status,
+      CASE WHEN destination.telegram THEN 'status' ELSE 'delivery_dates_email' END
+    FROM belgrade_shop_orders o
+    CROSS JOIN LATERAL (SELECT $2 AND o.telegram_chat_id IS NOT NULL AS telegram) destination
+    WHERE o.id=$1 AND (${deliveryDateRequired}) AND o.delivery_selected_date IS NULL
+      AND (CASE WHEN o.delivery_email_availability IS NOT NULL THEN ${openEmailAvailability} <> '{}'::jsonb
+        ELSE destination.telegram AND cardinality(${openDeliveryDates}) > 0 END)
+    ON CONFLICT DO NOTHING RETURNING state, channel`, [id, telegramEnabled]);
+  return notification ?? null;
 }
 
 async function enqueueDeliveryPreference(client, id) {
   await client.query(`INSERT INTO belgrade_shop_notifications (order_id, order_version, channel, order_status, fulfillment_date)
     SELECT o.id, o.version, 'buyer_delivery_preference', o.status, o.delivery_selected_date FROM belgrade_shop_orders o
-    WHERE o.id=$1 AND o.telegram_chat_id IS NOT NULL AND o.delivery_selected_date IS NOT NULL AND (${deliveryPreferenceAvailable})
+    WHERE o.id=$1 AND o.delivery_email_availability IS NULL AND o.telegram_chat_id IS NOT NULL
+      AND o.delivery_selected_date IS NOT NULL AND (${deliveryPreferenceAvailable})
     ON CONFLICT DO NOTHING`, [id]);
 }
 
@@ -141,6 +146,7 @@ function saveDeliveryPreference(db, { preference, date = null, offerVersion = nu
         version=version+1, updated_at=now() WHERE id=$1`, [order.id, date, preference]);
       order.delivery_preference = preference;
     } else {
+      if (offerVersion !== null) return { locale: order.locale };
       if (order.delivery_selected_date !== date || (date && (!order.open_dates.includes(date) || preference === 'any'))) {
         return { locale: order.locale };
       }
@@ -177,6 +183,8 @@ async function respondToSchedule(client, {
       s.telegram_prompt_message_id, s.time_only, s.buyer_date::text, left(s.buyer_time::text,5) AS buyer_time,
       left(s.buyer_time_end::text,5) AS buyer_time_end,
       o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key, o.delivery_preference,
+      o.delivery_email_availability IS NOT NULL AS shared_scheduling,
+      left(o.fulfillment_time::text,5) AS agreed_start, left(o.fulfillment_time_end::text,5) AS agreed_end,
       o.telegram_chat_id IS NOT NULL AS telegram_linked,
       ((s.fulfillment_date + s.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming
     FROM belgrade_shop_orders o JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id
@@ -189,8 +197,12 @@ async function respondToSchedule(client, {
   const bounds = timeOnly ? deliveryPreferenceWindow(offer.delivery_preference) : null;
   const windowMinutes = timeOnly ? timeWindowMinutes(offer.fulfillment_time, offer.fulfillment_time_end) : null;
   if (counter && typeof counter === 'function') counter = counter(timeOnly);
+  if (counter && offer.shared_scheduling && !counter.end && validTime.test(counter.start)) {
+    counter = { ...counter, end: twoHourEnd(counter.start) };
+  }
   const counterDate = fixedDate ?? counter?.date;
-  const invalid = reason => ({ outcome: 'invalid_time', reason, locale, found: true, fixedDate, windowMinutes, bounds });
+  const invalid = reason => ({ outcome: 'invalid_time', reason, locale, found: true, fixedDate, windowMinutes, bounds,
+    sharedScheduling: offer.shared_scheduling });
   if (timeOnly && (counter?.date || (!windowMinutes && counter?.end))) return invalid('format');
   const originalVersion = offer.order_version;
   if (offer.state === 'buyer_proposed' && (offer.version !== originalVersion + 1 || offer.status !== 'pending_confirmation')) {
@@ -199,8 +211,11 @@ async function respondToSchedule(client, {
   if (offer.state !== 'pending') {
     const sameCounter = counter && offer.buyer_date === counterDate && offer.buyer_time === counter.start &&
       offer.buyer_time_end === (counter.end ?? null);
-    return { outcome: offer.state, locale, found: true, sameCounter, fixedDate, start: offer.fulfillment_time.slice(0, 5),
-      end: offer.fulfillment_time_end?.slice(0, 5),
+    const accepted = offer.state === 'accepted' && offer.status === 'confirmed' && offer.version === originalVersion + 1;
+    if (offer.state === 'accepted' && !accepted) return { outcome: 'unavailable', locale, found: true };
+    return { outcome: offer.state, locale, found: true, sameCounter, fixedDate,
+      start: accepted ? offer.agreed_start : offer.fulfillment_time.slice(0, 5),
+      end: accepted ? offer.agreed_end : offer.fulfillment_time_end?.slice(0, 5),
       alreadyProposed: offer.state === 'buyer_proposed' };
   }
   if (offer.status !== 'pending_confirmation' || offer.version !== originalVersion ||
@@ -210,7 +225,7 @@ async function respondToSchedule(client, {
   if (promptBuyer || (accept && offer.telegram_prompt_message_id)) {
     if (!offer.telegram_prompt_message_id) {
       const agreementFee = offer.record_delivery_agreement ? offer.delivery_fee_rsd : null;
-      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes, bounds, agreementFee);
+      const messageId = await promptBuyer(locale, offer.fulfillment, fixedDate, windowMinutes, bounds, agreementFee, offer.shared_scheduling);
       await client.query(`UPDATE belgrade_shop_schedule_offers SET telegram_prompt_message_id=$3
         WHERE order_id=$1 AND order_version=$2`, [id, originalVersion, messageId]);
     }
@@ -236,10 +251,10 @@ async function respondToSchedule(client, {
 
   if (timeOnly && !accept) return invalid('format');
   if (accept) {
-    if (offer.alternative_start && !selectedStart) return invalid('format');
+    if (offer.alternative_start && !selectedStart && !chatId) return invalid('format');
     if (selectedStart === offer.alternative_start && offer.alternative_start) {
       offer.fulfillment_time = selectedStart;
-      offer.fulfillment_time_end = String(Number(selectedStart.slice(0, 2)) + 2).padStart(2, '0') + selectedStart.slice(2);
+      offer.fulfillment_time_end = twoHourEnd(selectedStart);
     } else if (selectedStart && selectedStart !== offer.fulfillment_time.slice(0, 5)) return invalid('format');
     if (!await scheduleIsUpcoming(client, offer.fulfillment_date, offer.fulfillment_time)) return invalid('past');
     if (!withinDeliveryHours(offer.fulfillment, offer.fulfillment_time, offer.fulfillment_time_end)) {
@@ -269,6 +284,10 @@ async function respondToSchedule(client, {
     fixedDate, start: offer.fulfillment_time.slice(0, 5), end: offer.fulfillment_time_end?.slice(0, 5) };
 }
 
+function twoHourEnd(start) {
+  return String(Number(start.slice(0, 2)) + 2).padStart(2, '0') + start.slice(2);
+}
+
 async function notifyAdmin(client, id, fee, date, start, end, event) {
   await client.query(`INSERT INTO belgrade_shop_notifications
     (order_id, order_version, channel, order_status, delivery_fee_rsd, fulfillment_date, fulfillment_time, fulfillment_time_end, event_kind)
@@ -279,4 +298,4 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
 module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
   scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference,
   deliveryDateRequired, deliveryDateOptions, openDeliveryDates, openEmailAvailability, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate,
-  deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification };
+  deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification, telegramDeliveryDatesNotification, twoHourEnd };

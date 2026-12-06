@@ -214,6 +214,7 @@ async function belgradeShopRoutes(fastify, options) {
       fulfillmentDate: order.fulfillment_date,
       fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
       ...(order.email_scheduling && { emailAvailability: order.email_availability,
+        updatesInTelegram: config.buyerEnabled && Boolean(order.telegram_chat_id),
         deliveryAddress: order.status === 'confirmed' ? order.delivery_address : undefined }),
       telegramLink: buyerLink(order, order.request_id, config), contacts };
   });
@@ -451,7 +452,7 @@ async function belgradeShopRoutes(fastify, options) {
              goods_discount_rsd, created_at, tracking_token, contact_channel`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
             order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone', order.contactHandle ?? null,
-            order.fulfillment === 'delivery' && order.contactChannel !== 'telegram' ? '{}' : null]
+            order.fulfillment === 'delivery' ? '{}' : null]
         );
         [saved] = result.rows;
       }

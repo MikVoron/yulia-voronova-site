@@ -928,6 +928,98 @@ it('sends the current time offer when the buyer connects Telegram after the offe
   ]);
 });
 
+it.each(['linked', 'after dates', 'after times'])('shares dates and time options with Telegram when connected %s', async mode => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  await query(`UPDATE belgrade_shop_orders SET delivery_email_availability='{}', delivery_fee_rsd=0 WHERE id=$1`, [guest.id]);
+  const link = buyerLink(guest, guest.request_id, config);
+  const put = (action, version, payload) => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action, version, ...payload } });
+  const buyer = (path, payload = {}) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + path,
+    payload: { token: guest.tracking_token, ...payload } });
+  const card = async () => (await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders })).json().orders[0];
+  const click = (data, chatId = 301) => hook({ callback_query: { id: 'shared-choice', from: { id: chatId, language_code: 'ru' },
+    message: { chat: chat(chatId), message_id: 155 }, data } });
+  const sendEmail = vi.fn();
+  const notify = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email', 'buyer_telegram', 'buyer_delivery_dates'], sendEmail, sendTelegram: notify });
+  const sentButtons = () => notify.mock.calls.flatMap(([, , markup]) => markup?.inline_keyboard.flat() ?? []);
+  if (mode === 'linked') await join(301, link);
+  const { today, dates } = (await card()).deliveryDateOptions;
+  const [date, otherDate] = dates.filter(day => day !== today);
+  const availability = { [date]: ['second'], [otherDate]: ['first'] };
+  const proposal = await put('offer_dates', guest.version, { availability });
+  expect(proposal.statusCode).toBe(200);
+  const { version } = proposal.json();
+  await dispatch();
+  expect(sendEmail).toHaveBeenCalledTimes(mode === 'linked' ? 0 : 1);
+  if (mode === 'after dates') await join(301, link);
+  await dispatch();
+  if (mode === 'after dates') await dispatch();
+  expect((await buyer('')).json()).toMatchObject({ emailAvailability: availability, updatesInTelegram: mode !== 'after times' });
+  if (mode === 'after times') {
+    expect((await buyer('/delivery-preference', { date, offerVersion: version, preference: 'second' })).statusCode).toBe(200);
+  } else {
+    const dayButton = `bgday:${guest.id}:${version}:${date}:second`;
+    const unavailable = `bgday:${guest.id}:${version}:${date}:first`;
+    expect(sentButtons().map(button => button.callback_data).filter(value => value?.startsWith('bgday:')))
+      .toEqual([dayButton, `bgday:${guest.id}:${version}:${otherDate}:first`]);
+    await click(dayButton, 302);
+    await click(unavailable);
+    expect((await card()).deliveryDate).toBeNull();
+    await click(dayButton);
+    expect((await buyer('')).json()).toMatchObject({ deliveryDate: date, deliveryPreference: 'second' });
+  }
+  const offer = await put('offer_schedule', version + 1, {
+    fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00', alternativeStart: '19:00'
+  });
+  expect(offer.statusCode).toBe(200);
+  const exactVersion = offer.json().version;
+  await dispatch();
+  if (mode === 'after times') {
+    expect(sendEmail.mock.calls[1]?.[6].options).toEqual([expect.any(String), '16:00–18:00', '19:00–21:00']);
+    await join(301, link);
+    await dispatch();
+  }
+  expect((await buyer('')).json().scheduleOffer).toMatchObject({ start: '19:00', alternativeStart: '16:00' });
+  expect(sentButtons()).toEqual(expect.arrayContaining([
+    { text: 'Подтвердить 16:00–18:00', callback_data: `bgtime:1600:${guest.id}:${exactVersion}` },
+    { text: 'Подтвердить 19:00–21:00', callback_data: `bgtime:1900:${guest.id}:${exactVersion}` }
+  ]));
+  if (mode === 'after dates') {
+    await click(`bgtime:no:${guest.id}:${exactVersion}`);
+    expect(send).toHaveBeenCalledWith('sendMessage', expect.objectContaining({ text: expect.stringContaining('17:30') }));
+    await hook({ message: incoming(301, { text: '17:30', message_id: 200, reply_to_message: { message_id: 100 } }) });
+    expect((await buyer('')).json().buyerSchedule).toMatchObject({ date, start: '17:30', end: '19:30' });
+    expect((await put('accept_buyer_schedule', exactVersion + 1, {})).statusCode).toBe(200);
+    expect((await buyer('')).json()).toMatchObject({ status: 'confirmed', fulfillmentTime: '17:30', fulfillmentTimeEnd: '19:30' });
+  } else {
+    const action = mode === 'after times' ? 'yes' : '1600';
+    const response = await click(`bgtime:${action}:${guest.id}:${exactVersion}`);
+    expect(response.json().text).toContain('согласовано');
+    await click(`bgtime:1900:${guest.id}:${exactVersion}`);
+    expect((await buyer('')).json()).toMatchObject({ status: 'confirmed',
+      fulfillmentTime: mode === 'after times' ? '19:00' : '16:00', fulfillmentTimeEnd: mode === 'after times' ? '21:00' : '18:00' });
+  }
+  expect((await query(`SELECT 1 FROM belgrade_shop_order_events WHERE order_id=$1 AND status='confirmed'`, [guest.id])).rowCount).toBe(1);
+});
+
+it('emails the active delivery choices if the buyer turns Telegram off', async () => {
+  const guest = await order({ status: 'pending_confirmation' });
+  await query(`UPDATE belgrade_shop_orders SET delivery_email_availability='{}' WHERE id=$1`, [guest.id]);
+  const card = (await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders })).json().orders[0];
+  const { today, dates } = card.deliveryDateOptions;
+  const date = dates.find(day => day !== today);
+  await app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id, headers: adminHeaders,
+    payload: { action: 'offer_dates', version: guest.version, availability: { [date]: ['first'] } } });
+  await hook({ message: incoming(301, { text: '/stop', message_id: 300 }) });
+  const sendEmail = vi.fn();
+  const notify = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email', 'buyer_delivery_dates'], sendEmail, sendTelegram: notify });
+  await dispatch();
+  expect(notify).not.toHaveBeenCalled();
+  expect(sendEmail.mock.calls[0]?.[6]).toMatchObject({ options: [expect.stringContaining('08:00–15:00')] });
+});
+
 it('negotiates several Telegram time offers and closes the buttons with the recorded answer', async () => {
   const guest = await order({ status: 'pending_confirmation' });
   await query(`INSERT INTO belgrade_shop_schedule_offers (order_id, order_version, proposed_by, state, fulfillment_date,

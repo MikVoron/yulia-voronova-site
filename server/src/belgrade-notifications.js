@@ -1,7 +1,8 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHours,
   deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates, openEmailAvailability,
-  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow } = require('./belgrade-schedule');
+  enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow,
+  twoHourEnd } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
@@ -273,6 +274,7 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
       if (typeof callback.data !== 'string') return unavailableCallback(callback);
       if (callback.data.startsWith('bgdate:')) return deliveryDateCallback(db, callback, send);
       if (callback.data.startsWith('bgpref:')) return deliveryPreferenceCallback(db, callback, send);
+      if (callback.data.startsWith('bgday:')) return deliveryDayCallback(db, callback, send);
       return scheduleCallback(db, callback, send);
     }
     const edited = !request.body?.message && Boolean(request.body?.edited_message);
@@ -285,10 +287,23 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
     const text = copy[telegramLocale(message.from)];
     if (edited) return scheduleReply(db, chatId, message);
     if (value === '/stop') {
-      const { rows } = await db.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = NULL, telegram_username = NULL
-        WHERE telegram_chat_id = $1 RETURNING locale`, [chatId]);
-      const responseCopy = rows.length === 1 ? copy[rows[0].locale] : text;
-      return buyerMessage(chatId, responseCopy.trackingStopped, responseCopy);
+      const client = await db.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(`UPDATE belgrade_shop_orders SET telegram_chat_id = NULL, telegram_username = NULL
+          WHERE telegram_chat_id = $1 RETURNING id, status, locale, delivery_email_availability IS NOT NULL AS shared_scheduling`, [chatId]);
+        for (const order of rows.filter(order => order.shared_scheduling && order.status === 'pending_confirmation')) {
+          if (!await enqueueScheduleOffer(client, order.id, ['email'])) await enqueueDeliveryDates(client, order.id, false);
+        }
+        await client.query('COMMIT');
+        const responseCopy = rows.length === 1 ? copy[rows[0].locale] : text;
+        return buyerMessage(chatId, responseCopy.trackingStopped, responseCopy);
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     const match = /^\/start (BG-[0-9A-F]{12}|[1-9][0-9]{0,17})_([A-Za-z0-9_-]{43})$/.exec(value);
     if (!match) {
@@ -359,6 +374,42 @@ function buyerMessage(chatId, message, text, trackingToken) {
   return { method: 'sendMessage', chat_id: chatId, text: message, reply_markup: { inline_keyboard: [buttons] } };
 }
 
+function orderButton(row, text) {
+  return { text: text.viewOrder, url: trackingUrl(row.tracking_token) };
+}
+
+function telegramDeliveryDays(row, text) {
+  const buttons = Object.entries(row.email_availability).sort().flatMap(([date, periods]) =>
+    periods.map(period => [{
+      text: numericDate(date) + ' · ' + preferenceRanges[period],
+      callback_data: `bgday:${row.order_id}:${row.delivery_dates_version}:${date}:${period}`
+    }]));
+  const localized = emailSchedulingCopy[row.locale];
+  return {
+    text: [text.title + row.public_code, localized.botDatesIntro, text.scheduleZone].join('\n'),
+    markup: { inline_keyboard: [...buttons, [orderButton(row, text)]] }
+  };
+}
+
+function telegramScheduleOffer(row, text) {
+  const shared = row.email_scheduling;
+  const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
+  const lines = [text[row.fulfillment] + ' · ' + (shared ?
+    emailDate(row.fulfillment_date, row.locale, true) + ' (' + text.scheduleZone + ')' : localizedScheduleWindow(row, text)),
+  shared ? emailSchedulingCopy[row.locale].windows : scheduleQuestion(row, text)];
+  if (row.delivery_fee_source === 'manual') lines.push(text.scheduleFee(row.delivery_fee_rsd));
+  const windows = shared ? [
+    ...(row.alternative_start ? [[row.alternative_start, twoHourEnd(row.alternative_start)]] : []),
+    [row.fulfillment_time, row.fulfillment_time_end]
+  ].map(([start, end]) => [{
+    text: emailSchedulingCopy[row.locale].accept + ' ' + start + '–' + end,
+    callback_data: callbackData(start.replace(':', ''))
+  }]) : [[{ text: text.scheduleYes, callback_data: callbackData('yes') }]];
+  const other = { text: shared ? emailSchedulingCopy[row.locale].counter : text.scheduleNo, callback_data: callbackData('no') };
+  const buttons = shared ? [...windows, [other, orderButton(row, text)]] : [[...windows[0], other]];
+  return { text: lines.join('\n'), markup: { inline_keyboard: buttons } };
+}
+
 function unavailableCallback(callback) {
   if (typeof callback.id !== 'string') return { ok: true };
   return { method: 'answerCallbackQuery', callback_query_id: callback.id, show_alert: true,
@@ -381,6 +432,10 @@ function counterWindowPrompt(locale, minutes, bounds) {
   const example = `${time(start)}-${time(end)}`;
   const text = copy[locale];
   return [text.windowPrompt(duration, example, example.replaceAll(':', '.')), text.withinHalf(bounds)].join('\n');
+}
+
+function deliveryCounterPrompt(locale, bounds) {
+  return [emailSchedulingCopy[locale].counterPrompt, copy[locale].withinHalf(bounds)].join('\n');
 }
 
 async function deliveryDateCallback(db, callback, send) {
@@ -413,8 +468,26 @@ async function deliveryPreferenceCallback(db, callback, send) {
   return { method: 'answerCallbackQuery', callback_query_id: callback.id, text: feedback, show_alert: !edited };
 }
 
+async function deliveryDayCallback(db, callback, send) {
+  const match = /^bgday:([1-9][0-9]{0,17}):([1-9][0-9]{0,9}):([0-9]{4}-[0-9]{2}-[0-9]{2}):(first|second)$/.exec(callback.data);
+  if (typeof callback.id !== 'string' || !match) return unavailableCallback(callback);
+  const [, id, rawVersion, date, preference] = match;
+  const chatId = privateCallbackChatId(callback);
+  const offerVersion = Number(rawVersion);
+  const order = chatId && offerVersion <= 2147483647
+    ? await saveDeliveryPreference(db, { id, chatId, date, preference, offerVersion }) : null;
+  const locale = order?.locale ?? telegramLocale(callback.from);
+  const text = copy[locale];
+  const saved = Boolean(order?.delivery_preference);
+  const feedback = saved ? text.preferenceSaved : text.dateUnavailable;
+  const edited = saved && await editCallbackMessage(send, callback, chatId,
+    [numericDate(date) + ' · ' + preferenceRanges[preference] + ' (' + text.scheduleZone + ')',
+      emailSchedulingCopy[locale].preferenceSaved].join('\n'));
+  return { method: 'answerCallbackQuery', callback_query_id: callback.id, text: feedback, show_alert: !edited };
+}
+
 async function scheduleCallback(db, callback, send) {
-  const match = /^bgtime:(yes|no):([1-9][0-9]{0,17}):([1-9][0-9]{0,9})$/.exec(callback.data ?? '');
+  const match = /^bgtime:(yes|no|[0-9]{4}):([1-9][0-9]{0,17}):([1-9][0-9]{0,9})$/.exec(callback.data ?? '');
   if (typeof callback.id !== 'string' || !match) return unavailableCallback(callback);
   const [, action, id, rawVersion] = match;
   const chatId = privateCallbackChatId(callback);
@@ -422,12 +495,14 @@ async function scheduleCallback(db, callback, send) {
   let result = { outcome: 'unavailable' };
   let edited = false;
   if (chatId && version <= 2147483647) {
-    result = await recordTelegramSchedule(db, { id, version, chatId, accept: action === 'yes',
-      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes, bounds, agreementFee) => {
+    const selectedStart = action.length === 4 ? action.slice(0, 2) + ':' + action.slice(2) : undefined;
+    result = await recordTelegramSchedule(db, { id, version, chatId, accept: action !== 'no', selectedStart,
+      promptBuyer: action === 'no' ? async (locale, fulfillment, fixedDate, windowMinutes, bounds, agreementFee, shared) => {
         const text = copy[locale];
+        const instruction = shared ? deliveryCounterPrompt(locale, bounds) : windowMinutes ?
+          counterWindowPrompt(locale, windowMinutes, bounds) : text.exactTimePrompt;
         const prompt = await send('sendMessage', {
-          chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${windowMinutes
-            ? counterWindowPrompt(locale, windowMinutes, bounds) : text.exactTimePrompt}` : text.schedulePrompt,
+          chat_id: chatId, text: [fixedDate ? `${text.dateSaved} · ${numericDate(fixedDate)}\n${instruction}` : text.schedulePrompt,
             ...(fulfillment === 'delivery' && !windowMinutes ? [bounds ? text.withinHalf(bounds) : text.scheduleErrors.deliveryHours] : []),
             ...(agreementFee === null ? [] : [text.scheduleFee(agreementFee)])].join('\n'),
           reply_markup: { force_reply: true },
@@ -441,6 +516,7 @@ async function scheduleCallback(db, callback, send) {
       return { method: 'answerCallbackQuery', callback_query_id: callback.id,
         text: copy[result.locale].scheduleErrors.deliveryHours, show_alert: true };
     }
+    if (result.outcome === 'invalid_time') return unavailableCallback(callback);
     if (result.found) {
       const text = copy[result.locale];
       const feedback = text.scheduleResults[result.outcome];
@@ -463,12 +539,17 @@ const normalizeClock = value => value?.replace('.', ':').padStart(5, '0');
 
 async function buyerGuidance(db, chatId, sender) {
   const { rows: [order, other] } = await db.query(`SELECT o.locale, o.status, o.public_code, o.tracking_token,
+      o.id AS order_id, o.version AS order_version, o.fulfillment, o.delivery_fee_source,
+      o.delivery_email_availability IS NOT NULL AS email_scheduling, ${openEmailAvailability} AS email_availability,
       o.delivery_dates_version, cardinality(${openDeliveryDates}) AS open_dates, o.delivery_preference,
       o.delivery_selected_date::text, o.delivery_selected_date=ANY(${openDeliveryDates}) AS selected_date_open,
       o.fulfillment_date::text, left(o.fulfillment_time::text,5) AS fulfillment_time,
       left(o.fulfillment_time_end::text,5) AS fulfillment_time_end,
       s.state AS schedule_state, s.time_only, s.telegram_prompt_message_id,
-      s.fulfillment_time::text AS offer_start, s.fulfillment_time_end::text AS offer_end,
+      s.fulfillment_date::text AS offer_date, left(s.fulfillment_time::text,5) AS offer_start,
+      left(s.fulfillment_time_end::text,5) AS offer_end,
+      CASE WHEN ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()
+        THEN left(s.alternative_start::text,5) END AS alternative_start,
       CASE WHEN s.record_delivery_agreement THEN s.delivery_fee_rsd END AS agreement_fee
     FROM belgrade_shop_orders o
     LEFT JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND o.status='pending_confirmation' AND (
@@ -487,14 +568,25 @@ async function buyerGuidance(db, chatId, sender) {
     if (order.schedule_state === 'buyer_proposed') feedback = text.scheduleAlreadyProposed;
     else if (order.telegram_prompt_message_id) {
       const minutes = order.time_only && timeWindowMinutes(order.offer_start, order.offer_end);
-      feedback = minutes ? counterWindowPrompt(order.locale, minutes, deliveryPreferenceWindow(order.delivery_preference)) :
+      feedback = order.email_scheduling ? deliveryCounterPrompt(order.locale, deliveryPreferenceWindow(order.delivery_preference)) :
+        minutes ? counterWindowPrompt(order.locale, minutes, deliveryPreferenceWindow(order.delivery_preference)) :
         order.time_only ? text.exactTimePrompt : text.schedulePrompt;
       if (order.agreement_fee !== null) feedback += '\n' + text.scheduleFee(order.agreement_fee);
+    }
+    else if (order.email_scheduling && order.schedule_state === 'pending') {
+      const offer = telegramScheduleOffer({ ...order, fulfillment_date: order.offer_date,
+        fulfillment_time: order.offer_start, fulfillment_time_end: order.offer_end, delivery_fee_rsd: order.agreement_fee }, text);
+      return { method: 'sendMessage', chat_id: chatId, text: offer.text, reply_markup: offer.markup };
     }
     else if (order.schedule_state === 'pending') feedback = text.useScheduleButtons;
     else if (order.delivery_selected_date && !order.selected_date_open) feedback = text.dateUnavailable;
     else if (order.delivery_preference) feedback = text.preferenceSaved;
     else if (order.delivery_selected_date) feedback = text.preferencePrompt + '\n' + text.useOrderButtons;
+    else if (order.email_scheduling && Object.keys(order.email_availability).length) {
+      const dates = telegramDeliveryDays(order, text);
+      return { method: 'sendMessage', chat_id: chatId, text: dates.text, reply_markup: dates.markup };
+    }
+    else if (order.email_scheduling && order.delivery_dates_version) feedback = text.dateUnavailable;
     else if (order.delivery_dates_version) feedback = order.open_dates
       ? text.datePrompt + '\n' + text.useOrderButtons : text.dateUnavailable;
     else feedback += '\n' + text.telegramClosing.pending_confirmation;
@@ -539,7 +631,8 @@ async function scheduleReply(db, chatId, message) {
   const invalidTime = result.outcome === 'invalid_time';
   if (invalidTime) {
     const needsFormatHelp = ['format', 'duration', 'deliveryPreference'].includes(result.reason);
-    const correction = needsFormatHelp && result.windowMinutes ? counterWindowPrompt(result.locale, result.windowMinutes, result.bounds) :
+    const correction = needsFormatHelp && result.sharedScheduling ? deliveryCounterPrompt(result.locale, result.bounds) :
+      needsFormatHelp && result.windowMinutes ? counterWindowPrompt(result.locale, result.windowMinutes, result.bounds) :
       result.reason === 'deliveryPreference' ? text.withinHalf(result.bounds) :
         result.reason === 'format' && result.fixedDate ? text.exactTimeFormat : text.scheduleErrors[result.reason];
     feedback = [correction,
@@ -586,12 +679,21 @@ function localizedScheduleWindow(row, text) {
 const emailSchedulingCopy = {
   ru: { dates: 'Выберите дату доставки', windows: 'Выберите время доставки', thanks: 'Спасибо, что выбрали нашу кухню!',
     datesIntro: 'Спасибо, что заказали у нас! После выбора даты и половины дня мы пришлём двухчасовые варианты доставки.',
+    botDatesIntro: 'Спасибо за заказ! Выберите дату и половину дня. Затем предложим двухчасовые варианты доставки.',
+    preferenceSaved: 'Спасибо! Сохранили ваше пожелание и подберём двухчасовые интервалы.',
+    accept: 'Подтвердить', counter: 'Предложить другое время', counterPrompt: 'Укажите начало двухчасового интервала, например 17:30.',
     windowsIntro: 'На странице заказа выберите время или предложите своё.', address: 'Адрес доставки' },
   'sr-Latn': { dates: 'Izaberite datum dostave', windows: 'Izaberite vreme dostave', thanks: 'Hvala što ste izabrali našu kuhinju!',
     datesIntro: 'Hvala na porudžbini! Kada izaberete datum i deo dana, poslaćemo vam dvočasovne termine.',
+    botDatesIntro: 'Hvala na porudžbini! Izaberite datum i deo dana, pa ćemo ponuditi dvočasovne termine.',
+    preferenceSaved: 'Hvala! Sačuvali smo vaš izbor i ponudićemo dvočasovne termine.',
+    accept: 'Potvrdi', counter: 'Predloži drugo vreme', counterPrompt: 'Unesite početak dvočasovnog termina, na primer 17:30.',
     windowsIntro: 'Na stranici porudžbine izaberite termin ili predložite drugi.', address: 'Adresa dostave' },
   en: { dates: 'Choose your delivery date', windows: 'Choose your delivery time', thanks: 'Thank you for ordering from our kitchen!',
     datesIntro: 'Thanks for your order! Once you choose a date and part of the day, we’ll email you two-hour delivery options.',
+    botDatesIntro: 'Thanks for your order! Choose a date and part of the day, and we’ll send you two-hour options.',
+    preferenceSaved: 'Thanks! We saved your choice and will send you two-hour options.',
+    accept: 'Confirm', counter: 'Suggest another time', counterPrompt: 'Enter the start of a two-hour window, for example 17:30.',
     windowsIntro: 'Choose a time or suggest another on your order page.', address: 'Delivery address' }
 };
 
@@ -611,7 +713,7 @@ function emailSchedulingMessage(row, text) {
   const options = [];
   if (row.alternative_start) {
     const start = row.alternative_start;
-    options.push(start + '–' + (Number(start.slice(0, 2)) + 2) + start.slice(2));
+    options.push(start + '–' + twoHourEnd(start));
   }
   options.push(row.fulfillment_time + '–' + row.fulfillment_time_end);
   return { label: localized.windows, heading: localized.windows, intro: localized.windowsIntro,
@@ -758,8 +860,12 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           }
         } else if (row.channel === 'buyer_delivery_dates') {
           if (!row.telegram_chat_id || !row.delivery_date_required || row.delivery_selected_date ||
-              row.delivery_dates_version !== row.order_version || !row.delivery_dates.length) {
+              row.delivery_dates_version !== row.order_version ||
+              (row.email_scheduling ? !Object.keys(row.email_availability).length : !row.delivery_dates.length)) {
             state = 'skipped';
+          } else if (row.email_scheduling) {
+            const dates = telegramDeliveryDays(row, copy[row.locale]);
+            await sendTelegram(row.telegram_chat_id, dates.text, dates.markup);
           } else {
             const text = copy[row.locale];
             await sendTelegram(row.telegram_chat_id, text.title + row.public_code + '\n' + text.datePrompt, {
@@ -836,14 +942,8 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
           if (!row.telegram_chat_id || !scheduleAvailable) {
             state = 'skipped';
           } else {
-            const text = copy[row.locale];
-            const callbackData = action => ['bgtime', action, row.order_id, row.order_version].join(':');
-            const lines = [text[row.fulfillment] + ' · ' + localizedScheduleWindow(row, text), scheduleQuestion(row, text)];
-            if (row.delivery_fee_source === 'manual') lines.push(text.scheduleFee(row.delivery_fee_rsd));
-            await sendTelegram(row.telegram_chat_id, lines.join('\n'), { inline_keyboard: [[
-              { text: text.scheduleYes, callback_data: callbackData('yes') },
-              { text: text.scheduleNo, callback_data: callbackData('no') }
-            ]] });
+            const offer = telegramScheduleOffer(row, copy[row.locale]);
+            await sendTelegram(row.telegram_chat_id, offer.text, offer.markup);
           }
         } else if (row.telegram_chat_id) {
           const { title, lines } = customerMessage(row);
