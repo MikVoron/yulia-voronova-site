@@ -5,7 +5,7 @@ const { findRegisteredAddress, suggestAddresses } = require('../belgrade-address
 const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
 const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, withinDeliveryHours, deliveryPreferences,
-  deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate,
+  deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, openEmailAvailability, saveDeliveryDate, validDate,
   timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks, trackingItems } = require('../belgrade-order-tracking');
 const { buyerCanCancel, releaseStock } = require('../belgrade-order-management');
@@ -167,6 +167,7 @@ async function belgradeShopRoutes(fastify, options) {
       o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
       o.delivery_preference, (${deliveryPreferenceAvailable}) AS can_choose_delivery_preference,
+      o.delivery_email_availability IS NOT NULL AS email_scheduling, ${openEmailAvailability} AS email_availability, o.delivery_address,
       (${buyerCanCancel}) AS can_cancel,
       o.delivery_dates_version, o.delivery_selected_date::text,
       CASE WHEN o.status='pending_confirmation' AND o.delivery_selected_date IS NULL
@@ -174,7 +175,9 @@ async function belgradeShopRoutes(fastify, options) {
       (SELECT jsonb_build_object('version', s.order_version, 'date', s.fulfillment_date,
         'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'deliveryFeeRsd', s.delivery_fee_rsd, 'recordDeliveryAgreement', s.record_delivery_agreement,
-        'canAccept', s.telegram_prompt_message_id IS NULL, 'timeOnly', s.time_only)
+        'canAccept', s.telegram_prompt_message_id IS NULL, 'timeOnly', s.time_only,
+        'alternativeStart', CASE WHEN ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()
+          THEN left(s.alternative_start::text, 5) END)
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version
           AND s.state='pending' AND o.status='pending_confirmation'
           AND (s.telegram_prompt_message_id IS NOT NULL OR
@@ -210,6 +213,8 @@ async function belgradeShopRoutes(fastify, options) {
       deliveryDate: order.delivery_selected_date, deliveryDates: order.delivery_dates, deliveryDatesVersion: order.delivery_dates_version,
       fulfillmentDate: order.fulfillment_date,
       fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
+      ...(order.email_scheduling && { emailAvailability: order.email_availability,
+        deliveryAddress: order.status === 'confirmed' ? order.delivery_address : undefined }),
       telegramLink: buyerLink(order, order.request_id, config), contacts };
   });
 
@@ -277,12 +282,13 @@ async function belgradeShopRoutes(fastify, options) {
     bodyLimit: 1024,
     config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['token', 'preference'],
-      properties: { token: trackingTokenSchema, preference: { enum: deliveryPreferences }, date: scheduleDateField } } }
+      properties: { token: trackingTokenSchema, preference: { enum: deliveryPreferences }, date: scheduleDateField,
+        offerVersion: { type: 'integer', minimum: 1 } } } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
-    const { token, preference, date } = request.body;
+    const { token, preference, date, offerVersion } = request.body;
     if (date && !validDate(date)) return reply.code(400).send({ error: 'DELIVERY_DATE_UNAVAILABLE' });
-    const order = await saveDeliveryPreference(db, { trackingToken: token, preference, date });
+    const order = await saveDeliveryPreference(db, { trackingToken: token, preference, date, offerVersion });
     if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
     if (!order.delivery_preference) return reply.code(409).send({ error: 'DELIVERY_PREFERENCE_UNAVAILABLE' });
     return { deliveryPreference: order.delivery_preference };
@@ -293,16 +299,16 @@ async function belgradeShopRoutes(fastify, options) {
     config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['token', 'version', 'accept'],
       properties: { token: trackingTokenSchema, version: { type: 'integer', minimum: 1, maximum: 2147483647 },
-        accept: { type: 'boolean' }, counter: { type: 'object', additionalProperties: false, required: ['start'],
+        accept: { type: 'boolean' }, selectedStart: scheduleTimeField, counter: { type: 'object', additionalProperties: false, required: ['start'],
           properties: { date: scheduleDateField, start: scheduleTimeField, end: scheduleTimeField } } } } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
-    const { token, version, accept, counter } = request.body;
+    const { token, version, accept, counter, selectedStart } = request.body;
     if (accept && counter) return reply.code(400).send({ error: 'INVALID_SCHEDULE_ACTION' });
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await respondToSchedule(client, { trackingToken: token, version, accept, counter });
+      const result = await respondToSchedule(client, { trackingToken: token, version, accept, counter, selectedStart });
       if (result.confirmed) await enqueueScheduleConfirmation(client, result, config.buyerEnabled);
       await client.query('COMMIT');
       if (result.outcome === 'outside_delivery_hours' || result.reason === 'deliveryHours') {
@@ -438,13 +444,14 @@ async function belgradeShopRoutes(fastify, options) {
         const result = await client.query(
           `INSERT INTO belgrade_shop_orders
             (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
-              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle, delivery_email_availability)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
            ON CONFLICT (public_code) DO NOTHING
            RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd,
              goods_discount_rsd, created_at, tracking_token, contact_channel`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
-            order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone', order.contactHandle ?? null]
+            order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone', order.contactHandle ?? null,
+            order.fulfillment === 'delivery' && order.contactChannel !== 'telegram' ? '{}' : null]
         );
         [saved] = result.rows;
       }

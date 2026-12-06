@@ -1,6 +1,6 @@
 const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHours,
-  deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates,
+  deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates, openEmailAvailability,
   enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
@@ -583,18 +583,64 @@ function localizedScheduleWindow(row, text) {
   return `${date} · ${time} (${text.scheduleZone})`;
 }
 
+const emailSchedulingCopy = {
+  ru: { dates: 'Выберите дату доставки', windows: 'Выберите время доставки', thanks: 'Спасибо, что выбрали нашу кухню!',
+    datesIntro: 'Спасибо, что заказали у нас! После выбора даты и половины дня мы пришлём двухчасовые варианты доставки.',
+    windowsIntro: 'На странице заказа выберите время или предложите своё.', address: 'Адрес доставки' },
+  'sr-Latn': { dates: 'Izaberite datum dostave', windows: 'Izaberite vreme dostave', thanks: 'Hvala što ste izabrali našu kuhinju!',
+    datesIntro: 'Hvala na porudžbini! Kada izaberete datum i deo dana, poslaćemo vam dvočasovne termine.',
+    windowsIntro: 'Na stranici porudžbine izaberite termin ili predložite drugi.', address: 'Adresa dostave' },
+  en: { dates: 'Choose your delivery date', windows: 'Choose your delivery time', thanks: 'Thank you for ordering from our kitchen!',
+    datesIntro: 'Thanks for your order! Once you choose a date and part of the day, we’ll email you two-hour delivery options.',
+    windowsIntro: 'Choose a time or suggest another on your order page.', address: 'Delivery address' }
+};
+
+function emailDate(date, locale, weekday = false) {
+  return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'long',
+    ...(weekday && { weekday: 'long' }) }).format(new Date(date + 'T00:00:00Z'));
+}
+
+function emailSchedulingMessage(row, text) {
+  const localized = emailSchedulingCopy[row.locale];
+  if (row.event_kind === 'delivery_dates_email') {
+    return { label: localized.dates, heading: localized.dates, intro: localized.datesIntro,
+      options: Object.entries(row.email_availability).sort().map(([date, periods]) =>
+        emailDate(date, row.locale, true) + ' · ' + periods.map(period => preferenceRanges[period]).join(' / ') + ' (' + text.scheduleZone + ')') };
+  }
+  if (row.event_kind !== 'schedule_offer') return null;
+  const options = [];
+  if (row.alternative_start) {
+    const start = row.alternative_start;
+    options.push(start + '–' + (Number(start.slice(0, 2)) + 2) + start.slice(2));
+  }
+  options.push(row.fulfillment_time + '–' + row.fulfillment_time_end);
+  return { label: localized.windows, heading: localized.windows, intro: localized.windowsIntro,
+    options: [emailDate(row.fulfillment_date, row.locale, true) + ' (' + text.scheduleZone + ')', ...options] };
+}
+
 function customerMessage(row) {
   const text = copy[row.locale];
   const format = new Intl.NumberFormat(row.locale);
   const money = value => format.format(value) + ' RSD';
   const offer = row.event_kind === 'delivery_offer';
-  const title = text.title + row.public_code + (offer ? ' · ' + text.offerTitle : '');
+  const emailChoice = row.email_scheduling ? emailSchedulingMessage(row, text) : null;
+  const title = text.title + row.public_code + (emailChoice ? ' · ' + emailChoice.label : offer ? ' · ' + text.offerTitle :
+    row.email_scheduling && row.order_status === 'confirmed' ? ' · ' + text.confirmed : '');
   const scheduleOffer = row.event_kind === 'schedule_offer' ? {
     question: scheduleQuestion(row, text), time: localizedScheduleWindow(row, text),
     ...(row.delivery_fee_source === 'manual' && { feeNote: text.scheduleFee(row.delivery_fee_rsd) })
   } : null;
   const lines = scheduleOffer ? [] : [offer ? text.offer :
     row.buyer_time_accepted ? text.scheduleResults.buyer_accepted : text[row.order_status]];
+  if (row.email_scheduling && row.event_kind === 'status' && !offer) {
+    const localized = emailSchedulingCopy[row.locale];
+    if (row.order_status === 'pending_confirmation') lines.push(localized.thanks);
+    if (row.order_status === 'confirmed') {
+      lines.push(localized.thanks);
+      if (row.fulfillment_date && row.fulfillment_time) lines.push(localizedScheduleWindow(row, text));
+      if (row.delivery_address) lines.push(localized.address + ' · ' + row.delivery_address);
+    }
+  }
   if (row.order_status !== 'cancelled') {
     lines.push(text.items + ' · ' + money(row.subtotal_rsd));
     lines.push(...productLines(row, row.locale));
@@ -604,10 +650,11 @@ function customerMessage(row) {
       lines.push(text.pickup);
     }
     if (row.delivery_fee_rsd !== null) lines.push(text.total + ' · ' + money(row.subtotal_rsd + row.delivery_fee_rsd));
-    if (row.fulfillment_date && !scheduleOffer) lines.push(text.schedule + ' · ' + scheduleWindow(row));
+    if (row.fulfillment_date && !scheduleOffer && !(row.email_scheduling && row.order_status === 'confirmed')) lines.push(text.schedule + ' · ' + scheduleWindow(row));
     if (row.pickup_schedule_agreed) lines.push(text.pickupAddress, text.pickupReminder);
   }
-  return { title, lines, scheduleOffer };
+  return { title, lines: row.event_kind === 'delivery_dates_email' ? [] : lines, scheduleOffer: emailChoice ?
+    { ...emailChoice, feeNote: scheduleOffer?.feeNote } : scheduleOffer };
 }
 
 function productLines(row, locale) {
@@ -674,10 +721,14 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         o.version AS current_version, o.status AS current_status,
         ((n.fulfillment_date + n.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming,
         o.public_code, o.email, o.locale, o.fulfillment, o.subtotal_rsd, o.delivery_fee_source, o.telegram_chat_id::text,
-        o.tracking_token,
+        o.tracking_token, o.delivery_email_availability IS NOT NULL AS email_scheduling,
+        ${openEmailAvailability} AS email_availability,
+        (SELECT left(s.alternative_start::text,5) FROM belgrade_shop_schedule_offers s
+          WHERE s.order_id=o.id AND s.order_version=n.order_version
+          AND ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()) AS alternative_start,
         (${deliveryPreferenceAvailable}) AS preference_available,
          (${deliveryDateRequired}) AS delivery_date_required, (${openDeliveryDates})::text[] AS delivery_dates,
-         o.delivery_dates_version, o.delivery_selected_date::text, o.delivery_preference,
+        o.delivery_dates_version, o.delivery_selected_date::text, o.delivery_preference,
          (n.order_status='confirmed' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
            WHERE s.order_id=o.id AND s.order_version=n.order_version-2 AND s.time_only AND s.state='buyer_accepted')) AS buyer_time_accepted,
          (o.fulfillment='pickup' AND n.order_status='confirmed' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
@@ -693,7 +744,9 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         row.upcoming && withinDeliveryHours(row.fulfillment, row.fulfillment_time, row.fulfillment_time_end);
       try {
         if (row.channel === 'email') {
-          if (row.event_kind === 'schedule_offer' && !scheduleAvailable) {
+          if ((row.event_kind === 'schedule_offer' && !scheduleAvailable) ||
+              (row.event_kind === 'delivery_dates_email' && (row.current_status !== 'pending_confirmation' ||
+                row.delivery_dates_version !== row.order_version || row.delivery_selected_date || !Object.keys(row.email_availability).length))) {
             state = 'skipped';
           } else {
             const { title, lines, scheduleOffer } = customerMessage(row);

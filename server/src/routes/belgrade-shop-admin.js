@@ -4,7 +4,7 @@ const { issueCourierInvite } = require('../belgrade-courier');
 const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
   openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification,
-  withinDeliveryPreference } = require('../belgrade-schedule');
+  withinDeliveryPreference, timeWindowMinutes } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -185,6 +185,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         WHERE o.status='cancelled' AND e.order_id=o.id AND e.status='cancelled' AND e.actor_id IS NULL
         ORDER BY e.order_version DESC LIMIT 1) AS "buyerCancellation",
       o.delivery_preference AS "deliveryPreference",
+      o.delivery_email_availability AS "emailAvailability",
       (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
       (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
       (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
@@ -198,6 +199,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           OR ((s.buyer_date + s.buyer_time) AT TIME ZONE 'Europe/Belgrade') <= now()) THEN 'buyer_expired'
           ELSE s.state END,
         'buyerDate', s.buyer_date, 'buyerStart', left(s.buyer_time::text, 5), 'buyerEnd', left(s.buyer_time_end::text, 5),
+        'alternativeStart', left(s.alternative_start::text, 5),
         'notifications', (SELECT jsonb_object_agg(n.channel, n.state) FROM belgrade_shop_notifications n
           WHERE n.order_id=s.order_id AND n.order_version=s.order_version AND n.event_kind='schedule_offer'))
         FROM belgrade_shop_schedule_offers s
@@ -342,9 +344,12 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           deliveryFeeRsd: { type: 'integer', minimum: 0, maximum: 100000 },
           deliveryAgreed: { const: true },
           includeToday: booleanField,
+          availability: { type: 'object', minProperties: 1, maxProperties: 3, propertyNames: scheduleDateField,
+            additionalProperties: { type: 'array', minItems: 1, maxItems: 2, uniqueItems: true, items: { enum: ['first', 'second'] } } },
           fulfillmentDate: scheduleDateField,
           fulfillmentTime: scheduleTimeField,
           fulfillmentTimeEnd: scheduleTimeField,
+          alternativeStart: scheduleTimeField,
           outsideDelivery: { const: true },
           addressReview: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
             properties: { area: { type: 'string', maxLength: 100 }, street: { type: 'string', maxLength: 120 },
@@ -355,13 +360,14 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
-    const { action, version, deliveryFeeRsd, deliveryAgreed, fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd } = request.body;
+    const { action, version, deliveryFeeRsd, deliveryAgreed, fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd, alternativeStart } = request.body;
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
       const result = await client.query(`SELECT ${orderColumns}, delivery_house_key AS "deliveryHouseKey",
           (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",
-          o.delivery_preference AS "deliveryPreference", (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
+          o.delivery_preference AS "deliveryPreference", o.delivery_email_availability AS "emailAvailability",
+          (${openDeliveryDates})::text[] AS "offeredDeliveryDates",
           ${deliveryDatesNotification} AS "deliveryDatesNotification"
         FROM belgrade_shop_orders o WHERE id = $1 FOR UPDATE`, [id]);
       const order = result.rows[0];
@@ -383,12 +389,19 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (!order.deliveryDateRequired || order.offeredDeliveryDates.includes(order.deliveryDate)) {
           return await reject(409, 'DELIVERY_DATES_UNAVAILABLE');
         }
-        const { includeToday } = request.body;
-        if (includeToday === undefined) return await reject(400, 'DELIVERY_DATES_REQUIRED');
-        const { today, dates } = await deliveryDateOptions(client);
+        const { includeToday, availability } = request.body;
+        const emailScheduling = order.emailAvailability !== null;
+        if (emailScheduling ? !availability : includeToday === undefined) return await reject(400, 'DELIVERY_DATES_REQUIRED');
+        const { today, dates, localTime } = await deliveryDateOptions(client);
         if (includeToday && !dates.includes(today)) return await reject(409, 'TODAY_DELIVERY_CLOSED');
-        const offeredDates = dates.filter(date => includeToday || date !== today);
-        const sameDates = offeredDates.join(',') === order.offeredDeliveryDates.join(',');
+        const offeredDates = emailScheduling ? Object.keys(availability).sort() : dates.filter(date => includeToday || date !== today);
+        if (emailScheduling && (offeredDates.some(date => !dates.includes(date)) ||
+            availability[today]?.some(period => localTime >= (period === 'first' ? '13:00' : '20:00')))) {
+          return await reject(409, 'TODAY_DELIVERY_CLOSED');
+        }
+        const sameDates = offeredDates.join(',') === order.offeredDeliveryDates.join(',') &&
+          (!emailScheduling || offeredDates.every(date => order.emailAvailability[date]?.length === availability[date].length &&
+            availability[date].every(period => order.emailAvailability[date].includes(period))));
         if (sameDates && !['failed', 'skipped'].includes(order.deliveryDatesNotification)) {
           await client.query('COMMIT');
           return { orderNumber: id, status: order.status, version: order.version, offeredDeliveryDates: offeredDates,
@@ -396,7 +409,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders SET delivery_dates=$2::date[],
             delivery_dates_version=version+1, delivery_selected_date=NULL, delivery_preference=NULL,
-            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id, offeredDates]);
+            delivery_email_availability=$3, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+        [id, offeredDates, emailScheduling ? JSON.stringify(availability) : null]);
         const notification = await enqueueDeliveryDates(client, id);
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version, offeredDeliveryDates: offeredDates,
@@ -529,6 +543,21 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         return await reject(400, 'SCHEDULE_IN_PAST');
       }
       if (action === 'offer_schedule') {
+        const emailScheduling = order.emailAvailability !== null;
+        let additionalStart = null;
+        if (emailScheduling) {
+          if (timeWindowMinutes(time, timeEnd) !== 120) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
+          if (alternativeStart) {
+            const end = String(Number(alternativeStart.slice(0, 2)) + 2).padStart(2, '0') + alternativeStart.slice(2);
+            if (alternativeStart === time || !withinDeliveryPreference(order.deliveryPreference, alternativeStart, end) ||
+                !await scheduleIsUpcoming(client, date, alternativeStart)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
+            if (alternativeStart > time) {
+              additionalStart = time;
+              time = alternativeStart;
+              timeEnd = end;
+            } else additionalStart = alternativeStart;
+          }
+        } else if (alternativeStart) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET version=version+1, updated_at=now(), delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
           WHERE id=$1 RETURNING version`, [id, recordAgreement, fee]);
@@ -538,16 +567,16 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         await client.query(`INSERT INTO belgrade_shop_schedule_offers
           (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd,
-           record_delivery_agreement, time_only)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
-          order.deliveryDateRequired]);
-        const channels = config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email'];
+           record_delivery_agreement, time_only, alternative_start)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
+          order.deliveryDateRequired, additionalStart]);
+        const channels = !emailScheduling && config.buyerEnabled && order.telegramLinked ? ['email', 'buyer_telegram'] : ['email'];
         if (!await enqueueScheduleOffer(client, id, channels)) {
           return await reject(409, 'SCHEDULE_NOTIFICATION_NOT_QUEUED');
         }
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version,
-          scheduleOffer: { state: 'pending', date, start: time, end: timeEnd,
+          scheduleOffer: { state: 'pending', date, start: time, end: timeEnd, alternativeStart: additionalStart,
             notifications: Object.fromEntries(channels.map(channel => [channel, 'pending'])) } };
       }
       if (action === 'cancel') {

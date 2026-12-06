@@ -397,6 +397,43 @@ it('completes an agreed free delivery before its address is linked to the regist
   }
 });
 
+it('emails date choices and confirms one two-hour option for a free delivery without Telegram', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  await query(`UPDATE belgrade_shop_orders SET delivery_email_availability='{}', delivery_fee_rsd=0 WHERE id=$1`, [guest.id]);
+  const put = (action, version, payload) => app.inject({ method: 'PUT', url: ordersPath + '/' + guest.id,
+    headers: adminHeaders, payload: { action, version, ...payload } });
+  const buyerPost = (path, payload = {}) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + path,
+    payload: { token: guest.tracking_token, ...payload } });
+  const listed = await app.inject({ method: 'GET', url: ordersPath + '?order=' + guest.id, headers: adminHeaders });
+  const { today, dates } = listed.json().orders[0].deliveryDateOptions;
+  const date = dates.find(day => day !== today);
+  expect((await buyerPost('')).json()).toMatchObject({ emailAvailability: {}, canChooseDeliveryPreference: false });
+  const proposedDates = await put('offer_dates', guest.version, { availability: { [date]: ['second'] } });
+  expect(proposedDates.statusCode).toBe(200);
+  const { version } = proposedDates.json();
+  const sendEmail = vi.fn();
+  const dispatch = createDispatcher({ database: db, channels: ['email'], sendEmail, sendTelegram: send });
+  await dispatch();
+  expect(sendEmail.mock.calls[0]?.[6]).toMatchObject({ heading: 'Выберите дату доставки', options: [expect.stringContaining('15:00–22:00')] });
+  expect((await buyerPost('')).json()).toMatchObject({ emailAvailability: { [date]: ['second'] } });
+  expect((await buyerPost('/delivery-preference', { date, offerVersion: version, preference: 'first' })).statusCode).toBe(409);
+  expect((await buyerPost('/delivery-preference', { date, offerVersion: version, preference: 'second' })).statusCode).toBe(200);
+  expect((await put('offer_schedule', version + 1, { fulfillmentTime: '16:00', fulfillmentTimeEnd: '17:00' })).statusCode).toBe(400);
+  const proposedTimes = await put('offer_schedule', version + 1,
+    { fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00', alternativeStart: '19:00' });
+  expect(proposedTimes.statusCode).toBe(200);
+  await dispatch();
+  expect(sendEmail.mock.calls[1]?.[6]).toMatchObject({ options: [expect.any(String), '16:00–18:00', '19:00–21:00'] });
+  const offerVersion = proposedTimes.json().version;
+  expect((await buyerPost('/schedule', { version: offerVersion, accept: true, selectedStart: '17:00' })).statusCode).toBe(400);
+  expect((await buyerPost('/schedule', { version: offerVersion, accept: true, selectedStart: '16:00' })).json()).toEqual({ outcome: 'accepted' });
+  expect((await buyerPost('')).json()).toMatchObject({ status: 'confirmed', fulfillmentTime: '16:00',
+    fulfillmentTimeEnd: '18:00', deliveryFeeRsd: 0, deliveryAddress: 'Delivery address' });
+  await dispatch();
+  expect(sendEmail).toHaveBeenCalledTimes(3);
+  expect(sendEmail.mock.calls[2][2]).toEqual(expect.arrayContaining(['Адрес доставки · Delivery address', 'Доставка · 0 RSD']));
+});
+
 it('offers the delivery fee and interval together when the address requires a manual quote', async () => {
   const guest = await order({ status: 'pending_confirmation' });
   await query(`UPDATE belgrade_shop_orders SET delivery_fee_source='manual', delivery_fee_rsd=NULL WHERE id=$1`, [guest.id]);

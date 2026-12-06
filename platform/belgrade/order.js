@@ -107,6 +107,20 @@
       error: 'Could not connect to the site. Please try again.'
     }
   };
+  const emailCopy = {
+    ru: { waiting: 'Дата доставки согласовывается', welcome: 'Спасибо за заказ! Подбираем даты доставки и пришлём вам варианты на почту.',
+      next: 'Подберём двухчасовые интервалы в выбранной половине дня и пришлём их на почту.', change: 'Выбрать другую дату',
+      confirmed: 'Доставка согласована', thanks: 'Спасибо за заказ! До встречи.', address: 'Адрес доставки',
+      question: day => 'Когда вам удобно принять доставку ' + day + '?', choose: 'Подтвердить время', chooseHeading: 'Выберите время доставки' },
+    'sr-Latn': { waiting: 'Dogovaramo datum dostave', welcome: 'Hvala na porudžbini! Poslaćemo vam dostupne datume mejlom.',
+      next: 'Poslaćemo vam dvočasovne termine u izabranom delu dana.', change: 'Izaberite drugi datum',
+      confirmed: 'Dostava je dogovorena', thanks: 'Hvala na porudžbini! Vidimo se.', address: 'Adresa dostave',
+      question: day => 'Kada vam odgovara dostava ' + day + '?', choose: 'Potvrdite termin', chooseHeading: 'Izaberite vreme dostave' },
+    en: { waiting: 'We’re arranging your delivery date', welcome: 'Thanks for your order! We’ll email you the available delivery dates.',
+      next: 'We’ll email two-hour options within the part of the day you chose.', change: 'Choose a different date',
+      confirmed: 'Delivery is confirmed', thanks: 'Thanks for your order! See you soon.', address: 'Delivery address',
+      question: day => 'What time works for delivery on ' + day + '?', choose: 'Confirm time', chooseHeading: 'Choose your delivery time' }
+  };
   const main = document.querySelector('main');
   const select = selector => main.querySelector(selector);
   const endpoint = main.dataset.endpoint;
@@ -134,6 +148,8 @@
   const preferenceActions = select('[data-preference-actions]');
   const preferenceButtons = [...preferenceActions.querySelectorAll('button')];
   const preferenceSaved = select('[data-preference-saved]');
+  const exactWindows = select('[data-exact-windows]');
+  const changeDeliveryDate = select('[data-change-delivery-date]');
   const token = location.hash.slice(1);
   let locale = 'ru';
   let order;
@@ -141,6 +157,27 @@
   let replying = false;
   let missing = false;
   let message = 'loading';
+  let draftDate;
+  let selectedStart;
+
+  function dateLabel(date) {
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+  }
+
+  function optionButton(label) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'belgrade-order-secondary';
+    button.textContent = label;
+    return button;
+  }
+
+  function timeAfterMinutes(time, duration) {
+    if (!time) return '';
+    const [hour, minute] = time.split(':').map(Number);
+    const total = hour * 60 + minute + duration;
+    return [Math.floor(total / 60), total % 60].map(value => String(value).padStart(2, '0')).join(':');
+  }
 
   function showMessage(key) {
     message = key;
@@ -174,6 +211,9 @@
     order = data;
     locale = Object.hasOwn(copy, data.locale) ? data.locale : 'ru';
     const text = copy[locale];
+    const email = emailCopy[locale];
+    const emailScheduling = Boolean(data.emailAvailability);
+    if (!data.emailAvailability?.[draftDate] || data.deliveryDate) draftDate = undefined;
     document.documentElement.lang = locale;
     document.title = text.title + ' · ' + text.kitchenName;
     document.querySelector('[data-kitchen-name]').textContent = text.kitchenName;
@@ -213,6 +253,16 @@
       return row;
     }));
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
+    const emailFlow = select('[data-email-flow-message]');
+    const address = select('[data-delivery-address]');
+    const confirmed = data.status === 'confirmed';
+    const waitingDates = data.status === 'pending_confirmation' && !Object.keys(data.emailAvailability ?? {}).length && !data.deliveryDate;
+    emailFlow.hidden = !emailScheduling || (!waitingDates && !confirmed);
+    emailFlow.querySelector('h2').textContent = confirmed ? email.confirmed : email.waiting;
+    emailFlow.querySelector('p').textContent = confirmed ? email.thanks : email.welcome;
+    address.hidden = !confirmed || !data.deliveryAddress;
+    address.querySelector('dt').textContent = email.address;
+    address.querySelector('dd').textContent = data.deliveryAddress ?? '';
     const showDeliveryDate = data.status === 'pending_confirmation' && data.deliveryDate && !data.scheduleOffer && !data.buyerSchedule;
     select('[data-selected-date-row]').hidden = !showDeliveryDate;
     if (showDeliveryDate) select('[data-selected-date]').textContent = numericDate(data.deliveryDate);
@@ -224,10 +274,27 @@
       select('[data-buyer-time]').textContent = windowText(date, start, end);
     }
     offer.hidden = !data.scheduleOffer;
+    exactWindows.hidden = !data.scheduleOffer?.alternativeStart || (!changedOffer && !counterForm.hidden);
+    if (changedOffer) selectedStart = undefined;
+    exactWindows.replaceChildren();
+    if (data.scheduleOffer?.alternativeStart) {
+      const { alternativeStart, start, end } = data.scheduleOffer;
+      const earlierEnd = timeAfterMinutes(alternativeStart, 120);
+      for (const [from, to] of [[alternativeStart, earlierEnd], [start, end]]) {
+        const button = optionButton(from + '–' + to);
+        button.dataset.windowStart = from;
+        button.setAttribute('aria-pressed', String(selectedStart === from));
+        exactWindows.append(button);
+      }
+    } else selectedStart = undefined;
+    acceptButton.disabled = Boolean(data.scheduleOffer?.alternativeStart && !selectedStart);
+    if (emailScheduling) acceptButton.textContent = email.choose;
     if (data.scheduleOffer) {
       const { date, start, end, canAccept, timeOnly, counterDurationMinutes } = data.scheduleOffer;
-      select('#order-offer-title').textContent = data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
-      select('[data-offer-time]').textContent = windowText(date, start, end);
+      select('#order-offer-title').textContent = emailScheduling && data.scheduleOffer.alternativeStart ?
+        email.chooseHeading : data.fulfillment === 'delivery' ? text.deliveryOffer : text.pickupOffer;
+      select('[data-offer-time]').textContent = emailScheduling && data.scheduleOffer.alternativeStart ?
+        dateLabel(date) + ' · ' + text.time.toLowerCase() : windowText(date, start, end);
       const fee = select('[data-offer-fee]');
       fee.hidden = !data.scheduleOffer.recordDeliveryAgreement;
       fee.textContent = fee.hidden ? '' : text.scheduleFee(data.scheduleOffer.deliveryFeeRsd);
@@ -236,6 +303,8 @@
       fields.date.closest('label').hidden = fields.date.disabled = Boolean(timeOnly);
       fields.end.closest('label').hidden = fields.end.disabled = Boolean(timeOnly && !counterDurationMinutes);
       fields.end.required = Boolean(counterDurationMinutes);
+      fields.end.readOnly = emailScheduling;
+      if (emailScheduling) fields.end.value = timeAfterMinutes(fields.start.value, 120);
       if (timeOnly && !counterDurationMinutes) select('[data-text="start"]').textContent = text.exactTime;
       if (counterDurationMinutes) fields.end.closest('label').querySelector('span').textContent = text.windowEnd;
       if (changedOffer) counterForm.reset();
@@ -247,34 +316,43 @@
       input.min = bounds?.start ?? hours?.start ?? '';
       input.max = bounds?.end ?? hours?.end ?? '';
     }
+    if (emailScheduling && bounds) counterForm.elements.start.max = timeAfterMinutes(bounds.end, -120);
     const hoursHint = bounds ? text.withinHalf(bounds) : hours ? text.deliveryHours(hours) : '';
     if (hoursHint) select('[data-text="counterHint"]').textContent = hoursHint;
     const duration = data.scheduleOffer?.counterDurationMinutes;
     if (duration) select('[data-text="counterHint"]').textContent = [counterWindowHint(text, duration),
       hoursHint].filter(Boolean).join(' ');
-    const deliveryDates = data.deliveryDates ?? [];
-    datesPanel.hidden = !deliveryDates.length;
+    const deliveryDates = emailScheduling ? (data.status === 'pending_confirmation' && !data.deliveryDate ?
+      Object.keys(data.emailAvailability).sort() : []) : data.deliveryDates ?? [];
+    datesPanel.hidden = !deliveryDates.length || Boolean(draftDate);
     dateActions.replaceChildren(...deliveryDates.map(date => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'belgrade-order-secondary';
+      const ranges = { first: hours && hours.start + '–' + hours.split, second: hours && hours.split + '–' + hours.end };
+      const button = optionButton(emailScheduling ? dateLabel(date) + ' · ' +
+        data.emailAvailability[date].map(period => ranges[period]).join(' / ') : numericDate(date));
       button.dataset.date = date;
-      button.textContent = numericDate(date);
       return button;
     }));
-    const canChoosePreference = data.canChooseDeliveryPreference;
+    const canChoosePreference = emailScheduling ? Boolean(draftDate) : data.canChooseDeliveryPreference;
     preferencePanel.hidden = !hours || data.status !== 'pending_confirmation' || (!canChoosePreference && !data.deliveryPreference);
     preferenceActions.hidden = !canChoosePreference;
     preferenceSaved.hidden = !data.deliveryPreference;
+    const next = select('[data-preference-next]');
+    next.hidden = !emailScheduling || preferencePanel.hidden;
+    next.textContent = email.next;
+    changeDeliveryDate.hidden = !draftDate;
+    changeDeliveryDate.textContent = email.change;
+    if (draftDate) preferencePanel.querySelector('h2').textContent = email.question(dateLabel(draftDate));
     if (!preferencePanel.hidden) {
       preferenceActions.querySelector('[data-preference="any"]').hidden = Boolean(data.deliveryDate);
       const labels = { first: `${hours.start}–${hours.split}`, second: `${hours.split}–${hours.end}`, any: text.preferenceAny };
       for (const button of preferenceButtons) {
         const { preference } = button.dataset;
+        if (emailScheduling) button.hidden = !data.emailAvailability[draftDate]?.includes(preference);
         button.textContent = data.deliveryDate && preference in text.preferenceHalves ?
           text.preferenceHalves[preference] + ' · ' + labels[preference] : labels[preference];
       }
-      if (data.deliveryPreference) preferenceSaved.textContent = text.preferenceSaved + ' · ' + labels[data.deliveryPreference];
+      if (data.deliveryPreference) preferenceSaved.textContent = text.preferenceSaved + ' · ' +
+        (emailScheduling && data.deliveryDate ? dateLabel(data.deliveryDate) + ' · ' : '') + labels[data.deliveryPreference];
     }
     const draft = encodeURIComponent(reference);
     const whatsapp = data.contacts.whatsapp;
@@ -362,6 +440,7 @@
   function showCounter(visible) {
     offerActions.hidden = visible;
     counterForm.hidden = !visible;
+    exactWindows.hidden = visible || !order?.scheduleOffer?.alternativeStart;
   }
 
   function numericDate(date) {
@@ -374,7 +453,8 @@
     const controls = [...offer.querySelectorAll('button, input')];
     for (const control of controls) control.disabled = true;
     try {
-      const response = await post('/schedule', { version: order.scheduleOffer.version, accept: !counter, counter });
+      const response = await post('/schedule', { version: order.scheduleOffer.version, accept: !counter, counter,
+        ...(!counter && order.emailAvailability && { selectedStart: selectedStart ?? order.scheduleOffer.start }) });
       if (response.status === 400) {
         const { error } = await response.json();
         showMessage(error === 'SCHEDULE_OUTSIDE_DELIVERY_HOURS' ? 'outsideDeliveryHours' :
@@ -391,12 +471,20 @@
       showMessage('error');
     } finally {
       replying = false;
-      for (const control of controls) control.disabled = control.closest('label')?.hidden ?? false;
+      for (const control of controls) control.disabled = control === acceptButton
+        ? Boolean(order.scheduleOffer.alternativeStart && !selectedStart) : control.closest('label')?.hidden ?? false;
     }
     if (offer.hidden) await refresh();
   }
 
   acceptButton.addEventListener('click', () => sendSchedule());
+  exactWindows.addEventListener('click', event => {
+    const start = event.target.dataset.windowStart;
+    if (!start) return;
+    selectedStart = start;
+    for (const button of exactWindows.children) button.setAttribute('aria-pressed', String(button.dataset.windowStart === start));
+    acceptButton.disabled = false;
+  });
   openCounter.addEventListener('click', () => {
     showCounter(true);
     (order.scheduleOffer.timeOnly ? counterForm.elements.start : counterForm.elements.date).focus();
@@ -413,9 +501,18 @@
     void sendSchedule({ ...(!timeOnly && { date: date.value }), start: start.value,
       ...((!timeOnly || counterDurationMinutes) && end.value && { end: end.value }) });
   });
+  counterForm.elements.start.addEventListener('input', () => {
+    if (order?.emailAvailability) counterForm.elements.end.value = timeAfterMinutes(counterForm.elements.start.value, 120);
+  });
 
   dateActions.addEventListener('click', async event => {
     const date = event.target.dataset.date;
+    if (order?.emailAvailability && date && !loading && !replying) {
+      draftDate = date;
+      render(order);
+      preferenceActions.querySelector('button:not([hidden])')?.focus();
+      return;
+    }
     if (loading || replying || !date || !order?.deliveryDates.includes(date)) return;
     replying = true;
     for (const button of dateActions.children) button.disabled = true;
@@ -433,23 +530,29 @@
     }
     await refresh();
   });
+  changeDeliveryDate.addEventListener('click', () => {
+    draftDate = undefined;
+    render(order);
+    dateActions.querySelector('button')?.focus();
+  });
 
   for (const button of preferenceButtons) {
     button.addEventListener('click', async () => {
-      if (loading || replying || !order?.canChooseDeliveryPreference) return;
+      if (loading || replying || (!draftDate && !order?.canChooseDeliveryPreference)) return;
       replying = true;
       for (const choice of preferenceButtons) choice.disabled = true;
       let refreshOrder = false;
       try {
         const response = await post('/delivery-preference', { preference: button.dataset.preference,
-          ...(order.deliveryDate && { date: order.deliveryDate }) });
+          ...(draftDate ? { date: draftDate, offerVersion: order.deliveryDatesVersion } :
+            order.deliveryDate ? { date: order.deliveryDate } : {}) });
         if (response.status === 409) {
           showMessage('preferenceUnavailable');
           refreshOrder = true;
         } else {
           if (!response.ok) throw new Error();
           const { deliveryPreference } = await response.json();
-          render({ ...order, deliveryPreference, canChooseDeliveryPreference: false });
+          render({ ...order, deliveryDate: draftDate ?? order.deliveryDate, deliveryPreference, canChooseDeliveryPreference: false });
         }
       } catch {
         showMessage('error');

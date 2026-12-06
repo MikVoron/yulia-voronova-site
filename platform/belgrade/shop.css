@@ -289,6 +289,8 @@ body { margin: 0; }
 #belgrade-shop .belgrade-order-primary:hover { background: #a72a06; }
 #belgrade-shop .belgrade-order-secondary { color: var(--shop-ink); background: var(--shop-paper); border-color: var(--shop-border); }
 #belgrade-shop .belgrade-order-secondary:hover { border-color: var(--shop-accent); }
+#belgrade-shop [data-exact-windows] button[aria-pressed="true"] { border-color: var(--shop-accent); color: var(--shop-accent); }
+#belgrade-shop [data-exact-windows][hidden] { display: none; }
 #belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
 #belgrade-shop :is(.belgrade-order-primary, .belgrade-order-secondary):disabled { cursor: wait; opacity: .65; }
 #belgrade-shop .belgrade-receipt-links:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }

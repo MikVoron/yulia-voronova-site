@@ -733,13 +733,19 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
     ...(viber ? ['<a href="' + escHtml(viber) + '">' + text.message('Viber') + '</a>'] : [])
   ].join('<br>'));
   const orderLink = orderUrl && !scheduleOffer ? paragraph('<a href="' + escHtml(orderUrl) + '">' + text.orderLabel + '</a>') : '';
-  const intro = scheduleOffer ? heading(escHtml(scheduleOffer.time), escHtml(subject))
+  const intro = scheduleOffer?.options ? heading(escHtml(scheduleOffer.heading), escHtml(subject))
+    + paragraph(escHtml(scheduleOffer.intro))
+    + scheduleOffer.options.map(option => paragraph(escHtml(option), '0 0 8px')).join('')
+    + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
+    + (orderUrl ? btn(escHtml(scheduleOffer.label), escHtml(orderUrl), '4px 0 18px') : '')
+    : scheduleOffer ? heading(escHtml(scheduleOffer.time), escHtml(subject))
     + paragraph(escHtml(scheduleOffer.question), '0 0 8px')
     + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
     + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '')
     : heading(escHtml(subject));
   const body = intro + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
-  const preheader = scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
+  const preheader = scheduleOffer?.options ? scheduleOffer.options.join(' · ') :
+    scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
   return sendBelgradeEmail(to, subject, body, { locale, preheader, messageId: '<belgrade-order-' + id + '@voronova.online>' });
 }
 

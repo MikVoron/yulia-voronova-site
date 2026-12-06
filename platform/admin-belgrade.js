@@ -657,6 +657,56 @@
         const offerButton = form.querySelector('[value="offer_schedule"]');
         const acceptBuyer = form.querySelector('[value="accept_buyer_schedule"]');
         const dateActions = form.querySelector('[data-order-date-actions]');
+        const emailScheduling = Boolean(order.emailAvailability);
+        const availabilityFields = document.createElement('div');
+        availabilityFields.className = 'belgrade-admin-actions';
+        const alternativeLabel = document.createElement('label');
+        alternativeLabel.textContent = 'Начало второго интервала (необязательно)';
+        const alternativeStart = document.createElement('input');
+        alternativeStart.type = 'time';
+        alternativeLabel.append(alternativeStart);
+        alternativeLabel.hidden = !emailScheduling;
+        fulfillmentTimeEnd.closest('label').after(alternativeLabel);
+        if (emailScheduling) {
+            alternativeStart.value = order.scheduleOffer?.alternativeStart ?? '';
+            fulfillmentTimeEnd.readOnly = true;
+            fulfillmentTimeEnd.addEventListener('focus', () => fulfillmentTime.focus());
+            fulfillmentTime.addEventListener('input', () => {
+                const time = fulfillmentTime.value;
+                fulfillmentTimeEnd.value = time && Number(time.slice(0, 2)) <= 21
+                    ? String(Number(time.slice(0, 2)) + 2).padStart(2, '0') + time.slice(2) : '';
+            });
+        }
+        if (emailScheduling && order.canOfferDeliveryDates) {
+            const options = order.deliveryDateOptions;
+            for (const day of options.dates) {
+                const group = document.createElement('fieldset');
+                const legend = document.createElement('legend');
+                legend.textContent = (day === options.today ? 'Сегодня, ' : '') + day.split('-').reverse().join('.');
+                group.append(legend);
+                for (const [period, label, cutoff] of [['first', '08:00–15:00', '13:00'], ['second', '15:00–22:00', '20:00']]) {
+                    const choice = document.createElement('label');
+                    const field = document.createElement('input');
+                    field.type = 'checkbox';
+                    field.dataset.day = day;
+                    field.value = period;
+                    field.disabled = day === options.today && options.localTime >= cutoff;
+                    field.checked = !field.disabled && (order.emailAvailability[day] ?? []).includes(period);
+                    choice.style.display = 'block';
+                    choice.append(field, ' ' + label);
+                    group.append(choice);
+                }
+                availabilityFields.append(group);
+            }
+            const submit = document.createElement('button');
+            submit.type = 'submit';
+            submit.value = 'offer_email_dates';
+            submit.className = 'adm-btn adm-btn-confirm';
+            submit.formNoValidate = true;
+            submit.textContent = 'Отправить даты покупателю';
+            availabilityFields.append(submit);
+            dateActions.prepend(availabilityFields);
+        }
         const dateButtons = [...dateActions.querySelectorAll('button')];
         const dateStatus = dateActions.querySelector('[data-order-dates-status]');
         const actionStatus = form.querySelector('[data-order-action-status]');
@@ -667,7 +717,8 @@
         if (order.deliveryDateRequired) {
             dateActions.hidden = !order.canOfferDeliveryDates;
             const dateOptions = order.deliveryDateOptions;
-            form.querySelector('[value="offer_dates_today"]').hidden = !dateOptions?.dates.includes(dateOptions.today);
+            form.querySelector('[value="offer_dates_today"]').hidden = emailScheduling || !dateOptions?.dates.includes(dateOptions.today);
+            form.querySelector('[value="offer_dates_tomorrow"]').hidden = emailScheduling;
             const waitingForBuyer = !order.deliveryDate || order.canOfferDeliveryDates || !order.deliveryPreference;
             offerButton.hidden ||= waitingForBuyer;
             acceptBuyer.hidden ||= waitingForBuyer;
@@ -676,6 +727,7 @@
             for (const input of [fulfillmentTime, fulfillmentTimeEnd]) {
                 input.closest('label').hidden = input.disabled = offerButton.hidden;
             }
+            alternativeLabel.hidden = !emailScheduling || offerButton.hidden;
             form.querySelector('[data-order-schedule-time] span').textContent = 'С (Белград)';
             form.querySelector('[data-order-schedule-end]').textContent = 'До (Белград)';
             fulfillmentTimeEnd.required = !offerButton.hidden;
@@ -693,6 +745,7 @@
             const delivery = scheduleDeliveryState(offer);
             const sameWindow = waiting && offer.date === fulfillmentDate.value && offer.start === fulfillmentTime.value &&
                 Boolean(fulfillmentTimeEnd.value) && offer.end === fulfillmentTimeEnd.value &&
+                (!emailScheduling || (offer.alternativeStart ?? '') === alternativeStart.value) &&
                 (!manual || deliveryOfferRsd.valueAsNumber === order.deliveryOfferRsd);
             const waitingLabel = { pending: 'Предложение в очереди', sending: 'Отправляется…',
                 sent: 'Ожидаем ответа покупателя', uncertain: 'Отправка не подтверждена' }[delivery];
@@ -713,14 +766,15 @@
             const offered = Boolean(order.offeredDeliveryDates?.length);
             const state = order.deliveryDatesNotification;
             const retry = ['failed', 'skipped'].includes(state);
-            dateButtons.forEach(button => { button.disabled = offered && !retry; });
+            dateButtons.forEach(button => { button.disabled = !emailScheduling && offered && !retry; });
             dateStatus.hidden = !offered;
             dateStatus.textContent = !offered ? '' : ({
-                pending: 'Даты поставлены в очередь Telegram.',
-                sending: 'Отправляем даты в Telegram…',
+                pending: emailScheduling ? 'Письмо с датами в очереди.' : 'Даты поставлены в очередь Telegram.',
+                sending: emailScheduling ? 'Отправляем письмо с датами…' : 'Отправляем даты в Telegram…',
                 sent: 'Даты отправлены. Ждём выбора покупателя.',
-                uncertain: 'Telegram пока не подтвердил отправку. Даты доступны по ссылке на заказ.',
-                failed: 'Telegram не принял сообщение. Можно отправить даты ещё раз.',
+                uncertain: emailScheduling ? 'Отправка письма пока не подтверждена. Даты доступны по ссылке на заказ.' :
+                    'Telegram пока не подтвердил отправку. Даты доступны по ссылке на заказ.',
+                failed: 'Не удалось отправить предложение. Можно отправить даты ещё раз.',
                 skipped: 'Сообщение не отправлено. Можно отправить даты ещё раз.'
             }[state] ?? 'Даты доступны по ссылке на заказ. Бот отправит их после подключения.');
         }
@@ -760,7 +814,7 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const selected = event.submitter?.value;
-            const offerDates = selected === 'offer_dates_today' || selected === 'offer_dates_tomorrow';
+            const offerDates = ['offer_dates_today', 'offer_dates_tomorrow', 'offer_email_dates'].includes(selected);
             const action = offerDates ? 'offer_dates' : selected;
             if (!action || submitting) return;
             if (action === 'cancel' && !window.confirm('Отменить заказ №' + reference + '?')) return;
@@ -768,7 +822,16 @@
                 !window.confirm('Вернуть доставку за ' + formatPrice(order.standardDeliveryFeeRsd) + '? Покупателю придёт новый итог.')) return;
             const body = { action, version: order.version };
             const fieldError = (field, text) => { actionStatus.textContent = text; field.focus(); };
-            if (offerDates) body.includeToday = selected === 'offer_dates_today';
+            if (selected === 'offer_email_dates') {
+                const fields = [...availabilityFields.querySelectorAll('input:checked:not(:disabled)')];
+                if (!fields.length) {
+                    actionStatus.textContent = 'Отметьте хотя бы одну половину дня.';
+                    availabilityFields.querySelector('input:not(:disabled)')?.focus();
+                    return;
+                }
+                body.availability = {};
+                for (const field of fields) (body.availability[field.dataset.day] ??= []).push(field.value);
+            } else if (offerDates) body.includeToday = selected === 'offer_dates_today';
             if (action === 'offer_delivery') {
                 if (!deliveryOfferRsd.value || !deliveryOfferRsd.reportValidity()) {
                     actionStatus.textContent = 'Введите стоимость доставки в RSD.';
@@ -821,6 +884,7 @@
                 if (!order.deliveryDateRequired) body.fulfillmentDate = fulfillmentDate.value;
                 body.fulfillmentTime = fulfillmentTime.value;
                 if (fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
+                if (emailScheduling && alternativeStart.value) body.alternativeStart = alternativeStart.value;
                 if (order.needsDeliveryFee) body.deliveryFeeRsd = Number(deliveryFeeRsd.value);
                 if (manual && action === 'offer_schedule') body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
             }
@@ -838,6 +902,7 @@
                 if (offerDates) {
                     order.offeredDeliveryDates = saved.offeredDeliveryDates;
                     order.deliveryDatesNotification = saved.deliveryDatesNotification;
+                    if (body.availability) order.emailAvailability = body.availability;
                 }
                 if (saved.scheduleOffer) {
                     if (manual && action === 'offer_schedule') order.deliveryOfferRsd = body.deliveryFeeRsd;
