@@ -68,6 +68,11 @@
     const emailError = emailForm.querySelector('[data-email-error]');
     const emailSubmit = emailForm.querySelector('[type="submit"]');
     const emailCancel = emailForm.querySelector('[data-email-cancel]');
+    const deleteDialog = document.getElementById('belgrade-order-delete-dialog');
+    const deleteForm = deleteDialog.querySelector('form');
+    const deleteError = deleteForm.querySelector('[data-delete-error]');
+    const deleteSubmit = deleteForm.querySelector('[type="submit"]');
+    const deleteCancel = deleteForm.querySelector('[data-delete-cancel]');
     const queue = section.querySelector('#belgrade-kitchen-orders');
     const detail = section.querySelector('[data-order-detail]');
     const back = section.querySelector('[data-order-back]');
@@ -131,6 +136,7 @@
     let entries = [];
     let selected;
     let emailTarget;
+    let deleteTarget;
     const requested = new URLSearchParams(location.search).get('order');
     let orderNumber = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
 
@@ -178,6 +184,46 @@
             emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = false;
             emailSubmit.textContent = 'Отправить письмо';
         }
+    });
+
+    deleteCancel.addEventListener('click', () => deleteDialog.close());
+    deleteDialog.addEventListener('cancel', event => {
+        if (deleteSubmit.disabled) event.preventDefault();
+    });
+    deleteForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!deleteDialog.open || deleteSubmit.disabled || !deleteTarget) return;
+        const { id, version, reference } = deleteTarget;
+        deleteError.textContent = '';
+        deleteSubmit.disabled = deleteCancel.disabled = true;
+        deleteSubmit.textContent = 'Удаляем…';
+        try {
+            const result = await api(endpoint + '/' + encodeURIComponent(id), { method: 'DELETE', body: { version } });
+            if (!result?.deleted) throw new Error('ORDER_DELETE_FAILED');
+        } catch (error) {
+            deleteError.textContent = {
+                ORDER_NOT_FOUND: 'Заказ не найден. Обновите список заказов.',
+                ORDER_CHANGED: errors.ORDER_CHANGED,
+                403: 'Для удаления заказа нужны права администратора.'
+            }[error.message] ?? 'Не удалось удалить заказ. Попробуйте ещё раз.';
+            return;
+        } finally {
+            deleteSubmit.disabled = deleteCancel.disabled = false;
+            deleteSubmit.textContent = 'Удалить заказ';
+        }
+
+        deleteDialog.close();
+        if (orderNumber === id) orderNumber = null;
+        const url = new URL(location.href);
+        if (url.searchParams.get('order') === id) {
+            url.searchParams.delete('order');
+            history.replaceState(history.state, '', url);
+        }
+        entries = entries.filter(({ order }) => order.orderNumber !== id);
+        if (selected?.order.orderNumber === id) showOrder(undefined);
+        renderQueue();
+        message.focus({ preventScroll: true });
+        await loadPage(false, 'Заказ №' + reference + ' удалён.');
     });
 
     function statusLabel(order, compact = false) {
@@ -530,6 +576,12 @@
 
         renderAddressHistory(article, order);
         renderCourierControls(article, order);
+        article.querySelector('[data-order-delete]').addEventListener('click', () => {
+            deleteTarget = { id: order.orderNumber, version: order.version, reference };
+            deleteDialog.querySelector('[data-delete-order]').textContent = '№' + reference;
+            deleteError.textContent = '';
+            deleteDialog.showModal();
+        });
         const form = article.querySelector('[data-order-actions]');
         if (!['pending_confirmation', 'confirmed'].includes(order.status)) {
             form.remove();

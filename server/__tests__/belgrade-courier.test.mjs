@@ -162,6 +162,88 @@ it('rejects empty messages and ambiguous addresses and reports SMTP failures', a
   expect(response.json()).toEqual({ error: 'ORDER_EMAIL_SEND_FAILED' });
 });
 
+it('deletes the selected order and its dependents only after an authorized, current request', async () => {
+  const guest = await order();
+  const other = await order();
+  const product = 'cutlets-chickpea-mushroom-dill';
+  const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [product])).rows[0].stock_packs;
+  const before = await stock();
+  const url = ordersPath + '/' + guest.id;
+  const remove = (headers = adminHeaders, version = guest.version) => app.inject({
+    method: 'DELETE', url, headers, payload: { version }
+  });
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs)
+    VALUES ($1, $3, 3, 390, 2), ($2, $3, 1, 390, 1)`, [guest.id, other.id, product]);
+  await query(`INSERT INTO belgrade_shop_order_events (order_id, order_version, actor_id, status)
+    VALUES ($1, $2, $3, 'confirmed')`, [guest.id, guest.version, admin.id]);
+  await query(`INSERT INTO belgrade_shop_notifications (order_id, order_version, channel, order_status)
+    VALUES ($1, $2, 'admin_telegram', 'confirmed')`, [guest.id, guest.version]);
+  await query(`INSERT INTO belgrade_shop_schedule_offers
+    (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end,
+      delivery_fee_rsd, record_delivery_agreement)
+    VALUES ($1, $2, $3, current_date, '11:00', '12:00', 200, false)`, [guest.id, guest.version, admin.id]);
+  await query(`INSERT INTO belgrade_shop_couriers
+    (order_id, invite_digest, invite_expires_at, tracking_expires_at, buyer_chat_id, buyer_message_id)
+    VALUES ($1, 'fixture', now(), now() + interval '5 minutes', 301, 100)`, [guest.id]);
+
+  await pg.exec('SET ROLE smartplate');
+  try {
+    expect((await remove({})).statusCode).toBe(401);
+    const buyerToken = generateAccessToken({ id: randomUUID(), email: guest.email, role: 'user' });
+    expect((await remove({ authorization: 'Bearer ' + buyerToken })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'DELETE', url, headers: adminHeaders })).statusCode).toBe(400);
+    const stale = await remove(adminHeaders, guest.version + 1);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toEqual({ error: 'ORDER_CHANGED' });
+    expect(await stock()).toBe(before);
+
+    const removed = await remove();
+    expect(removed.statusCode).toBe(200);
+    expect(removed.json()).toEqual({ deleted: true });
+    expect((await remove()).statusCode).toBe(404);
+    expect(await stock()).toBe(before + 2);
+    for (const table of ['order_lines', 'order_events', 'notifications', 'schedule_offers', 'couriers']) {
+      expect((await query(`SELECT 1 FROM belgrade_shop_${table} WHERE order_id=$1`, [guest.id])).rows).toEqual([]);
+    }
+    const mapStops = await query('SELECT chat_id::text, message_id::text FROM belgrade_shop_courier_map_stops');
+    expect(mapStops.rows).toEqual([{ chat_id: '301', message_id: '100' }]);
+    const list = await app.inject({ url: ordersPath, headers: adminHeaders });
+    expect(list.json().orders).toMatchObject([{ orderNumber: String(other.id), items: [{ productId: product }] }]);
+    const receipt = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status',
+      payload: { token: guest.tracking_token } });
+    expect(receipt.statusCode).toBe(404);
+  } finally {
+    await pg.exec('RESET ROLE');
+    await query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [product, before]);
+  }
+});
+
+it.each([
+  ['pending_confirmation', false, 2],
+  ['confirmed', true, 0],
+  ['completed', false, 0],
+  ['cancelled', false, 0]
+])('deletes a %s order with handover=%s and restores %i packs', async (status, handedOver, restored) => {
+  const guest = await order({ status });
+  const product = 'cutlets-chickpea-mushroom-dill';
+  const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [product])).rows[0].stock_packs;
+  const before = await stock();
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs)
+    VALUES ($1, $2, 3, 390, 2)`, [guest.id, product]);
+  if (handedOver) {
+    await query(`INSERT INTO belgrade_shop_couriers (order_id, invite_digest, invite_expires_at, handover_reported_at)
+      VALUES ($1, 'fixture', now(), now())`, [guest.id]);
+  }
+  try {
+    const result = await app.inject({ method: 'DELETE', url: ordersPath + '/' + guest.id,
+      headers: adminHeaders, payload: { version: guest.version } });
+    expect(result.statusCode).toBe(200);
+    expect(await stock()).toBe(before + restored);
+  } finally {
+    await query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [product, before]);
+  }
+});
+
 it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local phone and keeps the handle private', async contactChannel => {
   const { rows: [product] } = await query('SELECT id, unit_price_rsd FROM belgrade_shop_products WHERE id=$1',
     ['cutlets-chickpea-mushroom-dill']);

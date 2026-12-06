@@ -1784,11 +1784,12 @@
         .belgrade-order-contact a { text-decoration: none; }
         .belgrade-order-contact-details { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
         .belgrade-order-contact-details summary { width: fit-content; padding-block: 6px; cursor: pointer; }
-        #belgrade-order-email-dialog { margin: auto; width: calc(100% - 32px); max-width: 560px; color: var(--text); }
-        #belgrade-order-email-dialog::backdrop { background: rgba(21,19,15,.42); backdrop-filter: blur(8px); }
+        :is(#belgrade-order-email-dialog, #belgrade-order-delete-dialog) { margin: auto; width: calc(100% - 32px); color: var(--text); }
+        :is(#belgrade-order-email-dialog, #belgrade-order-delete-dialog)::backdrop { background: rgba(21,19,15,.42); backdrop-filter: blur(8px); }
+        #belgrade-order-email-dialog { max-width: 560px; }
         #belgrade-order-email-dialog textarea { resize: vertical; }
         #belgrade-order-email-dialog [data-email-recipient] { overflow-wrap: anywhere; }
-        #belgrade-order-email-dialog [data-email-error] { color: var(--red); }
+        [data-email-error], [data-delete-error] { color: var(--red); }
         .belgrade-order-card [data-order-tracking] { margin-top: 6px; }
         .belgrade-order-card [data-order-contact-channel], .belgrade-order-card [data-order-telegram-linked], .belgrade-order-card [data-order-copy-status] { flex-basis: 100%; }
         .belgrade-order-card [data-order-copy-status]:empty { display: none; }
@@ -2225,6 +2226,9 @@
                     <button class="adm-btn belgrade-order-primary" type="submit" value="complete" formnovalidate>Отметить выданным</button>
                     <p data-order-action-status role="status"></p>
                 </form>
+                <div class="belgrade-order-block">
+                    <button class="adm-btn adm-btn-delete" type="button" data-order-delete aria-haspopup="dialog">Удалить заказ</button>
+                </div>
             </article>
         </template>
     </section>
@@ -2892,6 +2896,18 @@
     </form>
 </dialog>
 
+<dialog class="adm-modal" id="belgrade-order-delete-dialog" aria-labelledby="belgrade-order-delete-title" aria-describedby="belgrade-order-delete-description">
+    <form>
+        <h2 class="adm-modal-title" id="belgrade-order-delete-title">Удалить заказ <span data-delete-order></span>?</h2>
+        <p id="belgrade-order-delete-description">Заказ будет удалён без возможности восстановления.</p>
+        <p class="belgrade-order-meta" data-delete-error role="alert"></p>
+        <div class="adm-modal-actions">
+            <button class="adm-btn" type="button" data-delete-cancel autofocus>Отмена</button>
+            <button class="adm-btn adm-btn-delete" type="submit">Удалить заказ</button>
+        </div>
+    </form>
+</dialog>
+
 <!-- Personal message modal -->
 <div class="adm-modal-bg" id="personal-message-modal">
     <div class="adm-modal" style="max-width:620px">
@@ -2958,7 +2974,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261206-delivery-schedule"></script>
+<script src="admin-belgrade.js?v=20261206-order-deletion"></script>
 <script src="admin.js?v=20261206-delivery-schedule"></script>
 </body>
 </html>

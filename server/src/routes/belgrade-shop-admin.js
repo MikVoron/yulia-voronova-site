@@ -9,7 +9,7 @@ const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
 const { trackingUrl } = require('../belgrade-order-tracking');
-const { releaseStock } = require('../belgrade-order-management');
+const { buyerCanCancel, releaseStock } = require('../belgrade-order-management');
 const { sendBelgradeOrderMessage } = require('../email');
 
 const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
@@ -284,6 +284,48 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       FROM belgrade_shop_orders o JOIN belgrade_shop_orders h ON h.delivery_address_key = o.delivery_address_key
       WHERE o.id = $1 ORDER BY h.id DESC LIMIT 100`, [request.params.id]);
     return { orders: rows };
+  });
+
+  fastify.delete(path + '/:id', {
+    preHandler: requireAdmin,
+    bodyLimit: 1024,
+    schema: {
+      params: objectSchema({ id: idSchema }),
+      body: objectSchema({ version: integerField(1, 2147483647) })
+    }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { id } = request.params;
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [order] } = await client.query(
+        'SELECT version FROM belgrade_shop_orders WHERE id=$1 FOR UPDATE', [id]);
+      if (!order || order.version !== request.body.version) {
+        await client.query('ROLLBACK');
+        return order
+          ? reply.code(409).send({ error: 'ORDER_CHANGED' })
+          : reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+      }
+
+      const { rows: [{ reserved }] } = await client.query(
+        `SELECT (${buyerCanCancel}) AS reserved FROM belgrade_shop_orders o WHERE o.id=$1`, [id]);
+      if (reserved) await releaseStock(client, id);
+
+      await client.query(`INSERT INTO belgrade_shop_courier_map_stops (chat_id, message_id, expires_at)
+        SELECT buyer_chat_id, buyer_message_id, tracking_expires_at FROM belgrade_shop_couriers
+        WHERE order_id=$1 AND buyer_message_id IS NOT NULL AND tracking_expires_at > now()
+        ON CONFLICT DO NOTHING`, [id]);
+      await client.query('DELETE FROM belgrade_shop_orders WHERE id=$1', [id]);
+      await client.query('COMMIT');
+      request.log.info({ orderId: id, adminId: request.user.sub }, 'Kitchen order deleted');
+      return { deleted: true };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   fastify.put(path + '/:id', {
