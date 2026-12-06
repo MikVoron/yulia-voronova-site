@@ -1724,6 +1724,18 @@
         .belgrade-admin-actions label { display: grid; gap: 4px; font-size: 13px; }
         .belgrade-admin-actions input { min-height: 40px; max-width: 100%; padding: 7px; font: inherit; }
         .belgrade-admin-actions button { min-height: 40px; }
+        .belgrade-address-review-field { position: relative; min-width: 0; max-width: 100%; }
+        .belgrade-address-review-suggestions {
+            position: absolute; z-index: 2; inset: 100% 0 auto; margin: 3px 0 0; padding: 4px;
+            max-height: 176px; overflow-y: auto; list-style: none; background: #fff;
+            border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 4px 12px #0002;
+        }
+        .belgrade-address-review-suggestions button {
+            display: block; width: 100%; padding: 6px 8px; border: 0; background: transparent;
+            color: inherit; text-align: left; font: inherit; overflow-wrap: anywhere; cursor: pointer;
+        }
+        .belgrade-address-review-suggestions button:hover,
+        .belgrade-address-review-suggestions button:focus-visible { background: #fff2eb; }
         [data-courier-share-actions] { display: flex; flex-wrap: wrap; gap: 8px; }
         [data-courier-telegram] { display: inline-flex; align-items: center; min-height: 44px; }
         [data-courier-link] { width: 100%; }
@@ -2184,10 +2196,17 @@
                     <p data-address-history-status role="status"></p>
                     <ul data-address-history-list></ul>
                     <form class="belgrade-admin-actions" data-address-review hidden>
-                        <label>Район или город<input name="area" required maxlength="100"></label>
-                        <label>Улица<input name="street" required maxlength="120"></label>
-                        <label>Дом<input name="house" required maxlength="24"></label>
+                        <div class="belgrade-address-review-field">
+                            <label>Район или город<input name="area" required maxlength="100" autocomplete="off"></label>
+                        </div>
+                        <div class="belgrade-address-review-field">
+                            <label>Улица<input name="street" required maxlength="120" autocomplete="off"></label>
+                        </div>
+                        <div class="belgrade-address-review-field">
+                            <label>Дом<input name="house" required maxlength="24" autocomplete="off"></label>
+                        </div>
                         <label>Квартира<input name="apartment" maxlength="32"></label>
+                        <ul class="belgrade-address-review-suggestions" data-address-review-suggestions aria-label="Подсказки адреса" hidden></ul>
                         <button class="adm-btn" type="submit">Связать с адресом из реестра</button>
                         <button class="adm-btn" type="submit" value="outside" formnovalidate>Адрес вне зоны акции</button>
                     </form>
@@ -2976,7 +2995,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261206-buyer-order-link"></script>
+<script src="admin-belgrade.js?v=20261206-address-review-suggestions"></script>
 <script src="admin.js?v=20261206-delivery-schedule"></script>
 </body>
 </html>

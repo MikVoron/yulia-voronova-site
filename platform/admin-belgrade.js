@@ -997,6 +997,83 @@
         });
     }
 
+    function addAddressReviewSuggestions(form) {
+        const { area, street, house } = form.elements;
+        const inputs = [area, street, house];
+        const list = form.querySelector('[data-address-review-suggestions]');
+        let activeInput;
+        let timer;
+        let version = 0;
+
+        function clear() {
+            activeInput = null;
+            version++;
+            clearTimeout(timer);
+            list.hidden = true;
+            list.replaceChildren();
+        }
+
+        function suggest(input) {
+            clear();
+            const index = inputs.indexOf(input);
+            if (index < 0) return;
+            const field = input.name;
+            const query = input.value.trim();
+            const district = area.value.trim();
+            const streetName = street.value.trim();
+            if ((field === 'street' && (!district || !query)) ||
+                (field === 'house' && (!district || !streetName))) return;
+
+            activeInput = input;
+            const requestVersion = version;
+            timer = setTimeout(async () => {
+                try {
+                    const result = await api('/shop/belgrade/address-suggestions', { method: 'POST',
+                        body: { field, query, ...(index > 0 && { area: district }), ...(index === 2 && { street: streetName }) } });
+                    if (version !== requestVersion || !form.isConnected || !result?.suggestions?.length) return;
+                    input.closest('.belgrade-address-review-field').append(list);
+                    list.replaceChildren(...result.suggestions.map(({ value }) => {
+                        const item = document.createElement('li');
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.textContent = value;
+                        button.addEventListener('mousedown', event => {
+                            if (event.button === 0) event.preventDefault();
+                        });
+                        button.addEventListener('click', () => {
+                            input.value = value;
+                            input.focus();
+                            clear();
+                            inputs[index + 1]?.focus();
+                        });
+                        item.append(button);
+                        return item;
+                    }));
+                    list.hidden = false;
+                } catch {
+                    // The administrator can still enter the address manually.
+                }
+            }, 180);
+        }
+
+        form.addEventListener('input', event => {
+            if (inputs.includes(event.target) && !event.isComposing) suggest(event.target);
+        });
+        form.addEventListener('focusin', event => {
+            if (inputs.includes(event.target)) suggest(event.target);
+        });
+        form.addEventListener('focusout', event => {
+            if (event.relatedTarget !== activeInput && !list.contains(event.relatedTarget)) clear();
+        });
+        form.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !activeInput) return;
+            event.preventDefault();
+            activeInput.focus();
+            clear();
+        });
+        form.addEventListener('submit', clear);
+    }
+
     function renderAddressHistory(article, order) {
         const details = article.querySelector('[data-order-address-history]');
         if (!details || order.fulfillment !== 'delivery') return;
@@ -1030,6 +1107,7 @@
             return;
         }
         form.hidden = false;
+        addAddressReviewSuggestions(form);
         notice.textContent = 'Сверьте адрес заказа с реестром, чтобы учесть его в истории доставок.';
         form.addEventListener('submit', async event => {
             event.preventDefault();
