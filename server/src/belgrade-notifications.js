@@ -759,6 +759,11 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
             schedule_countered: 'Покупатель предложил время (Белград)' }[row.event_kind];
           await sendTelegram(adminChat, ['Заказ №' + row.public_code, status + ' · ' + scheduleWindow(row),
             'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id].join('\n'));
+        } else if (row.channel === 'admin_telegram' && row.order_status === 'cancelled') {
+          await sendTelegram(adminChat, [
+            'Покупатель отменил заказ №' + row.public_code,
+            'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + row.order_id
+          ].join('\n'));
         } else if (row.channel === 'admin_telegram') {
           const delivery = row.fulfillment === 'delivery' ? [
             'Адрес · ' + row.delivery_address,

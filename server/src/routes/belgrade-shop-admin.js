@@ -9,6 +9,7 @@ const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
 const { trackingUrl } = require('../belgrade-order-tracking');
+const { releaseStock } = require('../belgrade-order-management');
 
 const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
 const statuses = ['pending_confirmation', 'confirmed', 'completed', 'cancelled'];
@@ -43,16 +44,6 @@ const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", cr
 
 function needsDeliveryFee(order) {
   return order.fulfillment === 'delivery' && order.deliveryFeeSource === null && order.deliveryFeeRsd === null;
-}
-
-async function releaseStock(client, id) {
-  await client.query(`SELECT p.id FROM belgrade_shop_products p
-    JOIN belgrade_shop_order_lines l ON l.product_id = p.id
-    WHERE l.order_id = $1 AND l.reserved_packs > 0 ORDER BY p.id FOR UPDATE OF p`, [id]);
-  await client.query(`UPDATE belgrade_shop_products p
-    SET stock_packs = p.stock_packs + l.reserved_packs
-    FROM belgrade_shop_order_lines l
-    WHERE l.order_id = $1 AND l.product_id = p.id AND l.reserved_packs > 0`, [id]);
 }
 
 module.exports = async function belgradeShopAdmin(fastify, options) {
@@ -163,6 +154,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const { status, before, order } = request.query;
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
       o.contact_handle AS "contactHandle",
+      (SELECT jsonb_build_object('reason', e.cancellation_reason) FROM belgrade_shop_order_events e
+        WHERE o.status='cancelled' AND e.order_id=o.id AND e.status='cancelled' AND e.actor_id IS NULL
+        ORDER BY e.order_version DESC LIMIT 1) AS "buyerCancellation",
       o.delivery_preference AS "deliveryPreference",
       (${deliveryPreferenceAvailable}) AS "canChooseDeliveryPreference",
       (${deliveryDateRequired}) AS "deliveryDateRequired", o.delivery_selected_date::text AS "deliveryDate",

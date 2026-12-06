@@ -335,6 +335,17 @@ body { margin: 0; }
 #belgrade-shop .belgrade-order-items li > div { min-width: 0; overflow-wrap: anywhere; }
 #belgrade-shop .belgrade-order-items li span { display: block; color: var(--shop-subtle); font-size: 14px; }
 #belgrade-shop .belgrade-order-page .belgrade-order-feedback:not(:empty) { margin-top: 12px; }
+#belgrade-shop .belgrade-order-cancellation {
+  width: min(440px, calc(100% - 24px)); padding: 20px; border: 1px solid var(--shop-border);
+  border-radius: 10px; background: var(--shop-paper); color: var(--shop-ink);
+}
+#belgrade-shop .belgrade-order-cancellation::backdrop { background: #110d0a73; }
+#belgrade-shop .belgrade-order-cancellation :is(form, label) { display: grid; gap: 10px; }
+#belgrade-shop .belgrade-order-cancellation textarea {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--shop-border); border-radius: 6px;
+  color: inherit; background: var(--shop-paper); font: inherit; font-size: 16px; resize: vertical;
+}
+#belgrade-shop .belgrade-order-cancellation [role="alert"]:empty { display: none; }
 @media (min-width: 768px) {
   #belgrade-shop .belgrade-cart-heading h2 { font-size: 34px; }
   #belgrade-shop .belgrade-cart-step:not([hidden]) { gap: 12px; }
@@ -451,6 +462,20 @@ body { margin: 0; }
 }
 #belgrade-shop .reference-header-chat svg { width: 18px; height: 18px; }
 #belgrade-shop .reference-header-actions > .reference-header-chat:is(:hover, :focus-visible) { background: var(--shop-tint); }
+#belgrade-shop .reference-floating-chat { display: none; }
+/* The 52px button and its 20px inset fit beside the 1180px storefront. */
+@media (min-width: 1344px) and (hover: hover) and (pointer: fine) {
+  #belgrade-shop .reference-header-actions > .reference-header-chat { display: none; }
+  #belgrade-shop a.reference-floating-chat {
+    position: fixed; inset-inline-end: 20px; inset-block-end: 24px; z-index: 200;
+    display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+    color: white; background: var(--shop-accent); box-shadow: 0 4px 14px #0003;
+  }
+  #belgrade-shop .reference-floating-chat svg { width: 24px; height: 24px; }
+  #belgrade-shop .reference-floating-chat:hover { background: #a92606; }
+  #belgrade-shop .reference-floating-chat:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
+  #belgrade-shop:has(.belgrade-cart-dialog[open]) a.reference-floating-chat { display: none; }
+}
 #belgrade-shop details.reference-cart { position: relative; margin: 0; border: 0; }
 #belgrade-shop .reference-cart summary::-webkit-details-marker { display: none; }
 #belgrade-shop .reference-cart p { position: absolute; right: 0; z-index: 3; width: max-content; max-width: calc(100vw - 30px); margin: 3px 0 0; padding: 12px; border: 1px solid var(--shop-border); border-radius: 8px; background: white; box-shadow: 0 4px 14px #0001; }

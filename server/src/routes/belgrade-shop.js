@@ -8,6 +8,7 @@ const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, 
   deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, saveDeliveryDate, validDate,
   timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks, trackingItems } = require('../belgrade-order-tracking');
+const { buyerCanCancel, releaseStock } = require('../belgrade-order-management');
 
 const freeDeliveryAtRsd = 5000;
 const addressFields = {
@@ -166,6 +167,7 @@ async function belgradeShopRoutes(fastify, options) {
       o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
       o.delivery_preference, (${deliveryPreferenceAvailable}) AS can_choose_delivery_preference,
+      (${buyerCanCancel}) AS can_cancel,
       o.delivery_dates_version, o.delivery_selected_date::text,
       CASE WHEN o.status='pending_confirmation' AND o.delivery_selected_date IS NULL
         THEN (${openDeliveryDates})::text[] ELSE ARRAY[]::text[] END AS delivery_dates,
@@ -199,7 +201,7 @@ async function belgradeShopRoutes(fastify, options) {
     }
     const deliveryFeeRsd = order.schedule_offer?.deliveryFeeRsd ??
       (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
-    return { orderNumber: order.public_code, locale: order.locale, status: order.status,
+    return { orderNumber: order.public_code, locale: order.locale, status: order.status, canCancel: order.can_cancel,
       items: trackingItems(order.items ?? [], order.locale),
       fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
       deliveryFeeRsd, scheduleOffer: order.schedule_offer, buyerSchedule: order.buyer_schedule, waitingForNewTime: order.waiting_for_new_time,
@@ -209,6 +211,51 @@ async function belgradeShopRoutes(fastify, options) {
       fulfillmentDate: order.fulfillment_date,
       fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
       telegramLink: buyerLink(order, order.request_id, config), contacts };
+  });
+
+  fastify.post('/shop/belgrade/order-status/cancel', {
+    bodyLimit: 4096,
+    config: { rateLimit: { max: 8, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['token'],
+      properties: { token: trackingTokenSchema, reason: { type: 'string', maxLength: 500, pattern: '^[^\\u0000]*$' } } } }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { token, reason } = request.body;
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [order] } = await client.query(`SELECT id, status, delivery_house_key FROM belgrade_shop_orders
+        WHERE tracking_token=$1 FOR UPDATE`, [token]);
+      if (!order) {
+        await client.query('ROLLBACK');
+        return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+      }
+      if (order.status !== 'cancelled') {
+        const { rows: [eligibility] } = await client.query(`SELECT (${buyerCanCancel}) AS allowed
+          FROM belgrade_shop_orders o WHERE o.id=$1`, [order.id]);
+        if (!eligibility.allowed) {
+          await client.query('ROLLBACK');
+          return reply.code(409).send({ error: 'CANCELLATION_UNAVAILABLE' });
+        }
+        if (order.delivery_house_key) await lockAddress(client, { house: order.delivery_house_key });
+        await releaseStock(client, order.id);
+        await client.query(`UPDATE belgrade_shop_orders SET status='cancelled', version=version+1, updated_at=now() WHERE id=$1`, [order.id]);
+        await client.query(`INSERT INTO belgrade_shop_order_events
+          (order_id, order_version, status, delivery_fee_rsd, fulfillment_date, fulfillment_time, cancellation_reason)
+          SELECT id, version, status, delivery_fee_rsd, fulfillment_date, fulfillment_time, $2
+          FROM belgrade_shop_orders WHERE id=$1`, [order.id, reason?.trim() || null]);
+        await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
+          WHERE order_id=$1 AND state='pending'`, [order.id]);
+        await enqueue(client, order.id, ['email', 'buyer_telegram', 'admin_telegram']);
+      }
+      await client.query('COMMIT');
+      return { status: 'cancelled' };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   fastify.post('/shop/belgrade/order-status/delivery-date', {

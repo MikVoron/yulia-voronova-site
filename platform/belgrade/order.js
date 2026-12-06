@@ -3,6 +3,11 @@
     ru: {
       kitchenName: 'Кухня Юлии Вороновой',
       kitchenChat: 'Задать вопрос кухне',
+      cancelOrder: 'Отменить заказ', cancelTitle: 'Отменить этот заказ?', keepOrder: 'Оставить заказ',
+      cancelHint: 'Расскажите, пожалуйста, почему вы решили отменить заказ. Ваш ответ поможет нам улучшить сервис.',
+      cancelReason: 'Причина отмены (необязательно)', cancelSuccess: 'Заказ отменён.',
+      cancelUnavailable: 'Отмена этого заказа через сайт уже недоступна. Если нужна помощь, напишите нам.',
+      cancelError: 'Не удалось отменить заказ. Попробуйте ещё раз.',
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
       items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
@@ -34,6 +39,11 @@
     'sr-Latn': {
       kitchenName: 'Kuhinja Julije Voronove',
       kitchenChat: 'Postavite pitanje kuhinji',
+      cancelOrder: 'Otkaži porudžbinu', cancelTitle: 'Otkazujete ovu porudžbinu?', keepOrder: 'Zadrži porudžbinu',
+      cancelHint: 'Recite nam, molimo vas, zašto otkazujete porudžbinu. Vaš odgovor će nam pomoći da poboljšamo uslugu.',
+      cancelReason: 'Razlog otkazivanja (opciono)', cancelSuccess: 'Porudžbina je otkazana.',
+      cancelUnavailable: 'Ovu porudžbinu više ne možete otkazati preko sajta. Pišite nam ako vam je potrebna pomoć.',
+      cancelError: 'Porudžbinu nije bilo moguće otkazati. Pokušajte ponovo.',
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
       items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
@@ -64,6 +74,11 @@
     en: {
       kitchenName: 'Yulia Voronova’s Kitchen',
       kitchenChat: 'Ask the kitchen a question',
+      cancelOrder: 'Cancel order', cancelTitle: 'Cancel this order?', keepOrder: 'Keep order',
+      cancelHint: 'Would you mind telling us why you’re cancelling? Your feedback helps us improve our service.',
+      cancelReason: 'Reason for cancelling (optional)', cancelSuccess: 'Your order has been cancelled.',
+      cancelUnavailable: 'This order can no longer be cancelled online. If you need help, please contact us.',
+      cancelError: 'We couldn’t cancel your order. Please try again.',
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
       items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',
@@ -98,6 +113,12 @@
   const feedback = select('.belgrade-order-feedback');
   const offer = select('.belgrade-order-offer');
   const summary = select('[data-order-summary]');
+  const cancellation = select('.belgrade-order-cancellation');
+  const cancelForm = cancellation.querySelector('form');
+  const cancelTrigger = select('[data-open-cancellation]');
+  const keepOrder = select('[data-keep-order]');
+  const cancelSubmit = cancelForm.querySelector('[type="submit"]');
+  const cancelError = select('[data-cancellation-error]');
   const itemsPanel = select('.belgrade-order-items');
   const itemsList = select('[data-order-items]');
   const help = select('.belgrade-order-help');
@@ -161,6 +182,8 @@
     const reference = text.reference + data.orderNumber;
     select('#order-reference').textContent = reference;
     select('[data-status]').textContent = text[data.buyerSchedule ? 'awaitingKitchen' : data.waitingForNewTime ? 'waitingForNewTime' : data.status];
+    cancelTrigger.hidden = !data.canCancel;
+    if (!data.canCancel && cancellation.open) cancellation.close();
     select('[data-fulfillment]').textContent = text[data.fulfillment];
     const money = value => value === null ? text.pending : new Intl.NumberFormat(locale).format(value) + ' RSD';
     select('[data-fee]').textContent = money(data.deliveryFeeRsd);
@@ -297,6 +320,44 @@
       retry.disabled = false;
     }
   }
+
+  cancelTrigger.addEventListener('click', () => {
+    cancelError.textContent = '';
+    cancellation.showModal();
+  });
+  keepOrder.addEventListener('click', () => cancellation.close());
+  cancellation.addEventListener('cancel', event => {
+    if (cancelSubmit.disabled) event.preventDefault();
+  });
+  cancelForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (loading || replying || !order?.canCancel) return;
+    replying = keepOrder.disabled = cancelSubmit.disabled = true;
+    cancelError.textContent = '';
+    let unavailable = false;
+    try {
+      const reason = cancelForm.elements.reason.value.trim();
+      const response = await post('/cancel', reason ? { reason } : {});
+      if (response.status === 409 || response.status === 404) {
+        unavailable = true;
+      } else if (response.ok) {
+        cancelForm.reset();
+        render({ ...order, status: 'cancelled', canCancel: false, deliveryDates: [], canChooseDeliveryPreference: false,
+          scheduleOffer: null, buyerSchedule: null, waitingForNewTime: false });
+        showMessage('cancelSuccess');
+        select('h1').focus();
+      } else throw new Error();
+    } catch {
+      cancelError.textContent = copy[locale].cancelError;
+    } finally {
+      replying = keepOrder.disabled = cancelSubmit.disabled = false;
+    }
+    if (unavailable) {
+      cancellation.close();
+      showMessage('cancelUnavailable');
+      await refresh();
+    }
+  });
 
   function showCounter(visible) {
     offerActions.hidden = visible;

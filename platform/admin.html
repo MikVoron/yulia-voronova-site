@@ -1779,6 +1779,7 @@
         .belgrade-order-card h4 { font-size: 14px; }
         .belgrade-order-card [data-order-name] { margin-right: 7px; overflow-wrap: anywhere; }
         .belgrade-order-delivery { display: grid; gap: 3px; margin-top: 12px; padding: 10px 12px; background: var(--bg); border-radius: 7px; overflow-wrap: anywhere; }
+        .belgrade-order-card [data-order-cancellation] { white-space: pre-wrap; overflow-wrap: anywhere; }
         .belgrade-order-contact { margin-top: 10px; overflow-wrap: anywhere; }
         .belgrade-order-contact a { text-decoration: none; }
         .belgrade-order-contact-details { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
@@ -2074,6 +2075,7 @@
                     <p class="belgrade-order-meta" data-order-delivery-offer hidden></p>
                     <p data-order-schedule-offer role="status" hidden></p>
                     <p class="belgrade-order-meta" data-order-schedule-notifications hidden></p>
+                    <p class="belgrade-order-meta" data-order-cancellation hidden></p>
                 </div>
                 <div class="belgrade-admin-actions belgrade-order-contact" aria-label="Связь с покупателем">
                     <a class="adm-btn" data-order-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
@@ -2878,7 +2880,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261205-order-confirmation"></script>
+<script src="admin-belgrade.js?v=20261206-buyer-cancel"></script>
 <script src="admin.js?v=20261203-december-subscription"></script>
 </body>
 </html>

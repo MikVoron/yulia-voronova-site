@@ -130,6 +130,54 @@ it('shows saved items for an older order, including unpublished products, in the
   expect(missing.json()).toEqual({ error: 'ORDER_NOT_FOUND' });
 });
 
+it.each(['pending_confirmation', 'confirmed'])('lets a buyer cancel a %s order once and tells the kitchen', async status => {
+  const guest = await order({ status });
+  const product = 'cutlets-chickpea-mushroom-dill';
+  const stock = async id => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [id])).rows[0].stock_packs;
+  const before = await stock(product);
+  const unreserved = await stock('red-lentil-cutlets');
+  const reason = status === 'confirmed' ? 'Планы изменились' : undefined;
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs)
+    VALUES ($1, $2, 3, 390, 2), ($1, 'red-lentil-cutlets', 1, 350, 0)`, [guest.id, product]);
+  await query(`INSERT INTO belgrade_shop_notifications (order_id, order_version, channel, order_status)
+    VALUES ($1, $2, 'admin_telegram', $3)`, [guest.id, guest.version, status]);
+  const post = (suffix, payload = {}) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + suffix,
+    payload: { token: guest.tracking_token, ...payload } });
+  try {
+    expect((await post('')).json().canCancel).toBe(true);
+    const cancelled = await post('/cancel', reason ? { reason: ' ' + reason + ' ' } : {});
+    expect(cancelled.headers['cache-control']).toBe('private, no-store');
+    expect(cancelled.json()).toEqual({ status: 'cancelled' });
+    expect((await post('/cancel', { reason: 'Повтор запроса' })).json()).toEqual({ status: 'cancelled' });
+    expect(await stock(product)).toBe(before + 2);
+    expect(await stock('red-lentil-cutlets')).toBe(unreserved);
+    const receipt = (await post('')).json();
+    expect(receipt).toMatchObject({ status: 'cancelled', canCancel: false });
+    expect(receipt).not.toHaveProperty('buyerCancellation');
+    const admin = await app.inject({ url: ordersPath + '?order=' + guest.id, headers: adminHeaders });
+    expect(admin.json().orders[0]).toMatchObject({ status: 'cancelled', buyerCancellation: { reason: reason ?? null } });
+    const sent = vi.fn();
+    await createDispatcher({ database: db, channels: ['admin_telegram'], sendTelegram: sent, adminChat: config.adminChat })();
+    expect(sent).toHaveBeenCalledExactlyOnceWith(config.adminChat, 'Покупатель отменил заказ №' + guest.public_code +
+      '\nhttps://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + guest.id);
+  } finally {
+    await query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [product, before]);
+  }
+});
+
+it('rejects cancellation with an unknown token or after courier handover', async () => {
+  const guest = await order();
+  await query(`INSERT INTO belgrade_shop_couriers (order_id, invite_digest, invite_expires_at, handover_reported_at)
+    VALUES ($1, 'fixture', now(), now())`, [guest.id]);
+  const post = (suffix, token) => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status' + suffix,
+    payload: { token } });
+  expect((await post('/cancel', randomUUID())).statusCode).toBe(404);
+  expect((await post('', guest.tracking_token)).json().canCancel).toBe(false);
+  const cancelled = await post('/cancel', guest.tracking_token);
+  expect(cancelled.statusCode).toBe(409);
+  expect(cancelled.json()).toEqual({ error: 'CANCELLATION_UNAVAILABLE' });
+});
+
 it('returns street suggestions for a single letter in the chosen district', async () => {
   const importId = 'a'.repeat(64);
   await query(`INSERT INTO belgrade_address_imports(id,streets_sha256,houses_sha256,source_srid) VALUES ($1,$1,$1,25834)`, [importId]);

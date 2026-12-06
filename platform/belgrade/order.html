@@ -6,9 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Кухня Юлии Вороновой</title>
-  <link rel="stylesheet" href="shop.css?v=20261205-order-brand">
+  <link rel="stylesheet" href="shop.css?v=20261206-buyer-cancel">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
-  <script src="order.js?v=20261205-delivery-first" defer></script>
+  <script src="order.js?v=20261206-buyer-cancel" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-kitchen-chat" defer></script>
 </head>
 <body id="belgrade-shop">
@@ -23,7 +23,7 @@
       </nav>
     </header>
     <main class="belgrade-wrap" data-endpoint="https://api.voronova.online/shop/belgrade/order-status">
-      <h1 data-text="title">Мой заказ</h1>
+      <h1 data-text="title" tabindex="-1">Мой заказ</h1>
       <p class="belgrade-order-feedback" role="status"></p>
       <button class="belgrade-order-secondary" type="button" data-retry hidden>Обновить</button>
       <noscript>Для просмотра заказа включите JavaScript. <a href="/belgrade/">Вернуться в каталог</a></noscript>
@@ -79,6 +79,7 @@
         <div class="belgrade-receipt-links">
           <button type="button" class="belgrade-order-secondary" data-copy-order data-text="copy">Скопировать ссылку</button>
           <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
+          <button class="belgrade-order-secondary" type="button" data-open-cancellation data-text="cancelOrder" hidden>Отменить заказ</button>
         </div>
         <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
       </section>
@@ -92,6 +93,18 @@
           <a class="belgrade-order-secondary" data-email href="mailto:hello@voronova.online" data-text="email">Почта</a>
         </div>
       </section>
+      <dialog class="belgrade-order-cancellation" aria-labelledby="order-cancellation-title">
+        <form>
+          <h2 id="order-cancellation-title" data-text="cancelTitle">Отменить этот заказ?</h2>
+          <p data-text="cancelHint">Расскажите, пожалуйста, почему вы решили отменить заказ. Ваш ответ поможет нам улучшить сервис.</p>
+          <label><span data-text="cancelReason">Причина отмены (необязательно)</span><textarea name="reason" maxlength="500" rows="3"></textarea></label>
+          <p data-cancellation-error role="alert"></p>
+          <div class="belgrade-receipt-links">
+            <button class="belgrade-order-secondary" type="button" data-keep-order data-text="keepOrder" autofocus>Оставить заказ</button>
+            <button class="belgrade-order-primary" type="submit" data-text="cancelOrder">Отменить заказ</button>
+          </div>
+        </form>
+      </dialog>
     </main>
   </div>
 </body>

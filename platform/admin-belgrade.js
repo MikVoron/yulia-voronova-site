@@ -400,6 +400,12 @@
             article.querySelector('[data-order-telegram-linked]').hidden = false;
         }
         const delivery = order.fulfillment === 'delivery';
+        if (order.buyerCancellation) {
+            const cancellation = article.querySelector('[data-order-cancellation]');
+            const { reason } = order.buyerCancellation;
+            cancellation.textContent = reason ? 'Покупатель отменил заказ. Причина: ' + reason : 'Покупатель отменил заказ';
+            cancellation.hidden = false;
+        }
         article.querySelector('[data-order-fulfillment]').textContent = delivery ? 'Доставка' : 'Самовывоз';
         const schedule = article.querySelector('[data-order-schedule]');
         schedule.textContent = scheduleLabel(order);
