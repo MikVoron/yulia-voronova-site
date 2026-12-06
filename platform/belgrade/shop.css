@@ -463,6 +463,21 @@ body { margin: 0; }
 #belgrade-shop .reference-header-chat svg { width: 18px; height: 18px; }
 #belgrade-shop .reference-header-actions > .reference-header-chat:is(:hover, :focus-visible) { background: var(--shop-tint); }
 #belgrade-shop .reference-floating-chat { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #belgrade-shop :is(.reference-header-chat, .reference-floating-chat)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    animation: belgrade-chat-pulse 2.2s ease-out .4s 2;
+  }
+}
+@keyframes belgrade-chat-pulse {
+  0% { box-shadow: 0 0 0 1px var(--shop-accent); opacity: .55; }
+  70%, 100% { box-shadow: 0 0 0 8px var(--shop-accent); opacity: 0; }
+}
 /* The 52px button and its 20px inset fit beside the 1180px storefront. */
 @media (min-width: 1344px) and (hover: hover) and (pointer: fine) {
   #belgrade-shop .reference-header-actions > .reference-header-chat { display: none; }
