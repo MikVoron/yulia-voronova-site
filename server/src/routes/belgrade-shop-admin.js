@@ -4,7 +4,7 @@ const { issueCourierInvite } = require('../belgrade-courier');
 const { checkOrderProducts, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
   openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification, telegramDeliveryDatesNotification,
-  withinDeliveryPreference, timeWindowMinutes, twoHourEnd } = require('../belgrade-schedule');
+  withinDeliveryPreference, timeWindowMinutes, twoHourEnd, scheduleAlternativeStarts } = require('../belgrade-schedule');
 const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
@@ -213,6 +213,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           ELSE s.state END,
         'buyerDate', s.buyer_date, 'buyerStart', left(s.buyer_time::text, 5), 'buyerEnd', left(s.buyer_time_end::text, 5),
         'alternativeStart', left(s.alternative_start::text, 5),
+        'alternativeStarts', ${scheduleAlternativeStarts('s')},
         'notifications', (SELECT jsonb_object_agg(n.channel, n.state) FROM belgrade_shop_notifications n
           WHERE n.order_id=s.order_id AND n.order_version=s.order_version AND n.event_kind='schedule_offer'))
         FROM belgrade_shop_schedule_offers s
@@ -411,6 +412,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           fulfillmentTime: scheduleTimeField,
           fulfillmentTimeEnd: scheduleTimeField,
           alternativeStart: scheduleTimeField,
+          // Reserve buttons for the primary window, a counteroffer, and the order link.
+          alternativeStarts: { type: 'array', maxItems: 97, uniqueItems: true, items: scheduleTimeField },
           outsideDelivery: { const: true },
           addressReview: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house'],
             properties: { area: { type: 'string', maxLength: 100 }, street: { type: 'string', maxLength: 120 },
@@ -421,7 +424,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
-    const { action, version, deliveryFeeRsd, deliveryAgreed, fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd, alternativeStart } = request.body;
+    const { action, version, deliveryFeeRsd, deliveryAgreed, fulfillmentDate, fulfillmentTime, fulfillmentTimeEnd,
+      alternativeStart, alternativeStarts = alternativeStart ? [alternativeStart] : [] } = request.body;
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
@@ -624,20 +628,22 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       }
       if (action === 'offer_schedule') {
         const emailScheduling = order.emailAvailability !== null;
-        let additionalStart = null;
+        let additionalStarts = [];
         if (emailScheduling) {
           if (timeWindowMinutes(time, timeEnd) !== 120) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
-          if (alternativeStart) {
-            const end = twoHourEnd(alternativeStart);
-            if (alternativeStart === time || !withinDeliveryPreference(order.deliveryPreference, alternativeStart, end) ||
-                !await scheduleIsUpcoming(client, date, alternativeStart)) return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
-            if (alternativeStart > time) {
-              additionalStart = time;
-              time = alternativeStart;
-              timeEnd = end;
-            } else additionalStart = alternativeStart;
+          if (alternativeStarts.length) {
+            if (alternativeStarts.includes(time)) return await reject(400, 'SCHEDULE_DUPLICATE_WINDOW');
+            if (alternativeStarts.some(start => !withinDeliveryPreference(order.deliveryPreference, start, twoHourEnd(start)))) {
+              return await reject(400, 'SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE');
+            }
+            const starts = [time, ...alternativeStarts].sort();
+            if (!await scheduleIsUpcoming(client, date, starts[0])) return await reject(400, 'SCHEDULE_IN_PAST');
+            // The offer stays active until the latest window starts.
+            time = starts.pop();
+            timeEnd = twoHourEnd(time);
+            additionalStarts = starts;
           }
-        } else if (alternativeStart) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
+        } else if (alternativeStarts.length) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET version=version+1, updated_at=now(), delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
           WHERE id=$1 RETURNING version`, [id, recordAgreement, fee]);
@@ -647,9 +653,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         await client.query(`INSERT INTO belgrade_shop_schedule_offers
           (order_id, order_version, proposed_by, fulfillment_date, fulfillment_time, fulfillment_time_end, delivery_fee_rsd,
-           record_delivery_agreement, time_only, alternative_start)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, updated.version, request.user.sub, date, time, timeEnd, fee, recordAgreement,
-          order.deliveryDateRequired, additionalStart]);
+           record_delivery_agreement, time_only, alternative_start, alternative_starts)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::time[])`, [id, updated.version, request.user.sub, date, time, timeEnd, fee,
+          recordAgreement, order.deliveryDateRequired, additionalStarts[0] ?? null, additionalStarts]);
         const channels = config.buyerEnabled && order.telegramLinked
           ? emailScheduling ? ['buyer_telegram'] : ['email', 'buyer_telegram'] : ['email'];
         if (!await enqueueScheduleOffer(client, id, channels)) {
@@ -657,7 +663,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         await client.query('COMMIT');
         return { orderNumber: id, status: order.status, version: updated.version,
-          scheduleOffer: { state: 'pending', date, start: time, end: timeEnd, alternativeStart: additionalStart,
+          scheduleOffer: { state: 'pending', date, start: time, end: timeEnd, alternativeStart: additionalStarts[0] ?? null,
+            alternativeStarts: additionalStarts,
             notifications: Object.fromEntries(channels.map(channel => [channel, 'pending'])) } };
       }
       if (action === 'cancel') {

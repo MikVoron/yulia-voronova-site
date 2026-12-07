@@ -2,7 +2,7 @@ const { createHmac, randomUUID, timingSafeEqual } = require('node:crypto');
 const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHours,
   deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates, openEmailAvailability,
   enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow,
-  twoHourEnd } = require('./belgrade-schedule');
+  twoHourEnd, scheduleAlternativeStarts } = require('./belgrade-schedule');
 const { trackingUrl } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
@@ -399,7 +399,7 @@ function telegramScheduleOffer(row, text) {
   shared ? emailSchedulingCopy[row.locale].windows : scheduleQuestion(row, text)];
   if (row.delivery_fee_source === 'manual') lines.push(text.scheduleFee(row.delivery_fee_rsd));
   const windows = shared ? [
-    ...(row.alternative_start ? [[row.alternative_start, twoHourEnd(row.alternative_start)]] : []),
+    ...(row.alternative_starts ?? []).map(start => [start, twoHourEnd(start)]),
     [row.fulfillment_time, row.fulfillment_time_end]
   ].map(([start, end]) => [{
     text: emailSchedulingCopy[row.locale].accept + ' ' + start + '–' + end,
@@ -548,8 +548,7 @@ async function buyerGuidance(db, chatId, sender) {
       s.state AS schedule_state, s.time_only, s.telegram_prompt_message_id,
       s.fulfillment_date::text AS offer_date, left(s.fulfillment_time::text,5) AS offer_start,
       left(s.fulfillment_time_end::text,5) AS offer_end,
-      CASE WHEN ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()
-        THEN left(s.alternative_start::text,5) END AS alternative_start,
+      ${scheduleAlternativeStarts('s', true)} AS alternative_starts,
       CASE WHEN s.record_delivery_agreement THEN s.delivery_fee_rsd END AS agreement_fee
     FROM belgrade_shop_orders o
     LEFT JOIN belgrade_shop_schedule_offers s ON s.order_id=o.id AND o.status='pending_confirmation' AND (
@@ -710,11 +709,7 @@ function emailSchedulingMessage(row, text) {
         emailDate(date, row.locale, true) + ' · ' + periods.map(period => preferenceRanges[period]).join(' / ') + ' (' + text.scheduleZone + ')') };
   }
   if (row.event_kind !== 'schedule_offer') return null;
-  const options = [];
-  if (row.alternative_start) {
-    const start = row.alternative_start;
-    options.push(start + '–' + twoHourEnd(start));
-  }
+  const options = (row.alternative_starts ?? []).map(start => start + '–' + twoHourEnd(start));
   options.push(row.fulfillment_time + '–' + row.fulfillment_time_end);
   return { label: localized.windows, heading: localized.windows, intro: localized.windowsIntro,
     options: [emailDate(row.fulfillment_date, row.locale, true) + ' (' + text.scheduleZone + ')', ...options] };
@@ -825,9 +820,8 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         o.public_code, o.email, o.locale, o.fulfillment, o.subtotal_rsd, o.delivery_fee_source, o.telegram_chat_id::text,
         o.tracking_token, o.delivery_email_availability IS NOT NULL AS email_scheduling,
         ${openEmailAvailability} AS email_availability,
-        (SELECT left(s.alternative_start::text,5) FROM belgrade_shop_schedule_offers s
-          WHERE s.order_id=o.id AND s.order_version=n.order_version
-          AND ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()) AS alternative_start,
+        (SELECT ${scheduleAlternativeStarts('s', true)} FROM belgrade_shop_schedule_offers s
+          WHERE s.order_id=o.id AND s.order_version=n.order_version) AS alternative_starts,
         (${deliveryPreferenceAvailable}) AS preference_available,
          (${deliveryDateRequired}) AS delivery_date_required, (${openDeliveryDates})::text[] AS delivery_dates,
         o.delivery_dates_version, o.delivery_selected_date::text, o.delivery_preference,

@@ -148,6 +148,7 @@
         BUYER_SCHEDULE_CONFIRMATION_REQUIRED: 'Дождитесь подтверждения времени покупателем или примите его предложение.',
         DELIVERY_DATE_CHANGED: 'Дата доставки уже согласована. Обновите заказ.',
         SCHEDULE_WINDOW_REQUIRED: 'Укажите время окончания позже начала интервала.',
+        SCHEDULE_DUPLICATE_WINDOW: 'Укажите разные интервалы доставки.',
         SCHEDULE_OUTSIDE_DELIVERY_HOURS: 'Укажите время в пределах часов доставки по Белграду.',
         SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE: 'Укажите интервал в пределах половины дня, выбранной покупателем.',
         SCHEDULE_NOTIFICATION_NOT_QUEUED: 'Уведомление не поставлено в очередь. Попробуйте отправить предложение ещё раз.',
@@ -745,21 +746,71 @@
         const emailScheduling = Boolean(order.emailAvailability);
         const availabilityFields = document.createElement('div');
         availabilityFields.className = 'belgrade-admin-actions';
-        const alternativeLabel = document.createElement('label');
-        alternativeLabel.textContent = 'Начало второго интервала (необязательно)';
-        const alternativeStart = document.createElement('input');
-        alternativeStart.type = 'time';
-        alternativeLabel.append(alternativeStart);
-        alternativeLabel.hidden = !emailScheduling;
-        fulfillmentTimeEnd.closest('label').after(alternativeLabel);
-        if (emailScheduling) {
-            alternativeStart.value = order.scheduleOffer?.alternativeStart ?? '';
+        const intervalEditor = document.createElement('div');
+        intervalEditor.className = 'belgrade-interval-editor';
+        const alternativeInputs = () => [...intervalEditor.querySelectorAll('[data-alternative-start]')];
+        const addInterval = document.createElement('button');
+        addInterval.type = 'button';
+        addInterval.className = 'adm-btn';
+        addInterval.textContent = 'Добавить интервал';
+        function addIntervalRow(value = '') {
+            const row = document.createElement('div');
+            row.className = 'belgrade-admin-actions';
+            const from = document.createElement('label');
+            from.textContent = 'С (Белград)';
+            const start = document.createElement('input');
+            start.type = 'time';
+            start.dataset.alternativeStart = '';
+            start.required = true;
+            start.min = scheduleBounds?.start ?? '';
+            start.max = shiftTimeHours(scheduleBounds?.end, -2);
+            start.value = value;
+            from.append(start);
+            const to = document.createElement('label');
+            to.textContent = 'До (Белград)';
+            const end = document.createElement('input');
+            end.type = 'time';
+            end.readOnly = true;
+            end.value = shiftTimeHours(value, 2);
+            to.append(end);
+            start.addEventListener('input', () => { end.value = shiftTimeHours(start.value, 2); });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'adm-btn';
+            remove.textContent = 'Убрать интервал';
+            remove.addEventListener('click', () => {
+                row.remove();
+                addInterval.hidden = false;
+                addInterval.focus();
+                updateOfferButton();
+            });
+            row.append(from, to, remove);
+            addInterval.before(row);
+            addInterval.hidden = alternativeInputs().length >= 97;
+            return start;
+        }
+        if (emailScheduling && pendingDelivery) {
+            const primary = document.createElement('div');
+            primary.className = 'belgrade-admin-actions';
+            fulfillmentTime.closest('label').before(intervalEditor);
+            primary.append(fulfillmentTime.closest('label'), fulfillmentTimeEnd.closest('label'));
+            intervalEditor.append(primary, addInterval);
+            fulfillmentTime.max = shiftTimeHours(scheduleBounds?.end, -2);
+            const offer = order.scheduleOffer;
+            const alternatives = offer?.alternativeStarts ?? (offer?.alternativeStart ? [offer.alternativeStart] : []);
+            if (fulfillmentTime.value && alternatives.length) {
+                const [first, ...rest] = [...alternatives, fulfillmentTime.value].sort();
+                fulfillmentTime.value = first;
+                fulfillmentTimeEnd.value = shiftTimeHours(first, 2);
+                for (const start of rest) addIntervalRow(start);
+            }
+            addInterval.addEventListener('click', () => {
+                addIntervalRow().focus();
+                updateOfferButton();
+            });
             fulfillmentTimeEnd.readOnly = true;
-            fulfillmentTimeEnd.addEventListener('focus', () => fulfillmentTime.focus());
             fulfillmentTime.addEventListener('input', () => {
-                const time = fulfillmentTime.value;
-                fulfillmentTimeEnd.value = time && Number(time.slice(0, 2)) <= 21
-                    ? String(Number(time.slice(0, 2)) + 2).padStart(2, '0') + time.slice(2) : '';
+                fulfillmentTimeEnd.value = shiftTimeHours(fulfillmentTime.value, 2);
             });
         }
         if (emailScheduling && order.canOfferDeliveryDates) {
@@ -812,7 +863,7 @@
             for (const input of [fulfillmentTime, fulfillmentTimeEnd]) {
                 input.closest('label').hidden = input.disabled = offerButton.hidden;
             }
-            alternativeLabel.hidden = !emailScheduling || offerButton.hidden;
+            intervalEditor.hidden = offerButton.hidden;
             form.querySelector('[data-order-schedule-time] span').textContent = 'С (Белград)';
             form.querySelector('[data-order-schedule-end]').textContent = 'До (Белград)';
             fulfillmentTimeEnd.required = !offerButton.hidden;
@@ -828,9 +879,12 @@
             const offer = order.scheduleOffer;
             const waiting = ['pending', 'awaiting_buyer_time'].includes(offer?.state);
             const delivery = scheduleDeliveryState(offer);
-            const sameWindow = waiting && offer.date === fulfillmentDate.value && offer.start === fulfillmentTime.value &&
-                Boolean(fulfillmentTimeEnd.value) && offer.end === fulfillmentTimeEnd.value &&
-                (!emailScheduling || (offer.alternativeStart ?? '') === alternativeStart.value) &&
+            const additional = alternativeInputs().map(input => input.value);
+            const offeredStarts = offer?.alternativeStarts ?? (offer?.alternativeStart ? [offer.alternativeStart] : []);
+            const sameWindows = emailScheduling
+                ? [fulfillmentTime.value, ...additional].sort().join(',') === [offer?.start, ...offeredStarts].sort().join(',')
+                : offer?.start === fulfillmentTime.value && offer?.end === fulfillmentTimeEnd.value;
+            const sameWindow = waiting && offer.date === fulfillmentDate.value && sameWindows &&
                 (!manual || deliveryOfferRsd.valueAsNumber === order.deliveryOfferRsd);
             const waitingLabel = { pending: 'Предложение в очереди', sending: 'Отправляется…',
                 sent: 'Ожидаем ответа покупателя', uncertain: 'Отправка не подтверждена' }[delivery];
@@ -841,7 +895,8 @@
                 offerButton.textContent = 'Отправить предложение ещё раз';
             } else {
                 offerButton.textContent = order.deliveryDateRequired
-                    ? (manual ? 'Предложить интервал и стоимость' : offer ? 'Предложить другой интервал' : 'Предложить интервал доставки')
+                    ? (additional.length ? (manual ? 'Предложить интервалы и стоимость' : 'Предложить интервалы доставки') :
+                        manual ? 'Предложить интервал и стоимость' : offer ? 'Предложить другой интервал' : 'Предложить интервал доставки')
                     : (offer ? 'Предложить другое время' : 'Предложить время');
             }
         }
@@ -969,7 +1024,16 @@
                 if (!order.deliveryDateRequired) body.fulfillmentDate = fulfillmentDate.value;
                 body.fulfillmentTime = fulfillmentTime.value;
                 if (fulfillmentTimeEnd.value) body.fulfillmentTimeEnd = fulfillmentTimeEnd.value;
-                if (emailScheduling && alternativeStart.value) body.alternativeStart = alternativeStart.value;
+                if (emailScheduling && action === 'offer_schedule') {
+                    const starts = new Set([fulfillmentTime.value]);
+                    for (const field of alternativeInputs()) {
+                        if (!field.value) return fieldError(field, 'Укажите начало интервала.');
+                        if (!field.validity.valid) return fieldError(field, errors.SCHEDULE_OUTSIDE_DELIVERY_PREFERENCE);
+                        if (starts.has(field.value)) return fieldError(field, errors.SCHEDULE_DUPLICATE_WINDOW);
+                        starts.add(field.value);
+                    }
+                    body.alternativeStarts = [...starts].slice(1);
+                }
                 if (order.needsDeliveryFee) body.deliveryFeeRsd = Number(deliveryFeeRsd.value);
                 if (manual && action === 'offer_schedule') body.deliveryFeeRsd = deliveryOfferRsd.valueAsNumber;
             }
@@ -1000,7 +1064,7 @@
                 const notice = action === 'dispatch_delivery' ? 'Заказ передан в доставку.' :
                     action === 'undo_dispatch' ? 'Отметка о передаче снята.' :
                     offerDates ? 'Даты сохранены.' :
-                    action === 'offer_schedule' ? 'Интервал сохранён. Уведомление поставлено в очередь.' :
+                    action === 'offer_schedule' ? 'Время сохранено. Уведомление поставлено в очередь.' :
                     action === 'accept_buyer_schedule' ? 'Время покупателя согласовано. Заказ подтверждён.' :
                     action === 'confirm_agreed_delivery' ? 'Дата и время доставки сохранены. Заказ подтверждён.' :
                     action === 'offer_delivery' ? 'Предложение добавлено в очередь уведомлений.' :
@@ -1044,7 +1108,13 @@
             outside_hours: 'Предложенное время выходит за часы доставки'
         }[state];
         status.hidden = !label;
-        if (label) status.textContent = label + ' · ' + (buyerDate ? formatSchedule(buyerDate, buyerStart, buyerEnd) : formatSchedule(date, start, end));
+        if (label) {
+            const alternatives = offer.alternativeStarts ?? (offer.alternativeStart ? [offer.alternativeStart] : []);
+            const windows = [...alternatives.map(time => time + '–' + shiftTimeHours(time, 2)), start + (end ? '–' + end : '')];
+            const timing = buyerDate ? formatSchedule(buyerDate, buyerStart, buyerEnd) :
+                windows.length > 1 ? formatSchedule(date, windows.join(' / ')) : formatSchedule(date, start, end);
+            status.textContent = label + ' · ' + timing;
+        }
         const delivery = article.querySelector('[data-order-schedule-notifications]');
         const labels = { pending: 'в очереди', sending: 'отправляется', sent: 'отправлено',
             failed: 'не отправлено', skipped: 'пропущено', uncertain: 'отправка не подтверждена' };
@@ -1055,6 +1125,12 @@
                 .map(([key, name]) => name + ' — ' + labels[notifications[key]]);
             delivery.textContent = [...channels, 'Время доступно по ссылке на заказ'].join(' · ');
         }
+    }
+
+    function shiftTimeHours(time, hours) {
+        if (!time) return '';
+        const hour = Number(time.slice(0, 2)) + hours;
+        return hour >= 0 && hour <= 23 ? String(hour).padStart(2, '0') + time.slice(2) : '';
     }
 
     function formatSchedule(date, start, end) {

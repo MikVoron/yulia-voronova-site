@@ -9,6 +9,12 @@ const timeWindowMinutes = (start, end) => end ? timeMinutes(end) - timeMinutes(s
 const deliveryHours = { start: '08:00', split: '15:00', end: '22:00' };
 const deliveryPreferences = ['first', 'second', 'any'];
 const belgradeNow = `(now() AT TIME ZONE 'Europe/Belgrade')`;
+function scheduleAlternativeStarts(alias, upcoming = false) {
+  return `ARRAY(SELECT left(start_at::text, 5)
+    FROM unnest(coalesce(${alias}.alternative_starts, array_remove(ARRAY[${alias}.alternative_start], NULL))) AS start_at
+    ${upcoming ? `WHERE ${alias}.fulfillment_date + start_at > ${belgradeNow}` : ''} ORDER BY start_at)`;
+}
+
 const openDeliveryDates = `ARRAY(SELECT day FROM unnest(o.delivery_dates) AS day
   WHERE day + time '${deliveryHours.end}' > ${belgradeNow} ORDER BY day)`;
 const openEmailAvailability = `(
@@ -192,7 +198,8 @@ async function respondToSchedule(client, {
   promptBuyer, promptMessageId = null, counter, selectedStart
 }) {
   const { rows: [offer] } = await client.query(`SELECT o.id, s.order_version, s.state, s.proposed_by, s.delivery_fee_rsd, s.record_delivery_agreement,
-      s.fulfillment_date::text, s.fulfillment_time::text, s.fulfillment_time_end::text, left(s.alternative_start::text,5) AS alternative_start,
+      s.fulfillment_date::text, s.fulfillment_time::text, s.fulfillment_time_end::text,
+      ${scheduleAlternativeStarts('s')} AS alternative_starts,
       s.telegram_prompt_message_id, s.time_only, s.buyer_date::text, left(s.buyer_time::text,5) AS buyer_time,
       left(s.buyer_time_end::text,5) AS buyer_time_end,
       o.version, o.status, o.fulfillment, o.locale, o.delivery_house_key, o.delivery_preference,
@@ -264,8 +271,8 @@ async function respondToSchedule(client, {
 
   if (timeOnly && !accept) return invalid('format');
   if (accept) {
-    if (offer.alternative_start && !selectedStart && !chatId) return invalid('format');
-    if (selectedStart === offer.alternative_start && offer.alternative_start) {
+    if (offer.alternative_starts.length && !selectedStart && !chatId) return invalid('format');
+    if (offer.alternative_starts.includes(selectedStart)) {
       offer.fulfillment_time = selectedStart;
       offer.fulfillment_time_end = twoHourEnd(selectedStart);
     } else if (selectedStart && selectedStart !== offer.fulfillment_time.slice(0, 5)) return invalid('format');
@@ -311,4 +318,5 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
 module.exports = { checkOrderProducts, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
   scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference,
   deliveryDateRequired, deliveryDateOptions, openDeliveryDates, openEmailAvailability, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate,
-  deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification, telegramDeliveryDatesNotification, twoHourEnd };
+  deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification, telegramDeliveryDatesNotification,
+  twoHourEnd, scheduleAlternativeStarts };

@@ -6,7 +6,7 @@ const { roadDelivery } = require('../belgrade-road-distance');
 const { readPromotion, belgradeDate, addressIdentity, lockAddress, activePromotionRates, applyPromotion } = require('../belgrade-promotion');
 const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, withinDeliveryHours, deliveryPreferences,
   deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, openEmailAvailability, saveDeliveryDate, validDate,
-  timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
+  timeWindowMinutes, deliveryPreferenceWindow, scheduleAlternativeStarts } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks, trackingItems } = require('../belgrade-order-tracking');
 const { buyerCanCancel, releaseStock, validOrderEmail } = require('../belgrade-order-management');
 const { checkOrderSubmission } = require('../belgrade-order-protection');
@@ -216,6 +216,7 @@ async function belgradeShopRoutes(fastify, options) {
         'start', left(s.fulfillment_time::text, 5), 'end', left(s.fulfillment_time_end::text, 5),
         'deliveryFeeRsd', s.delivery_fee_rsd, 'recordDeliveryAgreement', s.record_delivery_agreement,
         'canAccept', s.telegram_prompt_message_id IS NULL, 'timeOnly', s.time_only,
+        'alternativeStarts', ${scheduleAlternativeStarts('s', true)},
         'alternativeStart', CASE WHEN ((s.fulfillment_date + s.alternative_start) AT TIME ZONE 'Europe/Belgrade') > now()
           THEN left(s.alternative_start::text, 5) END)
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version

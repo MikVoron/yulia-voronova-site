@@ -622,6 +622,7 @@ it('emails date choices and confirms one two-hour option for a free delivery wit
   const proposedTimes = await put('offer_schedule', version + 1,
     { fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00', alternativeStart: '19:00' });
   expect(proposedTimes.statusCode).toBe(200);
+  await query('UPDATE belgrade_shop_schedule_offers SET alternative_starts=NULL WHERE order_id=$1', [guest.id]);
   await dispatch();
   expect(sendEmail.mock.calls[1]?.[6]).toMatchObject({ options: [expect.any(String), '16:00–18:00', '19:00–21:00'] });
   const offerVersion = proposedTimes.json().version;
@@ -1178,20 +1179,22 @@ it.each(['linked', 'after dates', 'after times'])('shares dates and time options
     await click(dayButton);
     expect((await buyer('')).json()).toMatchObject({ deliveryDate: date, deliveryPreference: 'second' });
   }
-  const offer = await put('offer_schedule', version + 1, {
-    fulfillmentTime: '16:00', fulfillmentTimeEnd: '18:00', alternativeStart: '19:00'
-  });
+  const schedule = { fulfillmentTime: '17:30', fulfillmentTimeEnd: '19:30' };
+  expect((await put('offer_schedule', version + 1, { ...schedule, alternativeStarts: ['17:30'] })).statusCode).toBe(400);
+  expect((await put('offer_schedule', version + 1, { ...schedule, alternativeStarts: ['20:15'] })).statusCode).toBe(400);
+  const offer = await put('offer_schedule', version + 1, { ...schedule, alternativeStarts: ['19:00', '16:00'] });
   expect(offer.statusCode).toBe(200);
   const exactVersion = offer.json().version;
   await dispatch();
   if (mode === 'after times') {
-    expect(sendEmail.mock.calls[1]?.[6].options).toEqual([expect.any(String), '16:00–18:00', '19:00–21:00']);
+    expect(sendEmail.mock.calls[1]?.[6].options).toEqual([expect.any(String), '16:00–18:00', '17:30–19:30', '19:00–21:00']);
     await join(301, link);
     await dispatch();
   }
-  expect((await buyer('')).json().scheduleOffer).toMatchObject({ start: '19:00', alternativeStart: '16:00' });
+  expect((await buyer('')).json().scheduleOffer).toMatchObject({ start: '19:00', alternativeStarts: ['16:00', '17:30'] });
   expect(sentButtons()).toEqual(expect.arrayContaining([
     { text: 'Подтвердить 16:00–18:00', callback_data: `bgtime:1600:${guest.id}:${exactVersion}` },
+    { text: 'Подтвердить 17:30–19:30', callback_data: `bgtime:1730:${guest.id}:${exactVersion}` },
     { text: 'Подтвердить 19:00–21:00', callback_data: `bgtime:1900:${guest.id}:${exactVersion}` }
   ]));
   if (mode === 'after dates') {
@@ -1202,12 +1205,12 @@ it.each(['linked', 'after dates', 'after times'])('shares dates and time options
     expect((await put('accept_buyer_schedule', exactVersion + 1, {})).statusCode).toBe(200);
     expect((await buyer('')).json()).toMatchObject({ status: 'confirmed', fulfillmentTime: '17:30', fulfillmentTimeEnd: '19:30' });
   } else {
-    const action = mode === 'after times' ? 'yes' : '1600';
+    const action = mode === 'after times' ? 'yes' : '1730';
     const response = await click(`bgtime:${action}:${guest.id}:${exactVersion}`);
     expect(response.json().text).toContain('согласовано');
     await click(`bgtime:1900:${guest.id}:${exactVersion}`);
     expect((await buyer('')).json()).toMatchObject({ status: 'confirmed',
-      fulfillmentTime: mode === 'after times' ? '19:00' : '16:00', fulfillmentTimeEnd: mode === 'after times' ? '21:00' : '18:00' });
+      fulfillmentTime: mode === 'after times' ? '19:00' : '17:30', fulfillmentTimeEnd: mode === 'after times' ? '21:00' : '19:30' });
   }
   expect((await query(`SELECT 1 FROM belgrade_shop_order_events WHERE order_id=$1 AND status='confirmed'`, [guest.id])).rowCount).toBe(1);
 });
