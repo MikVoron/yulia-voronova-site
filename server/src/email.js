@@ -713,11 +713,12 @@ function sendBelgradeEmail(to, subject, body, { locale, preheader, messageId }) 
   });
 }
 
-function sendBelgradeOrderMessage(to, { reference, locale, text }) {
+function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
-  const subject = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
-  const body = heading(escHtml(subject)) + paragraph(escHtml(text).replace(/\r\n?|\n/g, '<br>'));
-  return sendBelgradeEmail(to, subject, body, { locale, preheader: text.split(/[\r\n]/, 1)[0].slice(0, 150) });
+  const orderLabel = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
+  const body = (subject ? heading(escHtml(subject), escHtml(orderLabel)) : heading(escHtml(orderLabel)))
+    + paragraph(escHtml(text).replace(/\r\n?|\n/g, '<br>'));
+  return sendBelgradeEmail(to, subject ?? orderLabel, body, { locale, preheader: text.split(/[\r\n]/, 1)[0].slice(0, 150) });
 }
 
 function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {

@@ -42,6 +42,16 @@ const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", cr
   left(fulfillment_time::text, 5) AS "fulfillmentTime",
   left(fulfillment_time_end::text, 5) AS "fulfillmentTimeEnd",
   telegram_chat_id IS NOT NULL AS "telegramLinked", telegram_username AS "telegramUsername"`;
+const feedbackEmailDue = `o.status = 'completed' AND o.feedback_email_sent_at IS NULL AND btrim(o.email) <> ''
+  AND COALESCE(
+    (SELECT c.handover_reported_at FROM belgrade_shop_couriers c WHERE c.order_id = o.id),
+    (SELECT e.created_at FROM belgrade_shop_order_events e WHERE e.order_id = o.id AND e.status = 'completed'
+      ORDER BY e.order_version LIMIT 1)
+  ) <= now() - interval '168 hours'`;
+
+function validOrderEmail(email) {
+  return email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/[<>,;:"()[\]\\\x00-\x1f\x7f]/.test(email);
+}
 
 function needsDeliveryFee(order) {
   return order.fulfillment === 'delivery' && order.deliveryFeeSource === null && order.deliveryFeeRsd === null;
@@ -82,8 +92,11 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
 
   fastify.get(path + '/attention', { preHandler: requireAdmin }, async (_request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
-    const { rows: [result] } = await db.query(`SELECT count(*)::integer AS pending FROM belgrade_shop_orders
-      WHERE status = 'pending_confirmation'`);
+    const { rows: [result] } = await db.query(`SELECT
+      count(*) FILTER (WHERE o.status = 'pending_confirmation')::integer AS pending,
+      count(*) FILTER (WHERE ${feedbackEmailDue})::integer AS feedback
+      FROM belgrade_shop_orders o
+      WHERE o.status IN ('pending_confirmation', 'completed')`);
     return result;
   });
 
@@ -174,13 +187,14 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     preHandler: requireAdmin,
     schema: { querystring: {
       type: 'object', additionalProperties: false,
-      properties: { status: { enum: statuses }, before: idSchema, order: idSchema }
+      properties: { status: { enum: statuses }, before: idSchema, order: idSchema, feedbackDue: booleanField }
     } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
-    const { status, before, order } = request.query;
+    const { status, before, order, feedbackDue = false } = request.query;
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
       o.contact_handle AS "contactHandle",
+      COALESCE((${feedbackEmailDue}), false) AS "feedbackEmailDue", o.feedback_email_sent_at AS "feedbackEmailSentAt",
       (SELECT jsonb_build_object('reason', e.cancellation_reason) FROM belgrade_shop_order_events e
         WHERE o.status='cancelled' AND e.order_id=o.id AND e.status='cancelled' AND e.actor_id IS NULL
         ORDER BY e.order_version DESC LIMIT 1) AS "buyerCancellation",
@@ -209,8 +223,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       (SELECT c.handover_reported_at FROM belgrade_shop_couriers c WHERE c.order_id=o.id) AS "courierReportedAt"
       FROM belgrade_shop_orders o
       WHERE ($1::text IS NULL OR status = $1) AND ($2::bigint IS NULL OR id < $2)
-        AND ($3::bigint IS NULL OR id = $3)
-      ORDER BY id DESC LIMIT 26`, [status ?? null, before ?? null, order ?? null]);
+        AND ($3::bigint IS NULL OR id = $3) AND (NOT $4::boolean OR (${feedbackEmailDue}))
+      ORDER BY id DESC LIMIT 26`, [status ?? null, before ?? null, order ?? null, feedbackDue]);
     const orders = result.rows.slice(0, 25);
     const dateOptions = orders.some(order => order.deliveryDateRequired) ? await deliveryDateOptions(db) : null;
     const lines = await db.query(`SELECT order_id::text AS "orderNumber", product_id AS "productId",
@@ -237,32 +251,80 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     };
   });
 
-  fastify.post(path + '/:id/email', {
+  const orderEmailOptions = {
     preHandler: requireAdmin,
     config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
-    bodyLimit: 40000,
+    bodyLimit: 40000
+  };
+  const emailText = { ...stringField(6000), pattern: '\\S' };
+
+  async function sendEmail(request, order, subject) {
+    const { id } = request.params;
+    const email = order.email.trim();
+    try {
+      const result = await sendOrderMessage(email, {
+        reference: order.public_code ?? id, locale: order.locale, text: request.body.text.trim(),
+        ...(subject ? { subject } : {})
+      });
+      request.log.info({ orderId: id, adminId: request.user.sub, messageId: result?.messageId }, 'Kitchen order email accepted by SMTP');
+      return { email };
+    } catch (error) {
+      request.log.error({ orderId: id, code: error.code, responseCode: error.responseCode }, 'Kitchen order email send failed');
+      return null;
+    }
+  }
+
+  fastify.post(path + '/:id/email', {
+    ...orderEmailOptions,
     schema: {
       params: objectSchema({ id: idSchema }),
-      body: objectSchema({ text: { ...stringField(6000), pattern: '\\S' } })
+      body: objectSchema({ text: emailText })
     }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
     const { rows: [order] } = await db.query('SELECT public_code, email, locale FROM belgrade_shop_orders WHERE id = $1', [id]);
     if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
-    const email = order.email?.trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[<>,;:"()[\]\\\x00-\x1f\x7f]/.test(email)) {
-      return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
+    if (!validOrderEmail(order.email?.trim())) return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
+    return await sendEmail(request, order) ?? reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+  });
+
+  fastify.post(path + '/:id/feedback-email', {
+    ...orderEmailOptions,
+    schema: {
+      params: objectSchema({ id: idSchema }),
+      body: objectSchema({ text: emailText, subject: { ...stringField(160), pattern: '\\S' } })
     }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { id } = request.params;
+    if (/[\x00-\x1f\x7f]/.test(request.body.subject)) return reply.code(400).send({ error: 'INVALID_EMAIL_SUBJECT' });
+    const client = await db.pool.connect();
     try {
-      const result = await sendOrderMessage(email, {
-        reference: order.public_code ?? id, locale: order.locale, text: request.body.text.trim()
-      });
-      request.log.info({ orderId: id, adminId: request.user.sub, messageId: result?.messageId }, 'Kitchen order email accepted by SMTP');
-      return { email };
+      await client.query('BEGIN');
+      const { rows: [order] } = await client.query(`SELECT public_code, email, locale, feedback_email_sent_at,
+        (${feedbackEmailDue}) AS due FROM belgrade_shop_orders o WHERE id = $1 FOR NO KEY UPDATE`, [id]);
+      if (!order || !order.due || !validOrderEmail(order.email?.trim())) {
+        await client.query('ROLLBACK');
+        if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+        if (order.feedback_email_sent_at) return reply.code(409).send({ error: 'FEEDBACK_EMAIL_ALREADY_SENT' });
+        if (!order.due) return reply.code(409).send({ error: 'FEEDBACK_EMAIL_NOT_DUE' });
+        return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
+      }
+      const { rows: [saved] } = await client.query(`UPDATE belgrade_shop_orders SET feedback_email_sent_at = clock_timestamp()
+        WHERE id = $1 RETURNING feedback_email_sent_at AS "feedbackEmailSentAt"`, [id]);
+      const result = await sendEmail(request, order, request.body.subject.trim());
+      if (!result) {
+        await client.query('ROLLBACK');
+        return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+      }
+      await client.query('COMMIT');
+      return { ...result, ...saved };
     } catch (error) {
-      request.log.error({ orderId: id, code: error.code, responseCode: error.responseCode }, 'Kitchen order email send failed');
-      return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
     }
   });
 

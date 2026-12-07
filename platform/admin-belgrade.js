@@ -65,6 +65,7 @@
     const emailDialog = document.getElementById('belgrade-order-email-dialog');
     const emailForm = emailDialog.querySelector('form');
     const emailText = emailForm.querySelector('textarea');
+    const emailSubject = emailForm.querySelector('#belgrade-order-email-subject');
     const emailError = emailForm.querySelector('[data-email-error]');
     const emailSubmit = emailForm.querySelector('[type="submit"]');
     const emailCancel = emailForm.querySelector('[data-email-cancel]');
@@ -79,6 +80,7 @@
     const search = section.querySelector('[data-order-search]');
     const searchEmpty = section.querySelector('[data-order-search-empty]');
     const pendingCount = section.querySelector('[data-order-attention]');
+    const feedbackCount = section.querySelector('[data-order-feedback-count]');
     const kitchenTabs = [...section.querySelectorAll('[data-kitchen-tab]')];
     const kitchenPanels = [...section.querySelectorAll('[data-kitchen-panel]')];
     const stock = section.querySelector('#belgrade-admin-stock');
@@ -107,6 +109,30 @@
         'cutlets-chicken-red-lentils': 'Куриные котлеты с красной чечевицей'
     };
     const productName = item => item.productNames?.ru ?? productNames[item.productId] ?? item.productId;
+    const feedbackDrafts = {
+        ru: (name, hasCutlets) => ({
+            subject: hasCutlets ? 'Как вам котлеты?' : 'Как вам заказ из моей кухни?',
+            text: `Здравствуйте, ${name}! Это Юлия из Кухни Юлии Вороновой.\n\n` +
+                (hasCutlets ? 'Удалось уже попробовать котлеты?' : 'Удалось уже попробовать заказ?') +
+                ' Как вам вкус? Что бы вы хотели изменить или увидеть в меню?\n\n' +
+                'Можно просто ответить на это письмо. Буду рада даже паре слов!\n\nЮлия'
+        }),
+        'sr-Latn': (name, hasCutlets) => ({
+            subject: hasCutlets ? 'Kako su vam se dopale ćufte?' : 'Kako vam se dopala porudžbina?',
+            text: `Zdravo, ${name}! Ovde Julija iz Kuhinje Julije Voronove.\n\n` +
+                (hasCutlets ? 'Da li ste već probali ćufte?' : 'Da li ste već probali hranu iz porudžbine?') +
+                ' Kako vam se dopao ukus? Šta biste promenili ili voleli da vidite na meniju?\n\n' +
+                'Možete jednostavno da odgovorite na ovaj mejl. Znači mi i par reči!\n\nJulija'
+        }),
+        en: (name, hasCutlets) => ({
+            subject: hasCutlets ? 'How did you like the cutlets?' : 'How did you like your order?',
+            text: `Hi ${name}, it’s Yulia from Yulia Voronova’s Kitchen.\n\n` +
+                (hasCutlets ? 'Have you had a chance to try the cutlets? How did they taste?' :
+                    'Have you had a chance to try your order? How did it taste?') +
+                ' Is there anything you’d change or like to see on the menu?\n\n' +
+                'Just reply to this email. I’d love to hear from you, even if it’s only a few words!\n\nYulia'
+        })
+    };
     const contactChannels = { whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram' };
     const errors = {
         ORDER_CHANGED: 'Заказ изменился. Обновите список.',
@@ -142,11 +168,19 @@
 
     const formatPrice = price => money.format(price) + ' RSD';
 
-    function openOrderEmail(order, status) {
-        emailTarget = { orderNumber: order.orderNumber, status };
+    function openOrderEmail(order, status, feedback = false) {
+        emailTarget = { orderNumber: order.orderNumber, status, feedback };
+        emailDialog.querySelector('[data-email-purpose]').textContent = feedback ? 'Запрос отзыва по заказу' : 'Письмо по заказу';
         emailDialog.querySelector('[data-email-order]').textContent = '№' + (order.publicCode ?? order.orderNumber);
         emailDialog.querySelector('[data-email-recipient]').textContent = order.email;
         emailForm.reset();
+        emailForm.querySelector('[data-email-subject-field]').hidden = emailSubject.disabled = !feedback;
+        if (feedback) {
+            const draft = (feedbackDrafts[order.locale] ?? feedbackDrafts.ru)(order.customerName.trim(),
+                order.items.some(item => item.productId.includes('cutlets')));
+            emailSubject.value = draft.subject;
+            emailText.value = draft.text;
+        }
         emailError.textContent = '';
         emailDialog.showModal();
     }
@@ -164,24 +198,45 @@
             emailText.focus();
             return;
         }
-        const { orderNumber, status } = emailTarget;
+        const { orderNumber, status, feedback } = emailTarget;
+        const subject = emailSubject.value.trim();
+        if (feedback && !subject) {
+            emailError.textContent = 'Введите тему письма.';
+            emailSubject.focus();
+            return;
+        }
         emailError.textContent = '';
-        emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = true;
+        emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = emailSubject.readOnly = true;
         emailSubmit.textContent = 'Отправляем…';
         try {
-            const result = await api(endpoint + '/' + orderNumber + '/email', { method: 'POST', body: { text } });
+            const result = await api(endpoint + '/' + orderNumber + (feedback ? '/feedback-email' : '/email'),
+                { method: 'POST', body: feedback ? { text, subject } : { text } });
             if (!result?.email) throw new Error('ORDER_EMAIL_SEND_FAILED');
             emailDialog.close();
-            status.textContent = 'Письмо отправлено на ' + result.email + '.';
+            const notice = 'Письмо отправлено на ' + result.email + '.';
+            if (feedback) {
+                const entry = entries.find(({ order }) => order.orderNumber === orderNumber);
+                if (entry) {
+                    entry.order.feedbackEmailDue = false;
+                    entry.order.feedbackEmailSentAt = result.feedbackEmailSentAt;
+                    if (entry.card) showFeedbackStatus(entry.card, entry.order);
+                }
+                await loadPage(false, notice);
+            } else {
+                status.textContent = notice;
+            }
         } catch (error) {
             emailError.textContent = {
                 ORDER_NOT_FOUND: 'Заказ не найден. Обновите список заказов.',
                 INVALID_ORDER_EMAIL: 'В заказе указан некорректный email.',
+                INVALID_EMAIL_SUBJECT: 'Введите тему письма одной строкой.',
+                FEEDBACK_EMAIL_ALREADY_SENT: 'По этому заказу запрос отзыва уже отправили.',
+                FEEDBACK_EMAIL_NOT_DUE: 'Запрос отзыва станет доступен через семь дней после выдачи заказа.',
                 403: 'Для отправки письма нужны права администратора.',
                 429: 'Достигнут лимит отправки. Попробуйте позже.'
             }[error.message] ?? 'Не удалось подтвердить отправку письма.';
         } finally {
-            emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = false;
+            emailSubmit.disabled = emailCancel.disabled = emailText.readOnly = emailSubject.readOnly = false;
             emailSubmit.textContent = 'Отправить письмо';
         }
     });
@@ -274,6 +329,10 @@
             schedule.textContent = [schedule.textContent, 'Курьер сообщил о вручении'].filter(Boolean).join(' · ');
             schedule.hidden = false;
         }
+        if (order.feedbackEmailDue && filter !== 'feedback') {
+            schedule.textContent = [schedule.textContent, 'Пора запросить отзыв'].filter(Boolean).join(' · ');
+            schedule.hidden = false;
+        }
         const entry = { order, row };
         button.addEventListener('click', () => {
             showOrder(entry, true);
@@ -311,18 +370,33 @@
             'Среди загруженных заказов совпадений нет.';
     }
 
+    function showFeedbackStatus(article, order) {
+        article.querySelector('[data-order-feedback-email]').hidden = !order.feedbackEmailDue;
+        const sent = article.querySelector('[data-order-feedback-sent]');
+        sent.hidden = !order.feedbackEmailSentAt;
+        if (order.feedbackEmailSentAt) {
+            sent.textContent = 'Запрос отзыва отправлен · ' + createdAt.format(new Date(order.feedbackEmailSentAt));
+        }
+    }
+
     async function refreshAttention(fetchApi = api) {
         const count = document.getElementById('dashboard-belgrade-orders-count');
+        const note = document.getElementById('dashboard-belgrade-orders-note');
         const badge = document.getElementById('belgrade-orders-badge');
         if (!count || !badge || !fetchApi) return;
         try {
             const data = await fetchApi(endpoint + '/attention');
             if (!Number.isInteger(data?.pending)) return;
-            count.textContent = money.format(data.pending);
-            badge.textContent = money.format(data.pending);
-            badge.style.display = data.pending > 0 ? 'inline' : 'none';
-            pendingCount.textContent = badge.textContent;
+            const feedback = data.feedback ?? 0;
+            const total = data.pending + feedback;
+            count.textContent = badge.textContent = money.format(total);
+            note.textContent = feedback ? `На подтверждение — ${money.format(data.pending)} · Запросить отзыв — ${money.format(feedback)}` :
+                'Ожидают подтверждения';
+            badge.style.display = total > 0 ? 'inline' : 'none';
+            pendingCount.textContent = money.format(data.pending);
             pendingCount.hidden = data.pending === 0;
+            feedbackCount.textContent = money.format(feedback);
+            feedbackCount.hidden = feedback === 0;
         } catch {
             count.textContent = '—';
         }
@@ -460,6 +534,8 @@
         const email = article.querySelector('[data-order-email]');
         email.disabled = !order.email;
         email.addEventListener('click', () => openOrderEmail(order, article.querySelector('[data-order-email-status]')));
+        article.querySelector('[data-order-feedback-email]').addEventListener('click', () => openOrderEmail(order, null, true));
+        showFeedbackStatus(article, order);
         article.querySelector('[data-order-contact-email]').textContent = order.email;
         const preferredContact = contactChannels[order.contactChannel];
         if (preferredContact) {
@@ -1198,7 +1274,8 @@
         const version = ++loadVersion;
         const query = new URLSearchParams();
         const status = filter === 'closed' ? archiveFilter.value : filter;
-        if (status) query.set('status', status);
+        if (filter === 'feedback') query.set('feedbackDue', 'true');
+        else if (status) query.set('status', status);
         if (append && next) query.set('before', next);
         if (orderNumber) query.set('order', orderNumber);
         all.hidden = !orderNumber;
@@ -1222,7 +1299,8 @@
                 queue.dataset.orderScreen = 'list';
                 back.hidden = true;
             }
-            message.textContent = notice || (entries.length ? '' : 'Заказов пока нет.');
+            message.textContent = notice || (entries.length ? '' :
+                filter === 'feedback' ? 'Пока нет заказов, по которым пора запросить отзыв.' : 'Заказов пока нет.');
             if (notice && orderNumber && selected) {
                 detail.querySelector('[data-order-title]').focus({ preventScroll: true });
             } else if (focusInDetail && !append) {

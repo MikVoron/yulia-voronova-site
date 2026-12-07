@@ -162,6 +162,52 @@ it('rejects empty messages and ambiguous addresses and reports SMTP failures', a
   expect(response.json()).toEqual({ error: 'ORDER_EMAIL_SEND_FAILED' });
 });
 
+it('reminds admins seven days after handover and only clears a reminder after manual email succeeds', async () => {
+  const pickup = await order({ status: 'completed', fulfillment: 'pickup', locale: 'en' });
+  const recent = await order({ status: 'completed', fulfillment: 'pickup' });
+  const delivery = await order({ status: 'completed' });
+  const pending = await order({ status: 'pending_confirmation' });
+  await query(`INSERT INTO belgrade_shop_order_events (order_id, order_version, actor_id, status, created_at)
+    VALUES ($1,1,$4,'completed',now()-interval '168 hours'), ($2,1,$4,'completed',now()-interval '167 hours'),
+      ($3,1,$4,'completed',now()-interval '1 hour')`, [pickup.id, recent.id, delivery.id, admin.id]);
+  await query(`INSERT INTO belgrade_shop_couriers (order_id, invite_digest, invite_expires_at, handover_reported_at)
+    VALUES ($1,'used-invite',now()-interval '8 days',now()-interval '8 days')`, [delivery.id]);
+
+  const get = url => app.inject({ url, headers: adminHeaders });
+  const due = async () => (await get(ordersPath + '?feedbackDue=true')).json().orders.map(order => order.orderNumber);
+  expect((await get(ordersPath + '/attention')).json()).toEqual({ pending: 1, feedback: 2 });
+  expect(await due()).toEqual([delivery.id, pickup.id].map(String));
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+
+  const submit = (id, headers = adminHeaders, subject = '  What did you think?  ') => app.inject({
+    method: 'POST', url: ordersPath + '/' + id + '/feedback-email', headers,
+    payload: { subject, text: '  Edited draft\nThank you!  ', email: 'different@example.com' }
+  });
+  expect((await submit(pickup.id, {})).statusCode).toBe(401);
+  expect((await submit(pickup.id, adminHeaders, 'Wrong\nSubject')).statusCode).toBe(400);
+  for (const id of [recent.id, pending.id]) {
+    expect((await submit(id)).json()).toEqual({ error: 'FEEDBACK_EMAIL_NOT_DUE' });
+  }
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+
+  sendOrderMessage.mockRejectedValueOnce(new Error('SMTP failure'));
+  expect((await submit(pickup.id)).statusCode).toBe(502);
+  expect(await due()).toContain(String(pickup.id));
+  const result = await submit(pickup.id);
+  expect(result.statusCode).toBe(200);
+  expect(result.json()).toMatchObject({ email: pickup.email, feedbackEmailSentAt: expect.any(String) });
+  expect(sendOrderMessage).toHaveBeenLastCalledWith(pickup.email, {
+    reference: pickup.public_code, locale: 'en', subject: 'What did you think?', text: 'Edited draft\nThank you!'
+  });
+  expect(await due()).toEqual([String(delivery.id)]);
+  expect((await get(ordersPath + '/attention')).json()).toEqual({ pending: 1, feedback: 1 });
+  expect((await get(ordersPath + '?order=' + pickup.id)).json().orders[0]).toMatchObject({
+    feedbackEmailDue: false, feedbackEmailSentAt: result.json().feedbackEmailSentAt, version: pickup.version
+  });
+  expect((await submit(pickup.id)).json()).toEqual({ error: 'FEEDBACK_EMAIL_ALREADY_SENT' });
+  expect(sendOrderMessage).toHaveBeenCalledTimes(2);
+});
+
 it('deletes the selected order and its dependents only after an authorized, current request', async () => {
   const guest = await order();
   const other = await order();

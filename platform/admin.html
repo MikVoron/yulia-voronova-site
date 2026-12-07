@@ -2096,6 +2096,7 @@
                         <div class="belgrade-order-filters" role="group" aria-label="Статус заказа">
                             <button type="button" class="adm-btn" data-order-filter="pending_confirmation" aria-pressed="false">На подтверждение <span data-order-attention hidden></span></button>
                             <button type="button" class="adm-btn" data-order-filter="confirmed" aria-pressed="false">К выдаче</button>
+                            <button type="button" class="adm-btn" data-order-filter="feedback" aria-pressed="false">Запросить отзыв <span data-order-feedback-count hidden></span></button>
                             <button type="button" class="adm-btn" data-order-filter="closed" aria-pressed="false">Закрытые</button>
                             <button type="button" class="adm-btn" data-order-filter="" aria-pressed="true">Все</button>
                         </div>
@@ -2157,10 +2158,12 @@
                     <a class="adm-btn" data-order-telegram target="_blank" rel="noopener noreferrer" hidden>Telegram</a>
                     <a class="adm-btn" data-order-phone>Позвонить</a>
                     <button class="adm-btn" type="button" data-order-email aria-haspopup="dialog">Написать на email</button>
+                    <button class="adm-btn" type="button" data-order-feedback-email aria-haspopup="dialog" hidden>Спросить, как понравилось</button>
                     <span class="belgrade-order-meta" data-order-contact-channel hidden></span>
                     <span class="belgrade-order-meta" data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
                 </div>
                 <p class="belgrade-order-meta" data-order-email-status role="status"></p>
+                <p class="belgrade-order-meta" data-order-feedback-sent hidden></p>
                 <details class="belgrade-order-contact-details">
                     <summary>Телефон и email</summary>
                     <p data-order-contact-phone></p>
@@ -2278,7 +2281,7 @@
                 </div>
                 <button class="adm-dashboard-task" type="button" data-admin-action="dashboard-tab" data-admin-tab="belgrade-orders">
                     <span class="adm-dashboard-task-icon" aria-hidden="true">●</span>
-                    <span><span class="adm-dashboard-task-name">Заказы кухни</span><span class="adm-dashboard-task-note">Ожидают подтверждения</span></span>
+                    <span><span class="adm-dashboard-task-name">Заказы кухни</span><span class="adm-dashboard-task-note" id="dashboard-belgrade-orders-note">Ожидают подтверждения</span></span>
                     <span class="adm-dashboard-task-count" id="dashboard-belgrade-orders-count">—</span><span class="adm-dashboard-task-arrow">→</span>
                 </button>
                 <button class="adm-dashboard-task" type="button" data-admin-action="dashboard-tab" data-admin-tab="payments">
@@ -2903,8 +2906,12 @@
 
 <dialog class="adm-modal" id="belgrade-order-email-dialog" aria-labelledby="belgrade-order-email-title">
     <form>
-        <h2 class="adm-modal-title" id="belgrade-order-email-title">Письмо по заказу <span data-email-order></span></h2>
+        <h2 class="adm-modal-title" id="belgrade-order-email-title"><span data-email-purpose>Письмо по заказу</span> <span data-email-order></span></h2>
         <p class="adm-modal-field belgrade-order-meta">Кому <strong data-email-recipient></strong></p>
+        <div class="adm-modal-field" data-email-subject-field hidden>
+            <label class="adm-modal-label" for="belgrade-order-email-subject">Тема письма</label>
+            <input class="adm-modal-input" id="belgrade-order-email-subject" type="text" maxlength="160" required disabled>
+        </div>
         <div class="adm-modal-field">
             <label class="adm-modal-label" for="belgrade-order-email-text">Текст письма от Кухни</label>
             <textarea class="adm-modal-input" id="belgrade-order-email-text" rows="7" maxlength="6000" required autofocus></textarea>
@@ -2995,7 +3002,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261206-shared-scheduling"></script>
+<script src="admin-belgrade.js?v=20261207-feedback-email"></script>
 <script src="admin.js?v=20261206-delivery-schedule"></script>
 </body>
 </html>

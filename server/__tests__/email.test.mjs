@@ -82,6 +82,18 @@ describe('email template escaping', () => {
     expect(message.html).toContain('>Otvori prodavnicu</a>');
   });
 
+  it('uses the edited subject and the Kitchen reply address for a feedback email', async () => {
+    await email.sendBelgradeOrderMessage('buyer@example.test', {
+      reference: 'BG-TEST', locale: 'en', subject: 'How were the <cutlets>?', text: 'Hi!\nAny suggestions?'
+    });
+    const message = sendMail.mock.lastCall[0];
+    expect(message.subject).toBe('How were the <cutlets>?');
+    expect(message.replyTo).toBe('hello@voronova.online');
+    expect(message.html).toContain('How were the &lt;cutlets&gt;?');
+    expect(message.html).toContain('Order #BG-TEST');
+    expect(message.html).toContain('Hi!<br>Any suggestions?');
+  });
+
   it('puts the proposed date and time before the confirmation button and links both support chats', async () => {
     vi.stubEnv('BELGRADE_WHATSAPP_PHONE', '+381 63 1234567');
     vi.stubEnv('BELGRADE_VIBER_CHAT_URL', 'https://viber.me/381631234567');
