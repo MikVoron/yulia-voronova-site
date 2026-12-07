@@ -2244,9 +2244,10 @@
                         <button class="adm-btn" type="submit" value="confirm">Подтвердить вручную</button>
                         <button class="adm-btn" type="submit" value="waive_delivery" formnovalidate hidden>Сделать доставку бесплатной</button>
                         <button class="adm-btn" type="submit" value="restore_delivery" formnovalidate hidden>Вернуть обычный тариф</button>
+                        <button class="adm-btn" type="submit" value="undo_dispatch" formnovalidate hidden>Снять отметку о передаче</button>
                         <button class="adm-btn adm-btn-reject" type="submit" value="cancel" formnovalidate>Отменить</button>
                     </div>
-                    <button class="adm-btn belgrade-order-primary" type="submit" value="complete" formnovalidate>Отметить выданным</button>
+                    <button class="adm-btn belgrade-order-primary" type="submit" value="complete" data-order-next-step formnovalidate>Отметить выданным</button>
                     <p data-order-action-status role="status"></p>
                 </form>
                 <div class="belgrade-order-block">
@@ -3001,7 +3002,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261207-orders-list"></script>
+<script src="admin-belgrade.js?v=20261207-delivery-dispatch"></script>
 <script src="admin.js?v=20261206-delivery-schedule"></script>
 </body>
 </html>

@@ -33,6 +33,7 @@ const productEdit = objectSchema({
 const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", created_at AS "createdAt",
   updated_at AS "updatedAt", status, version, locale, customer_name AS "customerName", email, phone,
   fulfillment, delivery_address AS "address", subtotal_rsd AS "subtotalRsd",
+  delivery_dispatched_at AS "deliveryDispatchedAt",
   delivery_fee_rsd AS "deliveryFeeRsd", fulfillment_date::text AS "fulfillmentDate",
   delivery_zone_name AS "deliveryZoneName", delivery_fee_source AS "deliveryFeeSource",
   goods_discount_rsd AS "goodsDiscountRsd", standard_delivery_fee_rsd AS "standardDeliveryFeeRsd",
@@ -113,6 +114,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
       o.fulfillment_date::text AS "fulfillmentDate", left(o.fulfillment_time::text, 5) AS "fulfillmentTime",
       left(o.fulfillment_time_end::text, 5) AS "fulfillmentTimeEnd", o.subtotal_rsd AS "subtotalRsd",
       o.delivery_fee_rsd AS "deliveryFeeRsd", c.handover_reported_at AS "courierReportedAt",
+      o.delivery_dispatched_at AS "deliveryDispatchedAt",
       COALESCE((SELECT jsonb_agg(jsonb_build_object('productId', l.product_id,
         'productNames', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
         FROM belgrade_shop_order_lines l WHERE l.order_id = o.id), '[]'::jsonb) AS items
@@ -402,7 +404,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         type: 'object', additionalProperties: false, required: ['action', 'version'],
         properties: {
           action: { enum: ['confirm', 'cancel', 'complete', 'offer_delivery', 'waive_delivery', 'restore_delivery', 'review_address',
-            'offer_dates', 'offer_schedule', 'accept_buyer_schedule', 'confirm_agreed_delivery'] },
+            'offer_dates', 'offer_schedule', 'accept_buyer_schedule', 'confirm_agreed_delivery', 'dispatch_delivery', 'undo_dispatch'] },
           version: { type: 'integer', minimum: 1 },
           deliveryFeeRsd: { type: 'integer', minimum: 0, maximum: 100000 },
           deliveryAgreed: { const: true },
@@ -449,6 +451,22 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         return { orderNumber: id, status: order.status, version: order.version };
       }
       if (order.version !== version) return await reject(409, 'ORDER_CHANGED');
+      if (action === 'dispatch_delivery' || action === 'undo_dispatch') {
+        if (order.status !== 'confirmed' || order.fulfillment !== 'delivery') return await reject(409, 'INVALID_STATUS');
+        const dispatch = action === 'dispatch_delivery';
+        if (Boolean(order.deliveryDispatchedAt) === dispatch) {
+          await client.query('COMMIT');
+          return { orderNumber: id, status: order.status, version: order.version, deliveryDispatchedAt: order.deliveryDispatchedAt };
+        }
+        const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders o
+          SET delivery_dispatched_at = CASE WHEN $2 THEN now() END, version = version + 1, updated_at = now()
+          WHERE o.id = $1 AND NOT EXISTS (SELECT 1 FROM belgrade_shop_couriers c
+            WHERE c.order_id = o.id AND c.handover_reported_at IS NOT NULL)
+          RETURNING version, delivery_dispatched_at AS "deliveryDispatchedAt"`, [id, dispatch]);
+        if (!updated) return await reject(409, 'INVALID_STATUS');
+        await client.query('COMMIT');
+        return { orderNumber: id, status: order.status, ...updated };
+      }
       if (action === 'offer_dates') {
         if (!order.deliveryDateRequired || order.offeredDeliveryDates.includes(order.deliveryDate)) {
           return await reject(409, 'DELIVERY_DATES_UNAVAILABLE');

@@ -281,6 +281,7 @@
     });
 
     function statusLabel(order, compact = false) {
+        if (order.status === 'confirmed' && order.deliveryDispatchedAt) return 'Передан в доставку';
         if (order.status !== 'pending_confirmation') return statuses[order.status];
         const scheduleStatus = {
             pending: ['Ждём ответ', 'Ожидаем ответа покупателя'],
@@ -728,7 +729,16 @@
             deliveryOfferRsd.closest('label').hidden = deliveryOfferRsd.disabled = false;
             form.querySelector('[value="offer_delivery"]').hidden = false;
         }
-        form.querySelector('[value="complete"]').hidden = order.status !== 'confirmed';
+        const nextStep = form.querySelector('[data-order-next-step]');
+        nextStep.hidden = order.status !== 'confirmed';
+        if (order.status === 'confirmed' && delivery && !order.courierReportedAt) {
+            if (order.deliveryDispatchedAt) {
+                form.querySelector('[value="undo_dispatch"]').hidden = false;
+            } else {
+                nextStep.value = 'dispatch_delivery';
+                nextStep.textContent = 'Передать в доставку';
+            }
+        }
         const offerButton = form.querySelector('[value="offer_schedule"]');
         const acceptBuyer = form.querySelector('[value="accept_buyer_schedule"]');
         const dateActions = form.querySelector('[data-order-date-actions]');
@@ -987,7 +997,9 @@
                     renderScheduleOffer(article, order.scheduleOffer);
                 }
                 if (action === 'accept_buyer_schedule') acceptBuyer.hidden = true;
-                const notice = offerDates ? 'Даты сохранены.' :
+                const notice = action === 'dispatch_delivery' ? 'Заказ передан в доставку.' :
+                    action === 'undo_dispatch' ? 'Отметка о передаче снята.' :
+                    offerDates ? 'Даты сохранены.' :
                     action === 'offer_schedule' ? 'Интервал сохранён. Уведомление поставлено в очередь.' :
                     action === 'accept_buyer_schedule' ? 'Время покупателя согласовано. Заказ подтверждён.' :
                     action === 'confirm_agreed_delivery' ? 'Дата и время доставки сохранены. Заказ подтверждён.' :
@@ -1398,7 +1410,7 @@
             const status = find('status');
             status.dataset.orderState = order.status;
             status.textContent = order.status === 'completed' ? 'Доставлен' :
-                order.courierReportedAt ? 'Курьер сообщил о вручении' : 'Подтверждён';
+                order.courierReportedAt ? 'Курьер сообщил о вручении' : statusLabel(order);
             const link = find('order-link');
             link.href = '?tab=belgrade-orders&order=' + encodeURIComponent(order.orderNumber);
             link.textContent = 'Заказ №' + (order.publicCode ?? order.orderNumber);

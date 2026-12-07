@@ -80,6 +80,37 @@ function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
 
+it('shows dispatch in the admin and private receipt without queuing a notification', async () => {
+  const delivery = await order();
+  const pickup = await order({ fulfillment: 'pickup' });
+  const pending = await order({ status: 'pending_confirmation' });
+  const change = (row, action, version = row.version, headers = adminHeaders) => app.inject({ method: 'PUT',
+    url: ordersPath + '/' + row.id, headers, payload: { action, version } });
+  const receipt = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status',
+    payload: { token: delivery.tracking_token } });
+  expect((await receipt()).json()).toMatchObject({ status: 'confirmed', inDelivery: false });
+  expect((await change(delivery, 'dispatch_delivery', delivery.version, {})).statusCode).toBe(401);
+  expect((await change(pickup, 'dispatch_delivery')).statusCode).toBe(409);
+  expect((await change(pending, 'dispatch_delivery')).statusCode).toBe(409);
+
+  const dispatched = await change(delivery, 'dispatch_delivery');
+  expect(dispatched.statusCode).toBe(200);
+  const { version, deliveryDispatchedAt } = dispatched.json();
+  expect(version).toBe(delivery.version + 1);
+  expect(deliveryDispatchedAt).toEqual(expect.any(String));
+  const list = await app.inject({ method: 'GET', url: ordersPath + '?order=' + delivery.id, headers: adminHeaders });
+  expect(list.json().orders[0]).toMatchObject({ status: 'confirmed', deliveryDispatchedAt });
+  expect((await receipt()).json()).toMatchObject({ status: 'confirmed', inDelivery: true });
+  expect((await change(delivery, 'dispatch_delivery', version)).json()).toMatchObject({ version, deliveryDispatchedAt });
+  expect((await change(delivery, 'undo_dispatch')).json()).toEqual({ error: 'ORDER_CHANGED' });
+  expect((await change(delivery, 'undo_dispatch', version)).json()).toMatchObject({ deliveryDispatchedAt: null });
+  expect((await receipt()).json()).toMatchObject({ status: 'confirmed', inDelivery: false });
+  const { rows } = await query('SELECT 1 FROM belgrade_shop_notifications WHERE order_id = $1', [delivery.id]);
+  expect(rows).toEqual([]);
+  expect(send).not.toHaveBeenCalled();
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+});
+
 it('lists only agreed deliveries by Belgrade date and time, with historical days available to admins', async () => {
   const { rows: [{ today }] } = await query("SELECT (now() AT TIME ZONE 'Europe/Belgrade')::date::text AS today");
   const past = '2000-01-01';

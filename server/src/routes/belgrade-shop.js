@@ -164,6 +164,7 @@ async function belgradeShopRoutes(fastify, options) {
     reply.header('Cache-Control', 'private, no-store');
     const { rows: [order] } = await db.query(`SELECT o.id, o.request_id, o.public_code, o.locale, o.status,
       o.fulfillment, o.subtotal_rsd, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
+      o.status = 'confirmed' AND o.fulfillment = 'delivery' AND o.delivery_dispatched_at IS NOT NULL AS in_delivery,
       o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
       o.delivery_preference, (${deliveryPreferenceAvailable}) AS can_choose_delivery_preference,
@@ -205,6 +206,7 @@ async function belgradeShopRoutes(fastify, options) {
     const deliveryFeeRsd = order.schedule_offer?.deliveryFeeRsd ??
       (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
     return { orderNumber: order.public_code, locale: order.locale, status: order.status, canCancel: order.can_cancel,
+      inDelivery: order.in_delivery,
       items: trackingItems(order.items ?? [], order.locale),
       fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
       deliveryFeeRsd, scheduleOffer: order.schedule_offer, buyerSchedule: order.buyer_schedule, waitingForNewTime: order.waiting_for_new_time,

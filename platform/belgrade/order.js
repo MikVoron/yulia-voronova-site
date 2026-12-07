@@ -11,7 +11,7 @@
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
       items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
-      completed: 'Выдан', cancelled: 'Отменён', pending: 'Уточняется',
+      inDelivery: 'Передан в доставку', completed: 'Выдан', cancelled: 'Отменён', pending: 'Уточняется',
       deliveryOffer: 'Время и дата доставки', pickupOffer: 'Время и дата самовывоза',
       accept: 'Подтвердить', decline: 'Предложить другое время', accepted: 'Время согласовано, заказ подтверждён.',
       counterHint: 'Укажите удобное время по Белграду.', date: 'Дата', start: 'Время с', end: 'До (необязательно)',
@@ -47,7 +47,7 @@
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
       items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
-      completed: 'Uručena', cancelled: 'Otkazana', pending: 'Biće potvrđeno',
+      inDelivery: 'Predata kuriru', completed: 'Uručena', cancelled: 'Otkazana', pending: 'Biće potvrđeno',
       deliveryOffer: 'Datum i vreme dostave', pickupOffer: 'Datum i vreme preuzimanja',
       accept: 'Potvrdi', decline: 'Predloži drugi termin', accepted: 'Termin je potvrđen.',
       counterHint: 'Unesite termin po beogradskom vremenu.', date: 'Datum', start: 'Vreme od', end: 'Do (opciono)',
@@ -82,7 +82,7 @@
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
       items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',
-      completed: 'Handed over', cancelled: 'Cancelled', pending: 'To be confirmed',
+      inDelivery: 'Out for delivery', completed: 'Handed over', cancelled: 'Cancelled', pending: 'To be confirmed',
       deliveryOffer: 'Delivery date and time', pickupOffer: 'Pickup date and time',
       accept: 'Confirm', decline: 'Suggest another time', accepted: 'Your time is confirmed.',
       counterHint: 'Enter a time that suits you in Belgrade time.', date: 'Date', start: 'Start time', end: 'End time (optional)',
@@ -227,7 +227,8 @@
     retry.textContent = text.retry;
     const reference = text.reference + data.orderNumber;
     select('#order-reference').textContent = reference;
-    select('[data-status]').textContent = text[data.buyerSchedule ? 'awaitingKitchen' : data.waitingForNewTime ? 'waitingForNewTime' : data.status];
+    const status = data.status === 'confirmed' && data.inDelivery ? 'inDelivery' : data.status;
+    select('[data-status]').textContent = text[data.buyerSchedule ? 'awaitingKitchen' : data.waitingForNewTime ? 'waitingForNewTime' : status];
     cancelTrigger.hidden = !data.canCancel;
     if (!data.canCancel && cancellation.open) cancellation.close();
     select('[data-fulfillment]').textContent = text[data.fulfillment];
