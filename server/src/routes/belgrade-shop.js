@@ -8,7 +8,9 @@ const { respondToSchedule, scheduleDateField, scheduleTimeField, deliveryHours, 
   deliveryPreferenceAvailable, saveDeliveryPreference, openDeliveryDates, openEmailAvailability, saveDeliveryDate, validDate,
   timeWindowMinutes, deliveryPreferenceWindow } = require('../belgrade-schedule');
 const { trackingTokenSchema, trackingPath, contactLinks, trackingItems } = require('../belgrade-order-tracking');
-const { buyerCanCancel, releaseStock } = require('../belgrade-order-management');
+const { buyerCanCancel, releaseStock, validOrderEmail } = require('../belgrade-order-management');
+const { checkOrderSubmission } = require('../belgrade-order-protection');
+const { sendBelgradeOrderVerification } = require('../email');
 
 const freeDeliveryAtRsd = 5000;
 const addressFields = {
@@ -49,6 +51,7 @@ const orderSchema = {
       properties: { ...addressFields, apartment: apartmentField, entrance: { type: 'string', maxLength: 32 },
         floor: { type: 'string', maxLength: 16 }, comment: detailsField } },
     deliveryQuoteKey: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    verificationCode: { type: 'string', pattern: '^[0-9]{6}$' },
     contactConsent: { const: true }
   }
 };
@@ -73,7 +76,7 @@ function normalizeOrder(body) {
     .map(({ id, quantity }) => ({ id, quantity }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+  if (!name || !validOrderEmail(email) ||
       !/^\+?\d{7,15}$/.test(phone) || (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
       /[\p{Cc}\p{Zl}\p{Zp}]/u.test(contactHandle) ||
       (fulfillment === 'delivery' && !address) ||
@@ -84,6 +87,14 @@ function normalizeOrder(body) {
     ...(contactChannel !== 'phone' && { contactChannel }),
     ...(contactHandle && { contactHandle }),
     ...(deliveryAddress && { deliveryAddress, deliveryQuoteKey: body.deliveryQuoteKey }) };
+}
+
+async function lockAndFindOrder(client, requestId) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
+  const { rows: [existing] } = await client.query(`SELECT id, public_code, request_hash, fulfillment, status,
+    subtotal_rsd, delivery_fee_rsd, created_at, goods_discount_rsd, telegram_chat_id, telegram_linked_at,
+    tracking_token, contact_channel FROM belgrade_shop_orders WHERE request_id=$1`, [requestId]);
+  return existing;
 }
 
 function receipt(order, requestId, config) {
@@ -116,7 +127,35 @@ async function belgradeShopRoutes(fastify, options) {
   const config = options.telegramConfig ?? telegramConfig();
   const contacts = options.contactLinks ?? contactLinks();
   const contactChannels = [...Object.keys(contacts), ...(config.buyerEnabled ? ['telegram'] : [])];
+  const sendVerification = options.sendOrderVerification ?? sendBelgradeOrderVerification;
   registerTelegramWebhook(fastify, { db, config });
+
+  async function admitOrder(request, order, requestId) {
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = await lockAndFindOrder(client, requestId);
+      let rejection;
+      if (!existing) {
+        if (order.contactChannel && !contactChannels.includes(order.contactChannel)) {
+          rejection = { status: 400, error: 'CONTACT_CHANNEL_UNAVAILABLE' };
+        } else {
+          const { rows: [state] } = await client.query('SELECT ordering_open FROM belgrade_ordering_status WHERE id FOR SHARE');
+          rejection = state?.ordering_open === true
+            ? await checkOrderSubmission(client, { secret: process.env.JWT_SECRET, requestId, ip: request.ip,
+              email: order.email, verificationCode: request.body.verificationCode })
+            : { status: 503, error: 'ORDERING_CLOSED' };
+        }
+      }
+      await client.query('COMMIT');
+      return { existing, rejection };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
 
   async function calculateDelivery(database, address, subtotal, reserve = false) {
     const { settings, zones } = await readConfig(database);
@@ -369,27 +408,33 @@ async function belgradeShopRoutes(fastify, options) {
     if (!order) return reply.code(400).send({ error: 'INVALID_ORDER' });
     const requestId = request.body.requestId.toLowerCase();
     const requestHash = createHash('sha256').update(JSON.stringify(order)).digest('hex');
+    const existingReceipt = existing => existing.request_hash === requestHash ? receipt(existing, requestId, config)
+      : reply.code(409).send({ error: 'REQUEST_ALREADY_USED' });
+    const admission = await admitOrder(request, order, requestId);
+    if (admission.existing) return existingReceipt(admission.existing);
+    if (admission.rejection) {
+      const { status, error, code } = admission.rejection;
+      if (code) {
+        try {
+          await sendVerification(order.email, { locale: order.locale, code });
+        } catch {
+          request.log.warn('Kitchen order verification email failed');
+          await db.query('UPDATE belgrade_order_submissions SET email_failed=true WHERE request_id=$1', [requestId]);
+          return reply.code(503).send({ error: 'ORDER_VERIFICATION_UNAVAILABLE' });
+        }
+      }
+      if (status === 429) reply.header('Retry-After', '600');
+      return reply.code(status).send({ error });
+    }
+
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      // Serialize retries before looking up the order, including concurrent requests.
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
-      const existing = await client.query(
-        `SELECT id, public_code, request_hash, fulfillment, status, subtotal_rsd, delivery_fee_rsd, created_at,
-          goods_discount_rsd, telegram_chat_id, telegram_linked_at, tracking_token, contact_channel
-          FROM belgrade_shop_orders WHERE request_id = $1`,
-        [requestId]
-      );
-      if (existing.rows.length) {
+      // Another submission could have finished while this one was being admitted.
+      const existing = await lockAndFindOrder(client, requestId);
+      if (existing) {
         await client.query('COMMIT');
-        if (existing.rows[0].request_hash !== requestHash) {
-          return reply.code(409).send({ error: 'REQUEST_ALREADY_USED' });
-        }
-        return receipt(existing.rows[0], requestId, config);
-      }
-      if (order.contactChannel && !contactChannels.includes(order.contactChannel)) {
-        await client.query('ROLLBACK');
-        return reply.code(400).send({ error: 'CONTACT_CHANNEL_UNAVAILABLE' });
+        return existingReceipt(existing);
       }
 
       // Resolve the route before locking products. The expected subtotal is verified below.
@@ -404,8 +449,8 @@ async function belgradeShopRoutes(fastify, options) {
       }
       const ids = order.items.map(item => item.id);
       const { rows } = await client.query(
-        `SELECT id, unit_price_rsd, orderable, stock_packs, pickup_allowed, delivery_allowed, details
-          FROM belgrade_shop_products WHERE published AND id = ANY($1::text[]) ORDER BY id FOR UPDATE`,
+        `SELECT id, unit_price_rsd, orderable, pickup_allowed, delivery_allowed, details
+          FROM belgrade_shop_products WHERE published AND id = ANY($1::text[]) ORDER BY id FOR SHARE`,
         [ids]
       );
       if (rows.length !== ids.length || rows.some(product => !product.orderable)) {
@@ -447,8 +492,9 @@ async function belgradeShopRoutes(fastify, options) {
         const result = await client.query(
           `INSERT INTO belgrade_shop_orders
             (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
-              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle, delivery_email_availability)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+              subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle, delivery_email_availability,
+              reserve_on_confirmation)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true)
            ON CONFLICT (public_code) DO NOTHING
            RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd,
              goods_discount_rsd, created_at, tracking_token, contact_channel`,
@@ -469,16 +515,12 @@ async function belgradeShopRoutes(fastify, options) {
       }
       for (const item of order.items) {
         const product = catalogue.get(item.id);
-        const reserved = Math.min(product.stock_packs, item.quantity);
         await client.query(
           `INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs, product_names)
-            VALUES ($1,$2,$3,$4,$5,$6)`,
-          [saved.id, item.id, item.quantity, product.unit_price_rsd, reserved,
+            VALUES ($1,$2,$3,$4,0,$5)`,
+          [saved.id, item.id, item.quantity, product.unit_price_rsd,
             product.details ? Object.fromEntries(Object.entries(product.details.texts).map(([locale, text]) => [locale, text.name])) : null]
         );
-        if (reserved > 0) {
-          await client.query('UPDATE belgrade_shop_products SET stock_packs = stock_packs - $1 WHERE id = $2', [reserved, item.id]);
-        }
       }
       await enqueue(client, saved.id, ['email', 'admin_telegram']);
       await client.query('COMMIT');

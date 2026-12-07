@@ -133,9 +133,15 @@
       "checkoutPriceChanged": "Цена изменилась. Проверьте новую сумму перед отправкой.",
       "checkoutUnavailable": "Один из товаров недоступен. Проверьте корзину.",
       "checkoutFailed": "Не удалось подтвердить отправку. Повторите попытку с теми же данными.",
+      "checkoutVerificationCode": "Код из письма",
+      "checkoutVerificationRequired": "Введите код, который мы отправили на ваш email, и отправьте заказ ещё раз.",
+      "checkoutVerificationInvalid": "Код не подошёл. Проверьте письмо и попробуйте ещё раз.",
+      "checkoutVerificationExpired": "Срок действия кода истёк. Отправьте заказ ещё раз.",
+      "checkoutVerificationUnavailable": "Не удалось отправить код на email. Попробуйте через 10 минут.",
+      "checkoutRateLimit": "Слишком много попыток оформления. Попробуйте немного позже.",
       "checkoutSavedTitle": "Заказ получен",
       "checkoutOrderNumber": "Ваш заказ № {number}",
-      "checkoutSaved": "Ваш заказ ожидает подтверждения.",
+      "checkoutSaved": "Заказ ожидает подтверждения. Кухня уточнит наличие при подтверждении.",
       "checkoutTelegram": "Уведомления в Telegram",
       "checkoutFollowTelegram": "Следить за заказом в Telegram",
       "checkoutFollowTelegramMobile": "Следить за заказом",
@@ -317,9 +323,15 @@
       "checkoutPriceChanged": "Cena se promenila. Proverite novi iznos pre slanja.",
       "checkoutUnavailable": "Neki proizvod nije dostupan. Proverite korpu.",
       "checkoutFailed": "Slanje nije potvrđeno. Pokušajte ponovo sa istim podacima.",
+      "checkoutVerificationCode": "Kod iz imejla",
+      "checkoutVerificationRequired": "Unesite kod koji smo vam poslali imejlom i ponovo pošaljite porudžbinu.",
+      "checkoutVerificationInvalid": "Kod nije ispravan. Proverite imejl i pokušajte ponovo.",
+      "checkoutVerificationExpired": "Kod je istekao. Ponovo pošaljite porudžbinu.",
+      "checkoutVerificationUnavailable": "Slanje koda nije uspelo. Pokušajte ponovo za 10 minuta.",
+      "checkoutRateLimit": "Previše pokušaja slanja porudžbine. Pokušajte ponovo malo kasnije.",
       "checkoutSavedTitle": "Porudžbina je primljena",
       "checkoutOrderNumber": "Vaša porudžbina br. {number}",
-      "checkoutSaved": "Vaša porudžbina čeka potvrdu.",
+      "checkoutSaved": "Porudžbina čeka potvrdu. Kuhinja će pri potvrdi proveriti stanje zaliha.",
       "checkoutTelegram": "Obaveštenja na Telegramu",
       "checkoutFollowTelegram": "Prati porudžbinu na Telegramu",
       "checkoutFollowTelegramMobile": "Prati porudžbinu",
@@ -495,9 +507,15 @@
       "checkoutPriceChanged": "A price changed. Check the new amount before submitting.",
       "checkoutUnavailable": "An item is unavailable. Check your cart.",
       "checkoutFailed": "Submission could not be confirmed. Please retry with the same details.",
+      "checkoutVerificationCode": "Code from your email",
+      "checkoutVerificationRequired": "Enter the code we emailed you and submit your order again.",
+      "checkoutVerificationInvalid": "That code didn't match. Check your email and try again.",
+      "checkoutVerificationExpired": "The code has expired. Submit your order again.",
+      "checkoutVerificationUnavailable": "We couldn't email you a code. Try again in 10 minutes.",
+      "checkoutRateLimit": "Too many order attempts. Please try again shortly.",
       "checkoutSavedTitle": "Order received",
       "checkoutOrderNumber": "Your order #{number}",
-      "checkoutSaved": "Your order is awaiting confirmation.",
+      "checkoutSaved": "Your order is awaiting confirmation. The kitchen will check availability when confirming it.",
       "checkoutTelegram": "Telegram updates",
       "checkoutFollowTelegram": "Track your order on Telegram",
       "checkoutFollowTelegramMobile": "Track your order",
@@ -739,7 +757,9 @@
     let submitting = false;
     let successfulOrder = null;
     let requestId = null;
+    let requestEmail = null;
     let lastPayload = null;
+    let verificationRequired = false;
     let errorLabel = null;
     const catalogue = new Map(cards.map(card => [card.dataset.productId, {
       card,
@@ -1196,6 +1216,9 @@
       back.disabled = submitting;
       next.hidden = step === 3;
       next.disabled = !canOrder || (step === 2 && useQuote && showDeliveryDetails && !quote?.key);
+      const verification = checkout.elements.verificationCode;
+      verification.disabled = !verificationRequired;
+      verification.closest('label').hidden = !verificationRequired;
       submit.hidden = step !== 3;
       submit.textContent = manualQuote ? text.quoteManualSubmit : text.checkoutSubmit;
       submit.disabled = !canOrder || (useQuote && !quote?.key);
@@ -1384,10 +1407,15 @@
         render();
         return;
       }
-      if (!requestId) {
+      const email = order.email.trim().toLowerCase();
+      const verification = checkout.elements.verificationCode;
+      if (requestEmail !== email) {
         requestId = crypto.randomUUID();
-        lastPayload = signature;
+        requestEmail = email;
+        verification.value = '';
+        verificationRequired = false;
       }
+      lastPayload = signature;
       submitting = true;
       const submittedQuoteInput = quoteInput;
       errorLabel = null;
@@ -1395,42 +1423,58 @@
       try {
         const response = await fetch(endpoint, {
           method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...order, requestId })
+          body: JSON.stringify({ ...order, requestId, ...(verificationRequired && verification.value && {
+            verificationCode: verification.value
+          }) })
         });
         const result = await response.json();
         if (response.ok) {
           successfulOrder = result;
           lastPayload = null;
-          requestId = null;
+          requestId = requestEmail = null;
+          verificationRequired = false;
           quantities.clear();
           checkout.reset();
           quoteApartment = '';
           saveCart();
           await refreshCatalogue();
           confirmation.focus();
+        } else if (response.status === 403 && ['ORDER_VERIFICATION_REQUIRED', 'ORDER_VERIFICATION_INVALID'].includes(result.error)) {
+          lastPayload = null;
+          verificationRequired = true;
+          verification.value = '';
+          errorLabel = result.error === 'ORDER_VERIFICATION_REQUIRED' ? 'checkoutVerificationRequired' : 'checkoutVerificationInvalid';
+        } else if (response.status === 403 && result.error === 'ORDER_VERIFICATION_EXPIRED') {
+          lastPayload = null;
+          verificationRequired = false;
+          verification.value = '';
+          errorLabel = 'checkoutVerificationExpired';
+        } else if (response.status === 429 || (response.status === 503 && result.error === 'ORDER_VERIFICATION_UNAVAILABLE')) {
+          if (['ORDER_RATE_LIMIT', 'ORDER_VERIFICATION_UNAVAILABLE'].includes(result.error)) lastPayload = null;
+          errorLabel = response.status === 429 ? 'checkoutRateLimit' : 'checkoutVerificationUnavailable';
         } else if (response.status === 503 && result.error === 'ORDERING_CLOSED') {
-          requestId = lastPayload = null;
+          lastPayload = null;
           errorLabel = 'closed';
           await refreshCatalogue();
         } else if (response.status === 409 && result.error === 'DELIVERY_QUOTE_CHANGED') {
-          requestId = lastPayload = null;
+          lastPayload = null;
           if (quoteInput === submittedQuoteInput) quote = result.quote;
           errorLabel = 'quoteChanged';
           if (quote?.kind === 'unavailable') showStep(2);
         } else if (response.status === 409 && result.error === 'DELIVERY_MODE_CHANGED') {
-          requestId = lastPayload = null;
+          lastPayload = null;
           errorLabel = 'quoteChanged';
           await refreshCatalogue();
         } else if (response.status === 409 && result.error === 'PRICE_CHANGED') {
-          requestId = lastPayload = null;
+          lastPayload = null;
           errorLabel = 'checkoutPriceChanged';
           await refreshCatalogue();
         } else if (response.status === 409 && ['PRODUCT_UNAVAILABLE', 'PRODUCT_FULFILLMENT_UNAVAILABLE'].includes(result.error)) {
-          requestId = lastPayload = null;
+          lastPayload = null;
           errorLabel = 'checkoutUnavailable';
           await refreshCatalogue();
         } else {
-          if (response.status === 400) requestId = lastPayload = null;
+          if (response.status === 400) lastPayload = null;
           errorLabel = response.status === 400 ? 'checkoutInvalid' : 'checkoutFailed';
         }
       } catch {
@@ -1438,6 +1482,7 @@
       } finally {
         submitting = false;
         render();
+        if (errorLabel === 'checkoutVerificationRequired' || errorLabel === 'checkoutVerificationInvalid') verification.focus();
       }
     });
 

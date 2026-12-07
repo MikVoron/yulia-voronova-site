@@ -166,12 +166,25 @@ function saveDeliveryPreference(db, { preference, date = null, offerVersion = nu
   });
 }
 
-async function productsAllowFulfillment(client, id, fulfillment) {
-  const { rows } = await client.query(`SELECT p.pickup_allowed, p.delivery_allowed
+async function checkOrderProducts(client, id, fulfillment, { reserveStock = false } = {}) {
+  const { rows } = await client.query(`SELECT p.id, p.pickup_allowed, p.delivery_allowed, p.stock_packs,
+    l.quantity, l.reserved_packs, o.reserve_on_confirmation
     FROM belgrade_shop_products p JOIN belgrade_shop_order_lines l ON l.product_id=p.id
-    WHERE l.order_id=$1 ORDER BY p.id FOR SHARE OF p`, [id]);
+    JOIN belgrade_shop_orders o ON o.id=l.order_id
+    WHERE l.order_id=$1 ORDER BY p.id FOR ${reserveStock ? 'UPDATE' : 'SHARE'} OF p`, [id]);
   const method = fulfillment === 'delivery' ? 'delivery_allowed' : 'pickup_allowed';
-  return rows.every(product => product[method]);
+  if (!rows.every(product => product[method])) return false;
+  if (reserveStock) {
+    for (const product of rows) {
+      if (!product.reserve_on_confirmation) continue;
+      const packs = Math.min(product.stock_packs, product.quantity - product.reserved_packs);
+      if (!packs) continue;
+      await client.query('UPDATE belgrade_shop_products SET stock_packs=stock_packs-$2 WHERE id=$1', [product.id, packs]);
+      await client.query(`UPDATE belgrade_shop_order_lines SET reserved_packs=reserved_packs+$3
+        WHERE order_id=$1 AND product_id=$2`, [id, product.id, packs]);
+    }
+  }
+  return true;
 }
 
 async function respondToSchedule(client, {
@@ -261,7 +274,7 @@ async function respondToSchedule(client, {
       return { outcome: 'outside_delivery_hours', locale, found: true };
     }
     if (offer.delivery_house_key) await lockAddress(client, { house: offer.delivery_house_key });
-    if (!await productsAllowFulfillment(client, id, offer.fulfillment)) return { outcome: 'unavailable', locale };
+    if (!await checkOrderProducts(client, id, offer.fulfillment, { reserveStock: true })) return { outcome: 'unavailable', locale };
     await client.query(`UPDATE belgrade_shop_orders
       SET status='confirmed', delivery_fee_rsd=$2, fulfillment_date=$3, fulfillment_time=$4,
         fulfillment_time_end=$5, delivery_agreed_at=CASE WHEN $6 THEN now() ELSE delivery_agreed_at END,
@@ -295,7 +308,7 @@ async function notifyAdmin(client, id, fee, date, start, end, event) {
   [id, fee, date, start, end, event]);
 }
 
-module.exports = { productsAllowFulfillment, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
+module.exports = { checkOrderProducts, respondToSchedule, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField,
   scheduleTimePattern, deliveryHours, withinDeliveryHours, deliveryPreferences, deliveryPreferenceAvailable, saveDeliveryPreference,
   deliveryDateRequired, deliveryDateOptions, openDeliveryDates, openEmailAvailability, enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate,
   deliveryPreferenceWindow, withinDeliveryPreference, timeWindowMinutes, deliveryDatesNotification, telegramDeliveryDatesNotification, twoHourEnd };

@@ -25,6 +25,7 @@ const config = { buyerEnabled: true, adminEnabled: true, adminChat: '-501',
   secret: 'local-test-webhook-secret-only-for-validation', username: 'TestKitchenBot' };
 const send = vi.fn(async () => ({ message_id: 100 }));
 const sendOrderMessage = vi.fn(async () => ({ messageId: '<test-order-message@example.com>' }));
+const sendOrderVerification = vi.fn(async () => {});
 const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
 const ordersPath = '/admin/shop/belgrade/orders';
 const deliverySchedulePath = '/admin/shop/belgrade/delivery-schedule';
@@ -48,14 +49,16 @@ beforeAll(async () => {
   registerTelegramWebhook(app, { db, config, send });
   await app.ready();
   buyerApp = Fastify();
-  await buyerApp.register(registerShop, { database: db, enabled: true, telegramConfig: config, contactLinks: contactLinks({}) });
+  await buyerApp.register(registerShop, { database: db, enabled: true, telegramConfig: config,
+    contactLinks: contactLinks({}), sendOrderVerification });
   await buyerApp.ready();
 });
 
 beforeEach(async () => {
   send.mockReset().mockResolvedValue({ message_id: 100 });
   sendOrderMessage.mockReset().mockResolvedValue({ messageId: '<test-order-message@example.com>' });
-  await pg.exec('TRUNCATE belgrade_shop_orders, belgrade_shop_courier_map_stops CASCADE');
+  sendOrderVerification.mockReset().mockResolvedValue(undefined);
+  await pg.exec('TRUNCATE belgrade_shop_orders, belgrade_shop_courier_map_stops, belgrade_order_submissions CASCADE');
 });
 
 afterAll(async () => {
@@ -79,6 +82,125 @@ async function order({ status = 'confirmed', fulfillment = 'delivery', chat = 30
 function issue(id, { replace = false, headers = adminHeaders } = {}) {
   return app.inject({ method: 'POST', url: ordersPath + '/' + id + '/courier-invite', headers, payload: { replace } });
 }
+
+const stockProduct = 'red-lentil-falafel';
+async function pickupRequest(quantity = 1, email = 'buyer@example.com') {
+  const { rows: [{ unit_price_rsd: price }] } = await query('SELECT unit_price_rsd FROM belgrade_shop_products WHERE id=$1', [stockProduct]);
+  return { requestId: randomUUID(), locale: 'en', items: [{ id: stockProduct, quantity }], expectedSubtotalRsd: price * quantity,
+    name: 'Buyer', phone: '+381637654321', email, fulfillment: 'pickup', contactConsent: true };
+}
+
+function submitOrder(payload, remoteAddress = '192.0.2.1') {
+  return buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload, remoteAddress });
+}
+
+it('reserves current stock once on confirmation and keeps the rest made to order', async () => {
+  const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [stockProduct])).rows[0].stock_packs;
+  const setStock = count => query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [stockProduct, count]);
+  const before = await stock();
+  await pg.exec('SET ROLE smartplate');
+  try {
+    await setStock(2);
+    const first = await pickupRequest(3);
+    const second = await pickupRequest(2);
+    const change = (saved, action, details = {}) => app.inject({ method: 'PUT', url: ordersPath + '/' + saved.id,
+      headers: adminHeaders, payload: { version: saved.version, action, ...details } });
+    const savedOrder = async payload => (await query(`SELECT o.id, o.version, l.reserved_packs
+      FROM belgrade_shop_orders o JOIN belgrade_shop_order_lines l ON l.order_id=o.id WHERE o.request_id=$1`, [payload.requestId])).rows[0];
+    const schedule = { fulfillmentDate: '2099-06-15', fulfillmentTime: '12:00' };
+
+    expect((await submitOrder(first)).statusCode).toBe(201);
+    expect((await submitOrder(second)).statusCode).toBe(201);
+    expect((await savedOrder(first)).reserved_packs).toBe(0);
+    expect(await stock()).toBe(2);
+    expect((await change(await savedOrder(first), 'confirm')).statusCode).toBe(400);
+    expect(await stock()).toBe(2);
+
+    const pending = await savedOrder(first);
+    expect((await change(pending, 'confirm', schedule)).statusCode).toBe(200);
+    expect((await change(pending, 'confirm', schedule)).statusCode).toBe(409);
+    expect((await savedOrder(first)).reserved_packs).toBe(2);
+    expect(await stock()).toBe(0);
+    expect((await change(await savedOrder(second), 'confirm', schedule)).statusCode).toBe(200);
+    expect((await savedOrder(second)).reserved_packs).toBe(0);
+    expect((await change(await savedOrder(first), 'cancel')).statusCode).toBe(200);
+    expect(await stock()).toBe(2);
+  } finally {
+    await pg.exec('RESET ROLE');
+    await setStock(before);
+  }
+});
+
+it('reserves only when a buyer accepts an offered time on the private order page', async () => {
+  const { rows: [{ stock_packs: before }] } = await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [stockProduct]);
+  try {
+    await query('UPDATE belgrade_shop_products SET stock_packs=1 WHERE id=$1', [stockProduct]);
+    const payload = await pickupRequest();
+    expect((await submitOrder(payload)).statusCode).toBe(201);
+    const { rows: [saved] } = await query('SELECT id, version, tracking_token FROM belgrade_shop_orders WHERE request_id=$1', [payload.requestId]);
+    const offered = await app.inject({ method: 'PUT', url: ordersPath + '/' + saved.id, headers: adminHeaders,
+      payload: { action: 'offer_schedule', version: saved.version, fulfillmentDate: '2099-06-15',
+        fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' } });
+    expect(offered.statusCode).toBe(200);
+    const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [stockProduct])).rows[0].stock_packs;
+    expect(await stock()).toBe(1);
+    const accept = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
+      payload: { token: saved.tracking_token, version: offered.json().version, accept: true } });
+    expect((await accept()).json()).toMatchObject({ outcome: 'accepted' });
+    expect((await accept()).json()).toMatchObject({ outcome: 'accepted' });
+    expect(await stock()).toBe(0);
+  } finally {
+    await query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [stockProduct, before]);
+  }
+});
+
+it('verifies bursts before creating an order or notification and makes retries safe', async () => {
+  await pg.exec('SET ROLE smartplate');
+  try {
+    const first = await pickupRequest();
+    expect((await submitOrder(first)).statusCode).toBe(201);
+    expect((await submitOrder(first)).statusCode).toBe(200);
+    expect((await submitOrder(await pickupRequest())).statusCode).toBe(201);
+    expect(sendOrderVerification).not.toHaveBeenCalled();
+
+    const challenge = await pickupRequest(1, 'another@example.com');
+    expect((await submitOrder(challenge)).json()).toEqual({ error: 'ORDER_VERIFICATION_REQUIRED' });
+    expect((await submitOrder(challenge)).statusCode).toBe(403);
+    expect(sendOrderVerification).toHaveBeenCalledTimes(1);
+    const [[recipient, { code }]] = sendOrderVerification.mock.calls;
+    expect(recipient).toBe(challenge.email);
+    expect(code).toMatch(/^\d{6}$/);
+    expect((await query('SELECT count(*)::integer AS count FROM belgrade_shop_orders')).rows[0].count).toBe(2);
+    expect((await query('SELECT count(*)::integer AS count FROM belgrade_shop_notifications')).rows[0].count).toBe(4);
+
+    expect((await submitOrder({ ...challenge, verificationCode: code === '000000' ? '111111' : '000000' })).json())
+      .toEqual({ error: 'ORDER_VERIFICATION_INVALID' });
+    expect((await submitOrder({ ...challenge, email: 'changed@example.com', verificationCode: code })).statusCode).toBe(409);
+    expect((await submitOrder({ ...challenge, requestId: randomUUID(), verificationCode: code })).json())
+      .toEqual({ error: 'ORDER_VERIFICATION_EXPIRED' });
+    expect((await submitOrder({ ...challenge, verificationCode: code })).statusCode).toBe(201);
+    expect((await submitOrder(challenge)).statusCode).toBe(200);
+
+    const blocked = await submitOrder(await pickupRequest(1, challenge.email.toUpperCase()));
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('600');
+    expect(sendOrderVerification).toHaveBeenCalledTimes(1);
+  } finally {
+    await pg.exec('RESET ROLE');
+  }
+});
+
+it('requires verification during a burst across different IPs and records failed email delivery', async () => {
+  for (let index = 1; index <= 8; index++) {
+    expect((await submitOrder(await pickupRequest(), `192.0.2.${index}`)).statusCode).toBe(201);
+  }
+  const pending = await pickupRequest(1, 'pending@example.com');
+  sendOrderVerification.mockRejectedValueOnce(new Error('SMTP test failure'));
+  expect((await submitOrder(pending, '192.0.2.9')).json()).toEqual({ error: 'ORDER_VERIFICATION_UNAVAILABLE' });
+  expect((await submitOrder(pending, '192.0.2.9')).json()).toEqual({ error: 'ORDER_VERIFICATION_UNAVAILABLE' });
+  expect(sendOrderVerification).toHaveBeenCalledTimes(1);
+  expect((await query('SELECT count(*)::integer AS count FROM belgrade_shop_orders')).rows[0].count).toBe(8);
+});
 
 it('shows dispatch in the admin and private receipt without queuing a notification', async () => {
   const delivery = await order();

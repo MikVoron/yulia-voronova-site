@@ -1,7 +1,7 @@
 const { requireAdmin } = require('../middleware');
 const { enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
-const { productsAllowFulfillment, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
+const { checkOrderProducts, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
   openDeliveryDates, enqueueDeliveryDates, deliveryPreferenceWindow, deliveryDatesNotification, telegramDeliveryDatesNotification,
   withinDeliveryPreference, timeWindowMinutes, twoHourEnd } = require('../belgrade-schedule');
@@ -9,7 +9,7 @@ const registerBelgradeDeliveryAdmin = require('./belgrade-delivery-admin');
 const { addressIdentity, lockAddress } = require('../belgrade-promotion');
 const { findRegisteredAddress } = require('../belgrade-addresses');
 const { trackingUrl } = require('../belgrade-order-tracking');
-const { buyerCanCancel, releaseStock } = require('../belgrade-order-management');
+const { buyerCanCancel, releaseStock, validOrderEmail } = require('../belgrade-order-management');
 const { sendBelgradeOrderMessage } = require('../email');
 
 const idSchema = { type: 'string', pattern: '^[1-9][0-9]{0,17}$' };
@@ -49,10 +49,6 @@ const feedbackEmailDue = `o.status = 'completed' AND o.feedback_email_sent_at IS
     (SELECT e.created_at FROM belgrade_shop_order_events e WHERE e.order_id = o.id AND e.status = 'completed'
       ORDER BY e.order_version LIMIT 1)
   ) <= now() - interval '168 hours'`;
-
-function validOrderEmail(email) {
-  return email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/[<>,;:"()[\]\\\x00-\x1f\x7f]/.test(email);
-}
 
 function needsDeliveryFee(order) {
   return order.fulfillment === 'delivery' && order.deliveryFeeSource === null && order.deliveryFeeRsd === null;
@@ -557,8 +553,9 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           (!order.offeredDeliveryDates.includes(order.deliveryDate) || !order.deliveryPreference)) {
         return await reject(409, 'DELIVERY_DATE_AND_PREFERENCE_REQUIRED');
       }
+      const confirmPending = nextStatus === 'confirmed' && order.status === 'pending_confirmation';
       if ((nextStatus === 'confirmed' || action === 'complete' || action === 'offer_schedule') &&
-          !await productsAllowFulfillment(client, id, order.fulfillment)) {
+          !await checkOrderProducts(client, id, order.fulfillment, { reserveStock: confirmPending })) {
         return await reject(409, 'PRODUCT_FULFILLMENT_UNAVAILABLE');
       }
 

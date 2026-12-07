@@ -48,7 +48,7 @@
   <link rel="icon" href="kitchen-logo.webp">
   <link rel="stylesheet" href="shop.css?v=20261206-chat-pulse">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
-  <script src="shop.js?v=20261207-cutlet-spices" defer></script>
+  <script src="shop.js?v=20261207-order-protection" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -581,6 +581,9 @@
               <input name="contactHandle" maxlength="100" autocapitalize="none" spellcheck="false" disabled>
             </label>
             <label class="belgrade-checkout-consent"><input name="contactConsent" type="checkbox" required><span data-copy="checkoutConsent">Согласен на использование моих контактных данных для обработки заказа.</span></label>
+            <label hidden><span data-copy="checkoutVerificationCode">Код из письма</span>
+              <input name="verificationCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled>
+            </label>
           </section>
         </form>
         <section class="belgrade-checkout-receipt" tabindex="-1" hidden>
@@ -588,7 +591,7 @@
             <span class="belgrade-receipt-check" aria-hidden="true">✓</span>
             <div>
               <strong class="belgrade-receipt-number"></strong>
-              <p data-copy="checkoutSaved">Ваш заказ ожидает подтверждения.</p>
+              <p data-copy="checkoutSaved">Заказ ожидает подтверждения. Кухня уточнит наличие при подтверждении.</p>
             </div>
             <p class="belgrade-receipt-amount"></p>
           </div>

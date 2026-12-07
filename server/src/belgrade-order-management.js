@@ -12,4 +12,8 @@ async function releaseStock(client, id) {
     WHERE l.order_id = $1 AND l.product_id = p.id AND l.reserved_packs > 0`, [id]);
 }
 
-module.exports = { buyerCanCancel, releaseStock };
+function validOrderEmail(email) {
+  return email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/[<>,;:"()[\]\\\x00-\x1f\x7f]/.test(email);
+}
+
+module.exports = { buyerCanCancel, releaseStock, validOrderEmail };

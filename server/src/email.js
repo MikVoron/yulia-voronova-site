@@ -713,6 +713,15 @@ function sendBelgradeEmail(to, subject, body, { locale, preheader, messageId }) 
   });
 }
 
+function sendBelgradeOrderVerification(to, { locale, code }) {
+  const [subject, instructions] = {
+    ru: ['Код для оформления заказа', 'Введите этот код на странице оформления заказа. Код действует 10 минут.'],
+    'sr-Latn': ['Kod za slanje porudžbine', 'Unesite ovaj kod na stranici za poručivanje. Kod važi 10 minuta.'],
+    en: ['Your order verification code', 'Enter this code on the checkout page. The code expires in 10 minutes.']
+  }[locale];
+  return sendBelgradeEmail(to, subject, heading(code, subject) + paragraph(instructions), { locale, preheader: instructions });
+}
+
 function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
   const orderLabel = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
@@ -753,6 +762,7 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
 module.exports = {
   sendBelgradeOrderUpdate,
   sendBelgradeOrderMessage,
+  sendBelgradeOrderVerification,
   sendReviewDiscussionReply,
   sendReviewPhotoResult,
   sendReviewLike,
