@@ -164,7 +164,7 @@
 		})();
 
 		const params = new URLSearchParams(location.search);
-		const recipeId = params.get('id');
+		const recipeId = (params.get('id') || '').trim();
 		const navigation = RecipeNavigation.context;
 		const fromCat = navigation.from || '';
 		const searchQ = (navigation.query || '').trim();

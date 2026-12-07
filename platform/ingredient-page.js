@@ -21,7 +21,7 @@
     // (имя/описание/аватар) — позиция и габариты блока совпадают, рывка нет.
     // Ингредиент из ?id=. Справочник (SP_INGREDIENTS) уже загружен синхронно
     // выше (ingredients.js), поэтому заголовок рисуем сразу, без ожидания API.
-    var ING_ID = (new URLSearchParams(location.search).get('id') || '').trim();
+    var ING_ID = (new URLSearchParams(location.search).get('id') || '').trim().toLowerCase();
     var ING = (window.SP_INGREDIENTS && SP_INGREDIENTS.getIngredient(ING_ID)) || null;
     var ING_UNKNOWN = !ING;   // неизвестный/пустой id → состояние ошибки (ТЗ §12.6)
     var INGREDIENT_CATALOG_READY = false;
