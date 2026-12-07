@@ -305,7 +305,7 @@ function registerTelegramWebhook(fastify, { db, config, send = (method, body) =>
         client.release();
       }
     }
-    const match = /^\/start (BG-[0-9A-F]{12}|[1-9][0-9]{0,17})_([A-Za-z0-9_-]{43})$/.exec(value);
+    const match = /^\/start (BG-[0-9A-F]{6}(?:[0-9A-F]{6})?|[1-9][0-9]{0,17})_([A-Za-z0-9_-]{43})$/.exec(value);
     if (!match) {
       if (value.startsWith('/start ')) return buyerMessage(chatId, text.trackingLinkUnavailable, text);
       if (value === '/start' || value === '/help') return buyerGuidance(db, chatId, message.from);

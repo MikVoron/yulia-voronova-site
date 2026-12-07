@@ -460,6 +460,7 @@ it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local pho
   expect(created.statusCode).toBe(201);
   expect(created.json()).not.toHaveProperty('contactHandle');
   const { orderNumber, trackingPath, telegramLink } = created.json();
+  expect(orderNumber).toMatch(/^BG-[0-9A-F]{6}$/);
   expect(telegramLink).toMatch(/^https:\/\/t\.me\/TestKitchenBot\?start=/);
   const token = trackingPath.split('#')[1];
   expect(token).not.toBe(payload.requestId);
@@ -822,6 +823,15 @@ it('explains how to start, confirms linking and stopping, and directs regular me
   expect(pending.reply_markup.inline_keyboard[0]).toContainEqual({ text: 'Написать нам', url: 'https://t.me/VoronovaKitchen_Belgrade' });
   expect((await write(301, '/stop')).json().text).toContain('в Telegram отключены');
   expect((await write(301, 'Что с заказом?')).json().text).toContain('откройте бота по ссылке из вашего заказа');
+});
+
+it('still accepts Telegram links for orders with a longer public code', async () => {
+  const guest = await order({ status: 'pending_confirmation', chat: null });
+  const { rows: [olderOrder] } = await query(`UPDATE belgrade_shop_orders SET public_code=$2 WHERE id=$1 RETURNING *`,
+    [guest.id, 'BG-123456ABCDEF']);
+  const linked = (await join(301, buyerLink(olderOrder, olderOrder.request_id, config))).json();
+  expect(linked.text).toContain('Уведомления об этом заказе подключены');
+  expect(linked.reply_markup.inline_keyboard[0][0].url).toContain(olderOrder.tracking_token);
 });
 
 it('offers only the admin’s dates and asks for the delivery half after the buyer picks a date', async () => {
