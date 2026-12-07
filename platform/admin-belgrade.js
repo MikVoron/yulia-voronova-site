@@ -56,7 +56,6 @@
     const archiveFilter = section.querySelector('#belgrade-admin-filter');
     const filters = [...section.querySelectorAll('[data-order-filter]')];
     const refresh = section.querySelector('#belgrade-admin-refresh');
-    const all = section.querySelector('#belgrade-admin-all');
     const message = section.querySelector('#belgrade-admin-message');
     const list = section.querySelector('#belgrade-admin-orders');
     const more = section.querySelector('#belgrade-admin-more');
@@ -164,7 +163,7 @@
     let emailTarget;
     let deleteTarget;
     const requested = new URLSearchParams(location.search).get('order');
-    let orderNumber = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
+    let orderToOpen = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
 
     const formatPrice = price => money.format(price) + ' RSD';
 
@@ -268,7 +267,7 @@
         }
 
         deleteDialog.close();
-        if (orderNumber === id) orderNumber = null;
+        if (orderToOpen === id) orderToOpen = null;
         const url = new URL(location.href);
         if (url.searchParams.get('order') === id) {
             url.searchParams.delete('order');
@@ -1272,13 +1271,12 @@
 
     async function loadPage(append = false, notice = '') {
         const version = ++loadVersion;
+        const openOrder = orderToOpen;
         const query = new URLSearchParams();
         const status = filter === 'closed' ? archiveFilter.value : filter;
         if (filter === 'feedback') query.set('feedbackDue', 'true');
         else if (status) query.set('status', status);
         if (append && next) query.set('before', next);
-        if (orderNumber) query.set('order', orderNumber);
-        all.hidden = !orderNumber;
         const suffix = query.size ? '?' + query : '';
         refresh.disabled = more.disabled = true;
         message.textContent = 'Загрузка…';
@@ -1287,21 +1285,36 @@
             const data = await api(endpoint + suffix);
             if (!data) throw new Error('SESSION_REQUIRED');
             if (version !== loadVersion) return;
-            const orders = data.orders.map(renderOrderRow);
+            const orders = data.orders;
+            const preferredNumber = openOrder ?? selected?.order.orderNumber;
+            if (!append && preferredNumber && !orders.some(order => order.orderNumber === preferredNumber)) {
+                query.set('order', preferredNumber);
+                const result = await api(endpoint + '?' + query).catch(() => null);
+                if (version !== loadVersion) return;
+                const order = result?.orders?.[0];
+                if (order) orders.unshift(order);
+            }
+            orderToOpen = null;
             const selectedNumber = selected?.order.orderNumber;
             const focusInDetail = detail.contains(document.activeElement);
-            entries = append ? [...entries, ...orders] : orders;
+            if (append) {
+                const loadedNumbers = new Set(entries.map(({ order }) => order.orderNumber));
+                entries.push(...orders.filter(order => !loadedNumbers.has(order.orderNumber)).map(renderOrderRow));
+            } else {
+                entries = orders.map(renderOrderRow);
+            }
             next = data.next;
             more.parentElement.hidden = !next;
-            renderQueue(selectedNumber);
-            if (orderNumber && selected) showOrder(selected, true);
-            if (notice && !append && !orderNumber && selected?.order.orderNumber !== selectedNumber) {
+            renderQueue(openOrder ?? selectedNumber);
+            const openedOrder = openOrder && selected?.order.orderNumber === openOrder;
+            if (openedOrder) showOrder(selected, true);
+            if (notice && !append && !openedOrder && selected?.order.orderNumber !== selectedNumber) {
                 queue.dataset.orderScreen = 'list';
                 back.hidden = true;
             }
             message.textContent = notice || (entries.length ? '' :
                 filter === 'feedback' ? 'Пока нет заказов, по которым пора запросить отзыв.' : 'Заказов пока нет.');
-            if (notice && orderNumber && selected) {
+            if (notice && openedOrder) {
                 detail.querySelector('[data-order-title]').focus({ preventScroll: true });
             } else if (focusInDetail && !append) {
                 const currentTitle = selected?.order.orderNumber === selectedNumber && detail.querySelector('[data-order-title]');
@@ -1317,7 +1330,7 @@
 
     function changeFilter(value, keepOrder = null, notice = '') {
         filter = value;
-        orderNumber = keepOrder;
+        orderToOpen = keepOrder;
         archive.hidden = filter !== 'closed';
         for (const button of filters) {
             button.setAttribute('aria-pressed', String(button.dataset.orderFilter === filter));
@@ -1333,14 +1346,10 @@
 
     for (const button of filters) {
         button.addEventListener('click', () => {
-            if (filter !== button.dataset.orderFilter || orderNumber) return changeFilter(button.dataset.orderFilter);
+            if (filter !== button.dataset.orderFilter || orderToOpen) return changeFilter(button.dataset.orderFilter);
         });
     }
     archiveFilter.addEventListener('change', () => changeFilter('closed'));
-    all.addEventListener('click', () => {
-        search.value = '';
-        return changeFilter('');
-    });
     search.addEventListener('input', () => renderQueue());
     back.addEventListener('click', () => {
         queue.dataset.orderScreen = 'list';
