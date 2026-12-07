@@ -574,45 +574,45 @@
       "pack": "cutlets",
       "ru": [
         "Котлеты из нута и батата",
-        "Батат, нут, репчатый лук, чеснок, овсяная мука, копчёная паприка, куркума, соль, рафинированное оливковое масло."
+        "Батат, нут, репчатый лук, чеснок, овсяная мука, копчёная паприка, куркума, кориандр, соль, рафинированное оливковое масло."
       ],
       "sr-Latn": [
         "Pljeskavice od leblebija i batata",
-        "Batat, leblebije, crni luk, beli luk, ovseno brašno, dimljena paprika, kurkuma, so, rafinisano maslinovo ulje."
+        "Batat, leblebije, crni luk, beli luk, ovseno brašno, dimljena paprika, kurkuma, korijander, so, rafinisano maslinovo ulje."
       ],
       "en": [
         "Chickpea and sweet potato patties",
-        "Sweet potatoes, chickpeas, onion, garlic, oat flour, smoked paprika, turmeric, salt, refined olive oil."
+        "Sweet potatoes, chickpeas, onion, garlic, oat flour, smoked paprika, turmeric, coriander, salt, refined olive oil."
       ]
     },
     {
       "pack": "cutlets",
       "ru": [
         "Котлеты из красной чечевицы",
-        "Красная чечевица, репчатый лук, морковь, овсяная мука, паприка, куркума, соль, рафинированное оливковое масло."
+        "Красная чечевица, репчатый лук, морковь, овсяная мука, паприка, куркума, кориандр, соль, рафинированное оливковое масло."
       ],
       "sr-Latn": [
         "Pljeskavice od crvenog sočiva",
-        "Crveno sočivo, crni luk, šargarepa, ovseno brašno, paprika, kurkuma, so, rafinisano maslinovo ulje."
+        "Crveno sočivo, crni luk, šargarepa, ovseno brašno, paprika, kurkuma, korijander, so, rafinisano maslinovo ulje."
       ],
       "en": [
         "Red lentil patties",
-        "Red lentils, onion, carrots, oat flour, paprika, turmeric, salt, refined olive oil."
+        "Red lentils, onion, carrots, oat flour, paprika, turmeric, coriander, salt, refined olive oil."
       ]
     },
     {
       "pack": "cutlets",
       "ru": [
         "Котлеты из зелёной чечевицы с рисом",
-        "Зелёная чечевица, рис басмати, кабачок, репчатый лук, чеснок, паприка, соль, рафинированное оливковое масло."
+        "Зелёная чечевица, рис басмати, кабачок, репчатый лук, чеснок, паприка, мускатный орех, соль, рафинированное оливковое масло."
       ],
       "sr-Latn": [
         "Pljeskavice od zelenog sočiva i pirinča",
-        "Zeleno sočivo, basmati pirinač, tikvica, crni luk, beli luk, paprika, so, rafinisano maslinovo ulje."
+        "Zeleno sočivo, basmati pirinač, tikvica, crni luk, beli luk, paprika, muskatni oraščić, so, rafinisano maslinovo ulje."
       ],
       "en": [
         "Green lentil and rice patties",
-        "Green lentils, basmati rice, zucchini, onion, garlic, paprika, salt, refined olive oil."
+        "Green lentils, basmati rice, zucchini, onion, garlic, paprika, nutmeg, salt, refined olive oil."
       ]
     },
     {
