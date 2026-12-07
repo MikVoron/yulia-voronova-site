@@ -30,7 +30,7 @@ const PERSONAL_SENDERS = {
 function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFooter = false, newsletterFooterText = '', brand = null) {
   const brandName = brand ? escHtml(brand.name) : 'Умная&nbsp;<span style="color:#e8400a;">тарелка</span>';
   const brandUrl = PLATFORM_URL + (brand ? '/belgrade/' : '/');
-  const background = brand ? '#faf4eb' : '#f0ede7';
+  const background = brand ? '#f1f2f3' : '#f0ede7';
   const unsubLink = unsubscribeToken
     ? '<a href="' + PLATFORM_URL + '/api/unsubscribe?token=' + encodeURIComponent(unsubscribeToken) + '" style="color:#77716a; text-decoration:underline;">Отписаться от рассылки</a>'
     : '';
@@ -56,13 +56,23 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 </tr>`
     .replace('{{FOOTER_NOTE}}', () => escHtml(newsletterFooterText || 'Вы получили это письмо, потому что подписались на новости проекта.'))
     .replace('{{UNSUBSCRIBE_LINK}}', () => unsubLink);
-  const footer = newsletterFooter ? mailingFooter : standardFooter;
-  const masthead = brand ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0">
+  const kitchenFooter = brand ? `<tr>
+  <td class="em-kitchen-footer" style="border-top:1px solid #edeef0; padding:12px 32px; font:12px/1.5 Arial,Helvetica,sans-serif; color:#56595c;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="padding-right:8px;"><a href="${escHtml(brandUrl)}" target="_blank" style="color:#585456; text-decoration:underline; text-underline-offset:3px;">${escHtml(brand.linkText)}</a>&nbsp;↗</td>
+        <td align="right">© 2026 Юлия Воронова</td>
+      </tr>
+    </table>
+  </td>
+</tr>` : '';
+  const footer = brand ? kitchenFooter : newsletterFooter ? mailingFooter : standardFooter;
+  const masthead = brand ? `<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0">
 								<tr>
-									<td valign="middle" style="padding-right:10px;"><img src="${escHtml(brandUrl + 'kitchen-logo.webp')}" alt="" width="52" height="52" style="display:block; border:0;"></td>
+									<td valign="middle" style="padding-right:10px;"><img src="${escHtml(brandUrl + 'kitchen-logo.webp')}" alt="" width="58" height="58" style="display:block; border:0; border-radius:50%; background-color:#ffffff;"></td>
 									<td valign="middle" align="left">
-										<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:23px; font-weight:700; line-height:1.1; color:#111111; letter-spacing:-0.4px;">Умная <span style="color:#c73208;">тарелка</span></div>
-										<div style="margin-top:4px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:13px; line-height:1.3; font-weight:600; color:#111111;">${escHtml(brand.name)}</div>
+										<div style="font:700 16px/1.2 Arial,Helvetica,sans-serif; color:#242321;">Умная <span style="color:#b93618;">тарелка</span></div>
+										<div style="margin-top:3px; font:12px/1.3 Arial,Helvetica,sans-serif; color:#56595c;">${escHtml(brand.name)}</div>
 									</td>
 								</tr>
 							</table>` : `<div style="font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:2.2px; color:#77716a; text-transform:uppercase;">Персональный помощник в питании</div>
@@ -81,6 +91,7 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 		body { margin:0; padding:0; width:100% !important; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
 		table { border-collapse:collapse; }
 		a { color:#c73208; }
+		.em-kitchen .em-content p { font-family:Arial,Helvetica,sans-serif !important; }
 		@media only screen and (max-width:600px){
 			.em-outer{ padding:16px 12px !important; }
 			.em-shell{ width:100% !important; }
@@ -96,32 +107,39 @@ function wrap(body, unsubscribeToken, showSupportFooter = false, newsletterFoote
 			.em-button{ width:100% !important; }
 			.em-button-cell{ width:100% !important; }
 			.em-button-link{ display:block !important; padding:14px 18px !important; text-align:center !important; }
+			.em-kitchen .em-outer{ padding:12px 8px !important; }
+			.em-kitchen .em-mast, .em-kitchen .em-content, .em-kitchen-help, .em-kitchen-footer{ padding-left:19px !important; padding-right:19px !important; }
+			.em-kitchen .em-h1{ font-size:27px !important; }
+			.em-kitchen .em-button, .em-kitchen .em-button-cell{ width:auto !important; }
+			.em-kitchen .em-button-link{ display:inline-block !important; padding:13px 19px !important; }
 		}
 	</style>
 </head>
 <body style="margin:0; padding:0; background-color:${background}; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
 	<div style="display:none; max-height:0; overflow:hidden; opacity:0; font-size:1px; line-height:1px; color:${background};">${brand ? escHtml(brand.preheader) : 'Персональный помощник в питании — Умная тарелка.'}</div>
-	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${background}; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+	<table${brand ? ' class="em-kitchen"' : ''} role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${background}" style="background-color:${background}; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
 		<tr>
 			<td class="em-outer" align="center" style="padding:24px 16px;">
-				<table class="em-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:560px; background-color:#ffffff; border:1px solid #dedad3;">
+				${brand ? '<!--[if mso]><table role="presentation" width="552" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->' : ''}
+				<table class="em-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ${brand ? 'bgcolor="#ffffff" ' : ''}style="width:100%; max-width:${brand ? '552px' : '560px'}; background-color:#ffffff; ${brand ? 'border:1px solid #dedfdf; border-spacing:0; border-collapse:separate; border-radius:19px;' : 'border:1px solid #dedad3;'}">
 					<!-- чёрная авторская полоса -->
 					${brand ? '' : `<tr>
 						<td class="em-author" align="center" bgcolor="#171717" style="background-color:#171717; padding:11px 20px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:9px; line-height:1.4; font-weight:700; letter-spacing:1.9px; color:#ffffff; text-transform:uppercase;">Юлия Воронова&nbsp;&nbsp;<span style="color:#e8400a;">●</span>&nbsp;&nbsp;Нутрициолог</td>
 					</tr>`}
 					<!-- шапка бренда -->
 					<tr>
-						<td class="em-mast" align="center" style="padding:25px 28px 23px; border-bottom:1px solid #e5e1db;${brand ? ' background-color:#faf4eb; border-top:3px solid #c73208;' : ''}">
+						<td class="em-mast" align="${brand ? 'left' : 'center'}" style="${brand ? 'padding:17px 29px; border-bottom:1px solid #edeef0; background-color:#ffffff; border-radius:18px 18px 0 0;' : 'padding:25px 28px 23px; border-bottom:1px solid #e5e1db;'}">
 							${masthead}
 						</td>
 					</tr>
 					<!-- основной контент -->
 					<tr>
-						<td class="em-content" style="padding:32px 36px 34px; font-family:'Montserrat',Arial,Helvetica,sans-serif; color:#33302d;">${body}</td>
+						<td class="em-content" style="${brand ? 'padding:23px 32px; font-family:Arial,Helvetica,sans-serif; color:#242321;' : "padding:32px 36px 34px; font-family:'Montserrat',Arial,Helvetica,sans-serif; color:#33302d;"}">${body}</td>
 					</tr>
-					${supportBlock}
+					${brand ? brand.support : supportBlock}
 					${footer}
 				</table>
+				${brand ? '<!--[if mso]></td></tr></table><![endif]-->' : ''}
 			</td>
 		</tr>
 	</table>
@@ -133,11 +151,13 @@ function wrapService(body) {
   return wrap(body, null, true);
 }
 
-function btn(text, url, margin = '4px 0 22px') {
+function btn(text, url, margin = '4px 0 22px', kitchen = false) {
+  const fill = kitchen ? '#b93618' : '#e8400a';
+  const radius = kitchen ? '9px' : '3px';
   return `<table class="em-button" role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate; margin:${margin};">
 	<tr>
-		<td class="em-button-cell" align="center" bgcolor="#e8400a" style="background-color:#e8400a; border-radius:3px;">
-			<a class="em-button-link" href="{{URL}}" target="_blank" style="display:inline-block; padding:13px 21px; font-family:'Montserrat',Arial,Helvetica,sans-serif; font-size:14px; font-weight:700; line-height:1.2; color:#ffffff; text-decoration:none; white-space:nowrap;">{{TEXT}}&nbsp;&nbsp;&rarr;</a>
+		<td class="em-button-cell" align="center" bgcolor="${fill}" style="background-color:${fill}; border-radius:${radius};">
+			<a class="em-button-link" href="{{URL}}" target="_blank" style="display:inline-block; padding:${kitchen ? '13px 19px' : '13px 21px'}; font-family:${kitchen ? '' : "'Montserrat',"}Arial,Helvetica,sans-serif; font-size:14px; font-weight:700; line-height:${kitchen ? '1.29' : '1.2'}; color:#ffffff; text-decoration:none; white-space:nowrap;">{{TEXT}}&nbsp;&nbsp;&rarr;</a>
 		</td>
 	</tr>
 </table>`
@@ -188,12 +208,16 @@ function escHtml(s) {
     .replace(/'/g, '&#39;');
 }
 
-function heading(text, eyebrow) {
+function heading(text, eyebrow, kitchen = false) {
+  const sans = kitchen ? 'Arial,Helvetica,sans-serif' : "'Montserrat',Arial,Helvetica,sans-serif";
+  const face = kitchen ? "Georgia,'Times New Roman',serif" : "'Playfair Display',Georgia,'Times New Roman',serif";
   const eyebrowHtml = eyebrow
-    ? '<div style="margin:0 0 8px;font-family:\'Montserrat\',Arial,Helvetica,sans-serif;font-size:10px;line-height:1.4;font-weight:700;letter-spacing:1.7px;color:#c73208;text-transform:uppercase">' + eyebrow + '</div>'
+    ? '<div style="margin:0 0 8px;font-family:' + sans + ';font-size:10px;line-height:1.4;font-weight:700;letter-spacing:1.7px;color:' + (kitchen ? '#b93618' : '#c73208') + ';text-transform:uppercase">' + eyebrow + '</div>'
     : '';
   return eyebrowHtml
-    + '<h2 class="em-h1" style="margin:0 0 14px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:25px;line-height:1.22;font-weight:700;letter-spacing:-0.25px;color:#171717">'
+    + '<h2 class="em-h1" style="margin:0 0 14px;font-family:' + face
+    + (kitchen ? ';font-size:35px;line-height:1.14;font-weight:400;letter-spacing:-1px;color:#242321;overflow-wrap:break-word">'
+      : ';font-size:25px;line-height:1.22;font-weight:700;letter-spacing:-0.25px;color:#171717">')
     + text + '</h2>';
 }
 
@@ -705,9 +729,54 @@ const BELGRADE_EMAIL_TEXT = {
     confirmationHint: 'Open your order to confirm this time or suggest another.' }
 };
 
+function belgradeSupport(text) {
+  const { whatsapp, viber } = contactLinks();
+  // Font Awesome Free 6.7.2 brand glyphs, recolored (CC BY 4.0, https://fontawesome.com/license/free).
+  const messengers = [
+    ['Telegram', 'https://t.me/+380631666403'],
+    ['WhatsApp', whatsapp],
+    ['Viber', viber]
+  ].filter(([, url]) => url).map(([name, url]) => {
+    const label = escHtml(text.message(name));
+    const icon = PLATFORM_URL + '/belgrade/images/email-' + name.toLowerCase() + '.png';
+    return `<td style="padding-right:7px;">
+      <a href="${escHtml(url)}" target="_blank" aria-label="${label}" title="${label}" style="color:#585456;">
+        <img src="${escHtml(icon)}" alt="${name}" width="44" height="44" style="display:block; border:0; font:9px/1.2 Arial,Helvetica,sans-serif; color:#242321;">
+      </a>
+    </td>`;
+  }).join('');
+  return `<tr>
+    <td class="em-kitchen-help" bgcolor="#f6f7f7" style="background-color:#f6f7f7; border-top:1px solid #edeef0; padding:15px 32px; font:13px/1.5 Arial,Helvetica,sans-serif; color:#242321;">
+      <strong>${escHtml(text.title)}</strong>
+      <div style="margin-top:4px;">
+        <a href="mailto:hello@voronova.online" style="display:inline-block; margin-right:12px; color:#585456; text-decoration:underline; text-underline-offset:3px;">hello@voronova.online</a>
+        <a href="tel:+381631666403" style="display:inline-block; color:#585456; text-decoration:underline; text-underline-offset:3px;">+381 63 166 6403</a>
+      </div>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;"><tr>${messengers}</tr></table>
+    </td>
+  </tr>`;
+}
+
+function belgradeAmounts(rows) {
+  const cells = rows.map(({ label, value, total }) => {
+    const style = total ? 'border-top:1px solid #dedfdf; padding-top:9px; font-weight:700;' : '';
+    return `<tr>
+      <td style="padding:4px 12px 4px 0; ${style}">${escHtml(label)}</td>
+      <td align="right" style="padding:4px 0; ${style}${total ? ' font-size:18px;' : ''}">${escHtml(value)}</td>
+    </tr>`;
+  }).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 15px; border-collapse:separate;">
+    <tr><td bgcolor="#f5f6f6" style="padding:10px 15px; border-radius:12px; background-color:#f5f6f6;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font:15px/1.4 Arial,Helvetica,sans-serif; color:#242321;">${cells}</table>
+    </td></tr>
+  </table>`;
+}
+
 function sendBelgradeEmail(to, subject, body, { locale, preheader, messageId }) {
-  const { name, linkText } = BELGRADE_EMAIL_TEXT[locale];
-  return send(to, subject, wrap(body, null, false, false, '', { name, linkText, locale, preheader }), {
+  const text = BELGRADE_EMAIL_TEXT[locale];
+  const { name, linkText } = text;
+  const html = wrap(body, null, false, false, '', { name, linkText, locale, preheader, support: belgradeSupport(text) });
+  return send(to, subject, html, {
     from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
     replyTo: 'hello@voronova.online', messageId
   });
@@ -719,13 +788,13 @@ function sendBelgradeOrderVerification(to, { locale, code }) {
     'sr-Latn': ['Kod za slanje porudžbine', 'Unesite ovaj kod na stranici za poručivanje. Kod važi 10 minuta.'],
     en: ['Your order verification code', 'Enter this code on the checkout page. The code expires in 10 minutes.']
   }[locale];
-  return sendBelgradeEmail(to, subject, heading(code, subject) + paragraph(instructions), { locale, preheader: instructions });
+  return sendBelgradeEmail(to, subject, heading(escHtml(code), subject, true) + paragraph(instructions), { locale, preheader: instructions });
 }
 
 function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
   const orderLabel = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
-  const body = (subject ? heading(escHtml(subject), escHtml(orderLabel)) : heading(escHtml(orderLabel)))
+  const body = heading(escHtml(subject || orderLabel), subject ? escHtml(orderLabel) : '', true)
     + paragraph(escHtml(text).replace(/\r\n?|\n/g, '<br>'));
   return sendBelgradeEmail(to, subject ?? orderLabel, body, { locale, preheader: text.split(/[\r\n]/, 1)[0].slice(0, 150) });
 }
@@ -733,27 +802,18 @@ function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
 function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
   const text = BELGRADE_EMAIL_TEXT[locale];
-  const { whatsapp, viber } = contactLinks();
-  const contacts = smallText([
-    '<strong>' + text.title + '</strong>',
-    '<a href="mailto:hello@voronova.online">hello@voronova.online</a>',
-    '<a href="tel:+381631666403">+381 631666403</a>',
-    '<a href="https://t.me/+380631666403">' + text.message('Telegram') + '</a>',
-    ...(whatsapp ? ['<a href="' + escHtml(whatsapp) + '">' + text.message('WhatsApp') + '</a>'] : []),
-    ...(viber ? ['<a href="' + escHtml(viber) + '">' + text.message('Viber') + '</a>'] : [])
-  ].join('<br>'));
-  const orderLink = orderUrl && !scheduleOffer ? paragraph('<a href="' + escHtml(orderUrl) + '">' + text.orderLabel + '</a>') : '';
-  const intro = scheduleOffer?.options ? heading(escHtml(scheduleOffer.heading), escHtml(subject))
+  const orderLink = orderUrl && !scheduleOffer ? btn(escHtml(text.orderLabel), escHtml(orderUrl), '0', true) : '';
+  const intro = scheduleOffer?.options ? heading(escHtml(scheduleOffer.heading), escHtml(subject), true)
     + paragraph(escHtml(scheduleOffer.intro))
     + scheduleOffer.options.map(option => paragraph(escHtml(option), '0 0 8px')).join('')
     + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
-    + (orderUrl ? btn(escHtml(scheduleOffer.label), escHtml(orderUrl), '4px 0 18px') : '')
-    : scheduleOffer ? heading(escHtml(scheduleOffer.time), escHtml(subject))
+    + (orderUrl ? btn(escHtml(scheduleOffer.label), escHtml(orderUrl), '4px 0 18px', true) : '')
+    : scheduleOffer ? heading(escHtml(scheduleOffer.time), escHtml(subject), true)
     + paragraph(escHtml(scheduleOffer.question), '0 0 8px')
     + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
-    + (orderUrl ? btn(text.confirm, escHtml(orderUrl), '4px 0 8px') + smallText(text.confirmationHint, '0 0 18px') : '')
-    : heading(escHtml(subject));
-  const body = intro + lines.map(line => paragraph(escHtml(line))).join('') + orderLink + contacts;
+    + (orderUrl ? btn(escHtml(text.confirm), escHtml(orderUrl), '4px 0 8px', true) + smallText(text.confirmationHint, '0 0 18px') : '')
+    : heading(escHtml(subject), '', true);
+  const body = intro + lines.map(line => Array.isArray(line) ? belgradeAmounts(line) : paragraph(escHtml(line))).join('') + orderLink;
   const preheader = scheduleOffer?.options ? scheduleOffer.options.join(' · ') :
     scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
   return sendBelgradeEmail(to, subject, body, { locale, preheader, messageId: '<belgrade-order-' + id + '@voronova.online>' });

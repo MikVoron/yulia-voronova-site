@@ -632,7 +632,10 @@ it('emails date choices and confirms one two-hour option for a free delivery wit
     fulfillmentTimeEnd: '18:00', deliveryFeeRsd: 0, deliveryAddress: 'Delivery address' });
   await dispatch();
   expect(sendEmail).toHaveBeenCalledTimes(3);
-  expect(sendEmail.mock.calls[2][2]).toEqual(expect.arrayContaining(['Адрес доставки · Delivery address', 'Доставка · 0 RSD']));
+  expect(sendEmail.mock.calls[2][2]).toEqual(expect.arrayContaining([
+    'Адрес доставки · Delivery address',
+    expect.arrayContaining([{ label: 'Доставка', value: '0 RSD' }])
+  ]));
 });
 
 it('offers the delivery fee and interval together when the address requires a manual quote', async () => {

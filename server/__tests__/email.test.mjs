@@ -59,13 +59,32 @@ describe('email template escaping', () => {
     expect(message.html).toContain('<title>' + name + '</title>');
     const masthead = message.html.match(/class="em-mast"[\s\S]*?<\/table>/)?.[0];
     expect(masthead).toContain('/belgrade/kitchen-logo.webp');
-    expect(masthead).toContain('Умная <span style="color:#c73208;">тарелка</span>');
+    expect(masthead).toContain('Умная <span style="color:#b93618;">тарелка</span>');
     expect(masthead).toContain('>' + name + '</div>');
     expect(message.html).toContain('/belgrade/"');
     expect(message.html).toContain('>' + linkText + '</a>');
     expect(message.html).toContain('Order &lt;123&gt;');
     expect(message.html).toContain('Delivery &lt;confirmed&gt;');
     expect(message.html).not.toContain('class="em-author"');
+  });
+
+  it('formats the Kitchen order total, opens the tracked order, and labels the messenger icons', async () => {
+    const orderUrl = 'https://plate.voronova.online/belgrade/order.html#tracked-order';
+    const summary = [
+      { label: 'Сумма товаров', value: '390 RSD' },
+      { label: 'Доставка', value: '0 RSD' },
+      { label: 'Итого', value: '390 RSD', total: true }
+    ];
+    await email.sendBelgradeOrderUpdate('buyer@example.test', 'Заказ №BG-TEST',
+      ['Ваш заказ получен и ожидает подтверждения.', summary], 'ORDER-1', 'ru', orderUrl);
+    const { html } = sendMail.mock.lastCall[0];
+    expect(html).toContain('bgcolor="#f1f2f3"');
+    expect(html).toContain('bgcolor="#b93618"');
+    expect(html).toMatch(/bgcolor="#f5f6f6"[\s\S]*>Сумма товаров<\/td>[\s\S]*>0 RSD<\/td>[\s\S]*font-size:18px;">390 RSD<\/td>/);
+    expect(html).toMatch(/href="[^"]*#tracked-order"[^>]*>Мой заказ&nbsp;&nbsp;&rarr;<\/a>/);
+    expect(html).toContain('href="mailto:hello@voronova.online"');
+    expect(html).toContain('href="tel:+381631666403"');
+    expect(html).toMatch(/href="https:\/\/t\.me\/\+380631666403"[^>]*>[\s\S]*?email-telegram\.png" alt="Telegram"/);
   });
 
   it('sends a manual order message with Kitchen branding, a reply address and escaped multiline text', async () => {
@@ -112,8 +131,8 @@ describe('email template escaping', () => {
       expect(html.indexOf(offer.feeNote)).toBeLessThan(html.indexOf(button));
       expect(html.indexOf(button)).toBeLessThan(html.indexOf('Итого · 400 RSD'));
       expect(html).toContain('На странице заказа подтвердите это время или предложите другое.');
-      expect(html).toContain('<a href="https://wa.me/381631234567">Написать в WhatsApp</a>');
-      expect(html).toContain('<a href="https://viber.me/381631234567">Написать в Viber</a>');
+      expect(html).toMatch(/href="https:\/\/wa\.me\/381631234567"[^>]*aria-label="Написать в WhatsApp"[^>]*>\s*<img [^>]*email-whatsapp\.png" alt="WhatsApp"/);
+      expect(html).toMatch(/href="https:\/\/viber\.me\/381631234567"[^>]*aria-label="Написать в Viber"[^>]*>\s*<img [^>]*email-viber\.png" alt="Viber"/);
     } finally {
       vi.unstubAllEnvs();
     }

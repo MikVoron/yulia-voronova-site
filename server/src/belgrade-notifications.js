@@ -37,7 +37,7 @@ const copy = {
     useScheduleButtons: 'Откройте последнее предложение времени. Нажмите «Подходит» или «Предложить другое время».',
     preferenceAny: 'Любое время',
     preferenceEmail: 'На странице заказа можно указать, в какое время вам удобнее принять доставку.',
-    items: 'Сумма товаров', total: 'Итого', pendingFee: 'Доставка · стоимость уточняется',
+    items: 'Сумма товаров', total: 'Итого', pendingFee: 'стоимость уточняется',
     offer: 'Рассчитали стоимость доставки. Подходит ли вам предложенная сумма?',
     offerTitle: 'Согласование доставки',
     offerContact: 'Напишите нам в Telegram, чтобы подтвердить сумму: https://t.me/+380631666403',
@@ -99,7 +99,7 @@ const copy = {
     useScheduleButtons: 'Otvorite poslednji predlog termina. Izaberite „Odgovara mi“ ili „Predloži drugi termin“.',
     preferenceAny: 'Bilo koje vreme',
     preferenceEmail: 'Na stranici porudžbine možete izabrati vreme koje vam odgovara za dostavu.',
-    items: 'Cena proizvoda', total: 'Ukupno', pendingFee: 'Dostava · cena će biti potvrđena',
+    items: 'Cena proizvoda', total: 'Ukupno', pendingFee: 'cena će biti potvrđena',
     offer: 'Izračunali smo cenu dostave. Da li vam odgovara predloženi iznos?',
     offerTitle: 'Dogovor o dostavi',
     offerContact: 'Pišite nam na Telegramu da potvrdite iznos: https://t.me/+380631666403',
@@ -161,7 +161,7 @@ const copy = {
     useScheduleButtons: 'Open the latest time offer and choose “Works for me” or “Suggest another time”.',
     preferenceAny: 'Any time',
     preferenceEmail: 'Open your order to tell us what time of day works best for delivery.',
-    items: 'Items subtotal', total: 'Total', pendingFee: 'Delivery · fee to be confirmed',
+    items: 'Items subtotal', total: 'Total', pendingFee: 'fee to be confirmed',
     offer: 'We’ve calculated the delivery fee. Does the proposed total work for you?',
     offerTitle: 'Delivery fee for approval',
     offerContact: 'Message us on Telegram to confirm the amount: https://t.me/+380631666403',
@@ -715,7 +715,7 @@ function emailSchedulingMessage(row, text) {
     options: [emailDate(row.fulfillment_date, row.locale, true) + ' (' + text.scheduleZone + ')', ...options] };
 }
 
-function customerMessage(row) {
+function customerMessage(row, email = false) {
   const text = copy[row.locale];
   const format = new Intl.NumberFormat(row.locale);
   const money = value => format.format(value) + ' RSD';
@@ -739,14 +739,19 @@ function customerMessage(row) {
     }
   }
   if (row.order_status !== 'cancelled') {
-    lines.push(text.items + ' · ' + money(row.subtotal_rsd));
-    lines.push(...productLines(row, row.locale));
-    if (row.fulfillment === 'delivery') {
-      lines.push(row.delivery_fee_rsd === null ? text.pendingFee : text.delivery + ' · ' + money(row.delivery_fee_rsd));
+    const subtotal = { label: text.items, value: money(row.subtotal_rsd) };
+    const delivery = { label: text.delivery, value: row.delivery_fee_rsd === null ? text.pendingFee : money(row.delivery_fee_rsd) };
+    const total = row.delivery_fee_rsd === null ? null : { label: text.total, value: money(row.subtotal_rsd + row.delivery_fee_rsd), total: true };
+    const isDelivery = row.fulfillment === 'delivery';
+    const products = productLines(row, row.locale);
+    if (email) {
+      lines.push([subtotal, ...(isDelivery ? [delivery] : []), ...(total ? [total] : [])], ...products);
+      if (!isDelivery) lines.push(text.pickup);
     } else {
-      lines.push(text.pickup);
+      lines.push(subtotal.label + ' · ' + subtotal.value, ...products);
+      lines.push(isDelivery ? delivery.label + ' · ' + delivery.value : text.pickup);
+      if (total) lines.push(total.label + ' · ' + total.value);
     }
-    if (row.delivery_fee_rsd !== null) lines.push(text.total + ' · ' + money(row.subtotal_rsd + row.delivery_fee_rsd));
     if (row.fulfillment_date && !scheduleOffer && !(row.email_scheduling && row.order_status === 'confirmed')) lines.push(text.schedule + ' · ' + scheduleWindow(row));
     if (row.pickup_schedule_agreed) lines.push(text.pickupAddress, text.pickupReminder);
   }
@@ -845,7 +850,7 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
                 row.delivery_dates_version !== row.order_version || row.delivery_selected_date || !Object.keys(row.email_availability).length))) {
             state = 'skipped';
           } else {
-            const { title, lines, scheduleOffer } = customerMessage(row);
+            const { title, lines, scheduleOffer } = customerMessage(row, true);
             if (row.order_status === 'pending_confirmation' && row.event_kind === 'status' && row.preference_available) {
               lines.push(copy[row.locale].preferenceEmail);
             }
