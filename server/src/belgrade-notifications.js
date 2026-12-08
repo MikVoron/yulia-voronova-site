@@ -3,7 +3,7 @@ const { respondToSchedule, scheduleTimePattern, deliveryHours, withinDeliveryHou
   deliveryPreferenceAvailable, saveDeliveryPreference, deliveryDateRequired, openDeliveryDates, openEmailAvailability,
   enqueueDeliveryDates, enqueueDeliveryPreference, saveDeliveryDate, timeWindowMinutes, deliveryPreferenceWindow,
   twoHourEnd, scheduleAlternativeStarts } = require('./belgrade-schedule');
-const { trackingUrl } = require('./belgrade-order-tracking');
+const { trackingUrl, orderProductName } = require('./belgrade-order-tracking');
 const { handleCourierUpdate, closeCourierTracking } = require('./belgrade-courier');
 const preferenceRanges = { first: `${deliveryHours.start}–${deliveryHours.split}`, second: `${deliveryHours.split}–${deliveryHours.end}` };
 const kitchenContact = 'https://t.me/VoronovaKitchen_Belgrade';
@@ -760,7 +760,10 @@ function customerMessage(row, email = false) {
 }
 
 function productLines(row, locale) {
-  return (row.product_lines ?? []).map(line => line.names[locale] + ' × ' + line.quantity);
+  return (row.product_lines ?? []).map(line => {
+    const name = orderProductName(line.id, locale, line.names?.[locale] ?? line.catalog_names?.[locale]?.name);
+    return `${name} × ${line.quantity}`;
+  });
 }
 
 function deliveryFailure(error) {
@@ -836,8 +839,10 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
            WHERE s.order_id=o.id AND ((s.order_version=n.order_version-1 AND s.state='accepted') OR
              (s.order_version=n.order_version-2 AND s.state='buyer_accepted')))) AS pickup_schedule_agreed,
         o.delivery_address, o.delivery_zone_name, o.delivery_visit,
-        (SELECT jsonb_agg(jsonb_build_object('names', l.product_names, 'quantity', l.quantity) ORDER BY l.product_id)
-          FROM belgrade_shop_order_lines l WHERE l.order_id=o.id AND l.product_names IS NOT NULL) AS product_lines`, [channels, lease]);
+        (SELECT jsonb_agg(jsonb_build_object('id', l.product_id, 'names', l.product_names,
+          'catalog_names', p.details -> 'texts', 'quantity', l.quantity) ORDER BY l.product_id)
+          FROM belgrade_shop_order_lines l LEFT JOIN belgrade_shop_products p ON p.id=l.product_id
+          WHERE l.order_id=o.id) AS product_lines`, [channels, lease]);
 
     for (const row of rows) {
       let state = 'sent';

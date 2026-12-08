@@ -552,6 +552,31 @@ it('shows saved items for an older order, including unpublished products, in the
   expect(missing.json()).toEqual({ error: 'ORDER_NOT_FOUND' });
 });
 
+it('includes all four products in admin and buyer notifications even without saved names', async () => {
+  const guest = await order({ status: 'pending_confirmation', locale: 'en' });
+  await query(`INSERT INTO belgrade_shop_order_lines (order_id, product_id, quantity, unit_price_rsd, reserved_packs, product_names)
+    VALUES ($1, 'cutlets-chicken-red-lentils', 1, 590, 0, '{"ru":"Куриные котлеты (название при заказе)"}'),
+      ($1, 'cutlets-chickpea-mushroom-dill', 2, 390, 0, NULL),
+      ($1, 'cutlets-green-lentils-rice', 3, 350, 0, NULL),
+      ($1, 'red-lentil-cutlets', 4, 350, 0, NULL)`, [guest.id]);
+  const channels = ['admin_telegram', 'buyer_telegram', 'email'];
+  await query(`INSERT INTO belgrade_shop_notifications (order_id, order_version, channel, order_status)
+    SELECT $1, $2, channel, 'pending_confirmation' FROM unnest($3::text[]) AS channel`, [guest.id, guest.version, channels]);
+  const sendTelegram = vi.fn();
+  const sendEmail = vi.fn();
+  await createDispatcher({ database: db, channels, sendTelegram, sendEmail, adminChat: config.adminChat })();
+
+  const messageTo = chatId => sendTelegram.mock.calls.find(([id]) => id === chatId)?.[1].split('\n');
+  expect(messageTo(config.adminChat)).toEqual(expect.arrayContaining([
+    'Куриные котлеты (название при заказе) × 1', 'Нутовые котлеты с грибами × 2',
+    'Котлеты из зелёной чечевицы с рисом × 3', 'Котлеты из красной чечевицы × 4'
+  ]));
+  const products = ['Chicken Patties with Red Lentils × 1', 'Chickpea and mushroom patties × 2',
+    'Green lentil and rice patties × 3', 'Red lentil patties × 4'];
+  expect(messageTo('301')).toEqual(expect.arrayContaining(products));
+  expect(sendEmail.mock.calls[0]?.[2]).toEqual(expect.arrayContaining(products));
+});
+
 it.each(['pending_confirmation', 'confirmed'])('lets a buyer cancel a %s order once and tells the kitchen', async status => {
   const guest = await order({ status });
   const product = 'cutlets-chickpea-mushroom-dill';

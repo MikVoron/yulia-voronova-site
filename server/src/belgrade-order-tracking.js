@@ -16,15 +16,16 @@ const legacyProductNames = new Map([
     'sr-Latn': 'Falafel od crvenog sočiva', en: 'Red lentil falafel' }]
 ]);
 
+function orderProductName(id, locale, name) {
+  return name ?? legacyProductNames.get(id)?.[locale] ?? id;
+}
+
 function trackingItems(lines, locale) {
-  return lines.map(({ id, name, photo, quantity }) => {
-    const legacyNames = legacyProductNames.get(id);
-    return {
-      name: name ?? legacyNames?.[locale] ?? id,
-      photo: photo ?? (legacyNames ? `/images/recipes/${id}/${id}-cover.webp` : null),
-      quantity
-    };
-  });
+  return lines.map(({ id, name, photo, quantity }) => ({
+    name: orderProductName(id, locale, name),
+    photo: photo ?? (legacyProductNames.has(id) ? `/images/recipes/${id}/${id}-cover.webp` : null),
+    quantity
+  }));
 }
 
 function trackingPath(token) {
@@ -44,4 +45,4 @@ function contactLinks(env = process.env) {
   };
 }
 
-module.exports = { trackingTokenSchema, trackingPath, trackingUrl, contactLinks, trackingItems };
+module.exports = { trackingTokenSchema, trackingPath, trackingUrl, contactLinks, trackingItems, orderProductName };
