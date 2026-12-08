@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   update-blog:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +27,7 @@ jobs:
         run: npm install
 
       - name: Install browser for social channels
+        continue-on-error: true
         run: npx playwright-core install --with-deps --no-shell chromium
 
       - name: Check automatic social-link matching
