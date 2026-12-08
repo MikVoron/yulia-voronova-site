@@ -250,6 +250,20 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     };
   });
 
+  function stopOrderReminders(id) {
+    return db.query(`UPDATE belgrade_shop_orders SET admin_reminder_due_at = NULL
+      WHERE id = $1 AND status = 'pending_confirmation' AND admin_reminder_due_at IS NOT NULL`, [id]);
+  }
+
+  fastify.post(path + '/:id/acknowledge', {
+    preHandler: requireAdmin,
+    schema: { params: objectSchema({ id: idSchema }) }
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    await stopOrderReminders(request.params.id);
+    return reply.code(204).send();
+  });
+
   const orderEmailOptions = {
     preHandler: requireAdmin,
     config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
@@ -285,7 +299,12 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const { rows: [order] } = await db.query('SELECT public_code, email, locale FROM belgrade_shop_orders WHERE id = $1', [id]);
     if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
     if (!validOrderEmail(order.email?.trim())) return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
-    return await sendEmail(request, order) ?? reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+    const result = await sendEmail(request, order);
+    if (!result) return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+    await stopOrderReminders(id).catch(() => {
+      request.log.error({ orderId: id }, 'Could not stop the Belgrade admin order reminder after sending email');
+    });
+    return result;
   });
 
   fastify.post(path + '/:id/feedback-email', {
@@ -491,7 +510,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         }
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders SET delivery_dates=$2::date[],
             delivery_dates_version=version+1, delivery_selected_date=NULL, delivery_preference=NULL,
-            delivery_email_availability=$3, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+            delivery_email_availability=$3, admin_reminder_due_at=NULL,
+            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
         [id, offeredDates, emailScheduling ? JSON.stringify(availability) : null]);
         const notification = await enqueueDeliveryDates(client, id, config.buyerEnabled);
         await client.query('COMMIT');
@@ -512,7 +532,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET delivery_house_key=$2, delivery_address_key=$3,
             delivery_rate_reason=CASE WHEN $4 THEN 'outside_reviewed' ELSE delivery_rate_reason END,
-            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+            admin_reminder_due_at=NULL, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
         [id, identity?.house ?? null, identity?.key ?? null, Boolean(outsideDelivery)]);
         await writeDeliveryEvent(client, id, updated.version, request.user.sub, 'address_reviewed', order.deliveryFeeRsd);
         await client.query('COMMIT');
@@ -524,7 +544,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         const fee = action === 'waive_delivery' ? 0 : order.standardDeliveryFeeRsd;
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
           SET delivery_fee_rsd=$2, delivery_rate_reason=$3, delivery_promotion_id=NULL,
-            version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
+            admin_reminder_due_at=NULL, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`,
         [id, fee, action === 'waive_delivery' ? 'admin_waiver' : 'admin_standard']);
         await writeDeliveryEvent(client, id, updated.version, request.user.sub, 'delivery_override', fee);
         await enqueue(client, id, ['email', 'buyer_telegram']);
@@ -535,7 +555,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         if (!manualDelivery || order.status !== 'pending_confirmation') return await reject(409, 'INVALID_STATUS');
         if (deliveryFeeRsd === undefined) return await reject(400, 'DELIVERY_FEE_REQUIRED');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
-          SET delivery_offer_rsd=$2, version=version+1, updated_at=now() WHERE id=$1 RETURNING version`, [id, deliveryFeeRsd]);
+          SET delivery_offer_rsd=$2, admin_reminder_due_at=NULL, version=version+1, updated_at=now()
+          WHERE id=$1 RETURNING version`, [id, deliveryFeeRsd]);
         await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
           WHERE order_id=$1 AND event_kind='delivery_offer' AND state='pending'`, [id]);
         await client.query(`INSERT INTO belgrade_shop_order_events (order_id,order_version,actor_id,status,delivery_fee_rsd)
@@ -645,7 +666,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
           }
         } else if (alternativeStarts.length) return await reject(400, 'SCHEDULE_WINDOW_REQUIRED');
         const { rows: [updated] } = await client.query(`UPDATE belgrade_shop_orders
-          SET version=version+1, updated_at=now(), delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
+          SET version=version+1, updated_at=now(), admin_reminder_due_at=NULL,
+            delivery_offer_rsd=CASE WHEN $2 THEN $3 ELSE delivery_offer_rsd END
           WHERE id=$1 RETURNING version`, [id, recordAgreement, fee]);
         if (recordAgreement) {
           await client.query(`UPDATE belgrade_shop_notifications SET state='skipped'
@@ -685,7 +707,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
         SET status = $2, delivery_fee_rsd = $3, fulfillment_date = $4, fulfillment_time = $5, fulfillment_time_end = $7,
           delivery_agreed_at = CASE WHEN $6 THEN now() ELSE delivery_agreed_at END,
           delivery_offer_rsd = CASE WHEN $8 THEN $3 ELSE delivery_offer_rsd END,
-          version = version + 1, updated_at = now() WHERE id = $1 RETURNING version`,
+          admin_reminder_due_at = NULL, version = version + 1, updated_at = now() WHERE id = $1 RETURNING version`,
       [id, nextStatus, fee, date, time, recordAgreement, timeEnd, agreedDelivery && manualDelivery]);
       await client.query(`INSERT INTO belgrade_shop_order_events
         (order_id, order_version, actor_id, status, delivery_fee_rsd, fulfillment_date, fulfillment_time)

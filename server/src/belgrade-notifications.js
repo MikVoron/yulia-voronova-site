@@ -966,6 +966,27 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         WHERE order_id = $1 AND order_version = $2 AND channel = $3 AND lease_token = $4`,
       [row.order_id, row.order_version, row.channel, lease, state]);
     }
+
+    if (channels.includes('admin_telegram')) {
+      for (let i = 0; i < 10; i++) {
+        const { rows: [order] } = await database.query(`WITH next AS (
+            SELECT id FROM belgrade_shop_orders
+            WHERE status = 'pending_confirmation' AND admin_reminder_due_at <= now()
+            ORDER BY admin_reminder_due_at, id LIMIT 1 FOR NO KEY UPDATE SKIP LOCKED
+          )
+          UPDATE belgrade_shop_orders o SET admin_reminder_due_at = now() + interval '5 minutes'
+          FROM next WHERE o.id = next.id RETURNING o.id::text, o.public_code`);
+        if (!order) break;
+        try {
+          await sendTelegram(adminChat, `Напоминание: заказ №${order.public_code} ждёт обработки.`, {
+            inline_keyboard: [[{ text: 'Открыть заказ',
+              url: 'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + order.id }]]
+          });
+        } catch {
+          log.warn({ orderId: order.id }, 'Belgrade admin order reminder delivery failed');
+        }
+      }
+    }
   };
 }
 

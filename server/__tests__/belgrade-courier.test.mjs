@@ -35,7 +35,7 @@ let adminHeaders, app, buyerApp, updateId = 0;
 beforeAll(async () => {
   await pg.exec('CREATE ROLE smartplate');
   const dir = new URL('../migrations/', import.meta.url);
-  for (const filename of readdirSync(dir).filter(name => /^0[4567]\d_belgrade_/.test(name)).sort()) {
+  for (const filename of readdirSync(dir).filter(name => /^\d{3}_belgrade_/.test(name)).sort()) {
     await pg.exec(readFileSync(new URL(filename, dir), 'utf8'));
   }
   vi.stubEnv('JWT_SECRET', 'isolated-courier-jwt-secret-only-for-validation');
@@ -94,6 +94,57 @@ function submitOrder(payload, remoteAddress = '192.0.2.1') {
   return buyerApp.inject({ method: 'POST', url: '/shop/belgrade/orders', payload, remoteAddress });
 }
 
+it('reminds only the admin after fifteen minutes and repeats every five minutes until the linked order is acknowledged', async () => {
+  const payload = await pickupRequest();
+  const sendTelegram = vi.fn(async () => {});
+  const dispatch = createDispatcher({ database: db, channels: ['admin_telegram'], sendTelegram, adminChat: config.adminChat });
+  await pg.exec('SET ROLE smartplate');
+  try {
+    expect((await submitOrder(payload)).statusCode).toBe(201);
+    const { rows: [saved] } = await query(`SELECT id, public_code, version,
+      admin_reminder_due_at - created_at = interval '15 minutes' AS due_in_fifteen
+      FROM belgrade_shop_orders WHERE request_id=$1`, [payload.requestId]);
+    expect(saved.due_in_fifteen).toBe(true);
+    await dispatch();
+    expect(sendTelegram).toHaveBeenCalledTimes(1);
+    expect(sendTelegram.mock.calls[0][1]).toContain('Новый заказ №' + saved.public_code);
+
+    const makeDue = () => query('UPDATE belgrade_shop_orders SET admin_reminder_due_at=now() WHERE id=$1', [saved.id]);
+    const reminder = () => query(`SELECT status, version, admin_reminder_due_at,
+      extract(epoch FROM admin_reminder_due_at - now()) AS seconds_left FROM belgrade_shop_orders WHERE id=$1`, [saved.id]);
+    const viewed = await app.inject({ method: 'GET', url: ordersPath + '?order=' + saved.id, headers: adminHeaders });
+    expect(viewed.statusCode).toBe(200);
+    await makeDue();
+    await Promise.all([dispatch(), dispatch()]);
+    expect(sendTelegram).toHaveBeenCalledTimes(2);
+    expect(sendTelegram).toHaveBeenLastCalledWith(config.adminChat, expect.stringContaining(saved.public_code), {
+      inline_keyboard: [[{ text: 'Открыть заказ', url: 'https://plate.voronova.online/admin.html?tab=belgrade-orders&order=' + saved.id }]]
+    });
+    const secondsLeft = Number((await reminder()).rows[0].seconds_left);
+    expect(secondsLeft).toBeGreaterThan(295);
+    expect(secondsLeft).toBeLessThanOrEqual(300);
+    await dispatch();
+    expect(sendTelegram).toHaveBeenCalledTimes(2);
+
+    await makeDue();
+    await dispatch();
+    expect(sendTelegram).toHaveBeenCalledTimes(3);
+
+    const acknowledge = headers => app.inject({ method: 'POST', url: ordersPath + '/' + saved.id + '/acknowledge', headers });
+    expect((await acknowledge({})).statusCode).toBe(401);
+    const buyerToken = generateAccessToken({ id: randomUUID(), email: 'buyer@example.com', role: 'user' });
+    expect((await acknowledge({ authorization: 'Bearer ' + buyerToken })).statusCode).toBe(403);
+    expect((await reminder()).rows[0].admin_reminder_due_at).toBeInstanceOf(Date);
+    expect((await acknowledge(adminHeaders)).statusCode).toBe(204);
+    expect((await acknowledge(adminHeaders)).statusCode).toBe(204);
+    expect((await reminder()).rows[0]).toMatchObject({ status: 'pending_confirmation', version: saved.version, admin_reminder_due_at: null });
+    await dispatch();
+    expect(sendTelegram).toHaveBeenCalledTimes(3);
+  } finally {
+    await pg.exec('RESET ROLE');
+  }
+});
+
 it('reserves current stock once on confirmation and keeps the rest made to order', async () => {
   const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [stockProduct])).rows[0].stock_packs;
   const setStock = count => query('UPDATE belgrade_shop_products SET stock_packs=$2 WHERE id=$1', [stockProduct, count]);
@@ -142,6 +193,8 @@ it('reserves only when a buyer accepts an offered time on the private order page
       payload: { action: 'offer_schedule', version: saved.version, fulfillmentDate: '2099-06-15',
         fulfillmentTime: '12:00', fulfillmentTimeEnd: '14:00' } });
     expect(offered.statusCode).toBe(200);
+    const { rows: [pending] } = await query('SELECT admin_reminder_due_at FROM belgrade_shop_orders WHERE id=$1', [saved.id]);
+    expect(pending.admin_reminder_due_at).toBeNull();
     const stock = async () => (await query('SELECT stock_packs FROM belgrade_shop_products WHERE id=$1', [stockProduct])).rows[0].stock_packs;
     expect(await stock()).toBe(1);
     const accept = () => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status/schedule',
@@ -294,12 +347,12 @@ it('lets only an admin send a message to the email stored on the order', async (
   expect(sendOrderMessage).toHaveBeenCalledExactlyOnceWith(saved.email, {
     reference: saved.public_code, locale: 'en', text: 'Your order\nThanks!'
   });
-  const { rows: [current] } = await query('SELECT status, version FROM belgrade_shop_orders WHERE id = $1', [saved.id]);
-  expect(current).toEqual({ status: saved.status, version: saved.version });
+  const { rows: [current] } = await query('SELECT status, version, admin_reminder_due_at FROM belgrade_shop_orders WHERE id = $1', [saved.id]);
+  expect(current).toEqual({ status: saved.status, version: saved.version, admin_reminder_due_at: null });
 });
 
 it('rejects empty messages and ambiguous addresses and reports SMTP failures', async () => {
-  const saved = await order();
+  const saved = await order({ status: 'pending_confirmation' });
   const submit = (text, id = saved.id) => app.inject({ method: 'POST', url: ordersPath + '/' + id + '/email',
     headers: adminHeaders, payload: { text } });
   expect((await submit('  \n ')).statusCode).toBe(400);
@@ -313,6 +366,8 @@ it('rejects empty messages and ambiguous addresses and reports SMTP failures', a
   const response = await submit('Hello');
   expect(response.statusCode).toBe(502);
   expect(response.json()).toEqual({ error: 'ORDER_EMAIL_SEND_FAILED' });
+  const { rows: [current] } = await query('SELECT admin_reminder_due_at FROM belgrade_shop_orders WHERE id = $1', [saved.id]);
+  expect(current.admin_reminder_due_at).toEqual(saved.admin_reminder_due_at);
 });
 
 it('reminds admins seven days after handover and only clears a reminder after manual email succeeds', async () => {

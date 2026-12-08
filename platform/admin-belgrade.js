@@ -164,7 +164,8 @@
     let emailTarget;
     let deleteTarget;
     const requested = new URLSearchParams(location.search).get('order');
-    let orderToOpen = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
+    const linkedOrder = /^[1-9][0-9]{0,17}$/.test(requested ?? '') ? requested : null;
+    let orderToOpen = linkedOrder;
 
     const formatPrice = price => money.format(price) + ' RSD';
 
@@ -1395,7 +1396,14 @@
             more.parentElement.hidden = !next;
             renderQueue(openOrder ?? selectedNumber);
             const openedOrder = openOrder && selected?.order.orderNumber === openOrder;
-            if (openedOrder) showOrder(selected, true);
+            if (openedOrder) {
+                showOrder(selected, true);
+                if (openOrder === linkedOrder && selected.order.status === 'pending_confirmation') {
+                    void api(endpoint + '/' + linkedOrder + '/acknowledge', { method: 'POST', keepalive: true }).catch(() => {
+                        if (version === loadVersion) message.textContent = 'Не удалось отключить напоминания. Откройте ссылку ещё раз.';
+                    });
+                }
+            }
             if (notice && !append && !openedOrder && selected?.order.orderNumber !== selectedNumber) {
                 queue.dataset.orderScreen = 'list';
                 back.hidden = true;

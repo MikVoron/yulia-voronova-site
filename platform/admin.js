@@ -1,6 +1,7 @@
 (function() {
     // ── Auth check ──
-    if (!Auth.isLoggedIn()) { location.href = 'login.html?return=admin.html'; return; }
+    var loginUrl = 'login.html?return=' + encodeURIComponent('admin.html' + location.search);
+    if (!Auth.isLoggedIn()) { location.href = loginUrl; return; }
     var user = Auth.getUser();
     if (!user || user.role !== 'admin') { alert('Нет прав администратора'); location.href = 'index.html'; return; }
     document.getElementById('admin-email').textContent = user.email || '';
@@ -38,13 +39,13 @@
                         if (ok) {
                             opts.headers['Authorization'] = 'Bearer ' + Auth.getToken();
                             return fetch(API_BASE + path, opts).then(function(r2) {
-                                if (r2.status === 401) { location.href = 'login.html?return=admin.html'; }
+                                if (r2.status === 401) { location.href = loginUrl; }
                                 if (r2.status === 403) { showToast('Нет прав администратора'); throw new Error('403'); }
                                 if (r2.status === 429) { showToast('Слишком много запросов, подождите'); throw new Error('429'); }
                                 return parseOrThrow(r2);
                             });
                         }
-                        location.href = 'login.html?return=admin.html';
+                        location.href = loginUrl;
                     });
                 }
                 if (res.status === 403) { showToast('Нет прав администратора'); throw new Error('403'); }

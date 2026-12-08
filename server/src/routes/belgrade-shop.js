@@ -287,7 +287,8 @@ async function belgradeShopRoutes(fastify, options) {
         }
         if (order.delivery_house_key) await lockAddress(client, { house: order.delivery_house_key });
         await releaseStock(client, order.id);
-        await client.query(`UPDATE belgrade_shop_orders SET status='cancelled', version=version+1, updated_at=now() WHERE id=$1`, [order.id]);
+        await client.query(`UPDATE belgrade_shop_orders SET status='cancelled', admin_reminder_due_at=NULL,
+          version=version+1, updated_at=now() WHERE id=$1`, [order.id]);
         await client.query(`INSERT INTO belgrade_shop_order_events
           (order_id, order_version, status, delivery_fee_rsd, fulfillment_date, fulfillment_time, cancellation_reason)
           SELECT id, version, status, delivery_fee_rsd, fulfillment_date, fulfillment_time, $2
