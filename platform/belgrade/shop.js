@@ -141,10 +141,12 @@
       "checkoutRateLimit": "Слишком много попыток оформления. Попробуйте немного позже.",
       "checkoutSavedTitle": "Заказ получен",
       "checkoutOrderNumber": "Ваш заказ № {number}",
-      "checkoutSaved": "Заказ ожидает подтверждения. Кухня уточнит наличие при подтверждении.",
+      "checkoutSaved": "Сейчас проверим, всё ли есть в наличии, и сообщим вам о результате.",
       "checkoutTelegram": "Уведомления в Telegram",
       "checkoutFollowTelegram": "Следить за заказом в Telegram",
-      "checkoutFollowTelegramMobile": "Следить за заказом",
+      "checkoutTelegramPending": "Уведомления в Telegram ещё не подключены",
+      "checkoutTelegramStart": "В Telegram нажмите «Старт», чтобы получать обновления по заказу.",
+      "checkoutTelegramEmail": "Пока обновления приходят на email.",
       "checkoutMyOrder": "Мой заказ",
       "checkoutCopyOrder": "Скопировать ссылку",
       "checkoutOrderCopied": "Ссылка скопирована.",
@@ -331,10 +333,12 @@
       "checkoutRateLimit": "Previše pokušaja slanja porudžbine. Pokušajte ponovo malo kasnije.",
       "checkoutSavedTitle": "Porudžbina je primljena",
       "checkoutOrderNumber": "Vaša porudžbina br. {number}",
-      "checkoutSaved": "Porudžbina čeka potvrdu. Kuhinja će pri potvrdi proveriti stanje zaliha.",
+      "checkoutSaved": "Sada ćemo proveriti da li je sve na stanju i javiti vam.",
       "checkoutTelegram": "Obaveštenja na Telegramu",
       "checkoutFollowTelegram": "Prati porudžbinu na Telegramu",
-      "checkoutFollowTelegramMobile": "Prati porudžbinu",
+      "checkoutTelegramPending": "Obaveštenja na Telegramu još nisu uključena",
+      "checkoutTelegramStart": "U Telegramu pritisnite „Start” da biste dobijali novosti o porudžbini.",
+      "checkoutTelegramEmail": "Za sada obaveštenja stižu na imejl.",
       "checkoutMyOrder": "Moja porudžbina",
       "checkoutCopyOrder": "Kopiraj link",
       "checkoutOrderCopied": "Link je kopiran.",
@@ -515,10 +519,12 @@
       "checkoutRateLimit": "Too many order attempts. Please try again shortly.",
       "checkoutSavedTitle": "Order received",
       "checkoutOrderNumber": "Your order #{number}",
-      "checkoutSaved": "Your order is awaiting confirmation. The kitchen will check availability when confirming it.",
+      "checkoutSaved": "We’ll check whether everything is in stock and let you know.",
       "checkoutTelegram": "Telegram updates",
       "checkoutFollowTelegram": "Track your order on Telegram",
-      "checkoutFollowTelegramMobile": "Track your order",
+      "checkoutTelegramPending": "Telegram notifications are not yet enabled",
+      "checkoutTelegramStart": "In Telegram, tap Start to receive updates about your order.",
+      "checkoutTelegramEmail": "For now, updates will arrive by email.",
       "checkoutMyOrder": "My order",
       "checkoutCopyOrder": "Copy link",
       "checkoutOrderCopied": "Link copied.",
@@ -822,6 +828,7 @@
     const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
     const telegramLabel = telegramLink.querySelector('.belgrade-telegram-label');
     const telegramMobileLabel = telegramLink.querySelector('.belgrade-telegram-label-mobile');
+    const telegramNotice = confirmation.querySelector('.belgrade-receipt-telegram');
     const orderLink = confirmation.querySelector('.belgrade-my-order');
     const receiptLinks = confirmation.querySelector('.belgrade-receipt-links');
     const copyOrder = confirmation.querySelector('.belgrade-copy-order');
@@ -1239,15 +1246,18 @@
       const preferTelegram = successfulOrder?.contactChannel === 'telegram' && !telegramLink.hidden;
       const primaryLink = preferTelegram ? telegramLink : orderLink;
       const secondaryLink = preferTelegram ? orderLink : telegramLink;
-      if (primaryLink.nextElementSibling !== receiptLinks) {
+      if (telegramNotice) telegramNotice.hidden = !preferTelegram;
+      if (preferTelegram && telegramNotice) {
+        if (telegramLink.parentElement !== telegramNotice) telegramNotice.lastElementChild.before(telegramLink);
+      } else if (primaryLink.nextElementSibling !== receiptLinks) {
         receiptLinks.before(primaryLink);
-        receiptLinks.append(secondaryLink);
       }
+      if (secondaryLink.parentElement !== receiptLinks) receiptLinks.append(secondaryLink);
       primaryLink.classList.replace('belgrade-order-secondary', 'belgrade-order-primary');
       secondaryLink.classList.replace('belgrade-order-primary', 'belgrade-order-secondary');
       telegramLabel.textContent = preferTelegram ? text.checkoutFollowTelegram : text.checkoutTelegram;
       telegramLink.setAttribute('aria-label', telegramLabel.textContent);
-      telegramMobileLabel.textContent = text.checkoutFollowTelegramMobile;
+      telegramMobileLabel.textContent = text.checkoutFollowTelegram;
       if (successfulOrder) {
         receiptNumber.textContent = text.checkoutOrderNumber.replace('{number}', successfulOrder.orderNumber);
         receiptAmount.textContent = successfulOrder.totalRsd === null

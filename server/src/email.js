@@ -720,12 +720,15 @@ async function sendReviewDiscussionReply(to, data, notificationId) {
 const BELGRADE_EMAIL_TEXT = {
   ru: { title: 'Нужна помощь?', message: app => 'Написать в ' + app, name: 'Кухня Юлии Вороновой',
     linkText: 'Открыть магазин', orderLabel: 'Мой заказ', orderNumber: 'Заказ №', confirm: 'Подтвердить',
+    telegramLabel: 'Следить за заказом в Telegram', telegramStart: 'В Telegram нажмите «Старт», чтобы получать обновления по заказу.',
     confirmationHint: 'На странице заказа подтвердите это время или предложите другое.' },
   'sr-Latn': { title: 'Potrebna vam je pomoć?', message: app => 'Pišite nam na ' + app + 'u', name: 'Kuhinja Julije Voronove',
     linkText: 'Otvori prodavnicu', orderLabel: 'Moja porudžbina', orderNumber: 'Porudžbina br. ', confirm: 'Potvrdi',
+    telegramLabel: 'Prati porudžbinu na Telegramu', telegramStart: 'U Telegramu pritisnite „Start” da biste dobijali novosti o porudžbini.',
     confirmationHint: 'Na stranici porudžbine potvrdite ovaj termin ili predložite drugi.' },
   en: { title: 'Need help?', message: app => 'Message us on ' + app, name: 'Yulia Voronova’s Kitchen',
     linkText: 'Open the shop', orderLabel: 'My order', orderNumber: 'Order #', confirm: 'Confirm',
+    telegramLabel: 'Track your order on Telegram', telegramStart: 'In Telegram, tap Start to receive updates about your order.',
     confirmationHint: 'Open your order to confirm this time or suggest another.' }
 };
 
@@ -799,7 +802,7 @@ function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
   return sendBelgradeEmail(to, subject ?? orderLabel, body, { locale, preheader: text.split(/[\r\n]/, 1)[0].slice(0, 150) });
 }
 
-function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null) {
+function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl, scheduleOffer = null, telegramLink) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
   const text = BELGRADE_EMAIL_TEXT[locale];
   const orderLink = orderUrl && !scheduleOffer ? btn(escHtml(text.orderLabel), escHtml(orderUrl), '0', true) : '';
@@ -813,7 +816,10 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
     + (scheduleOffer.feeNote ? paragraph(escHtml(scheduleOffer.feeNote), '0 0 8px') : '')
     + (orderUrl ? btn(escHtml(text.confirm), escHtml(orderUrl), '4px 0 8px', true) + smallText(text.confirmationHint, '0 0 18px') : '')
     : heading(escHtml(subject), '', true);
-  const body = intro + lines.map(line => Array.isArray(line) ? belgradeAmounts(line) : paragraph(escHtml(line))).join('') + orderLink;
+  const telegram = telegramLink
+    ? smallText(escHtml(text.telegramStart), '16px 0 8px') + btn(escHtml(text.telegramLabel), escHtml(telegramLink), '0', true)
+    : '';
+  const body = intro + lines.map(line => Array.isArray(line) ? belgradeAmounts(line) : paragraph(escHtml(line))).join('') + orderLink + telegram;
   const preheader = scheduleOffer?.options ? scheduleOffer.options.join(' · ') :
     scheduleOffer ? scheduleOffer.time + ' · ' + scheduleOffer.question : lines[0] ?? subject;
   return sendBelgradeEmail(to, subject, body, { locale, preheader, messageId: '<belgrade-order-' + id + '@voronova.online>' });

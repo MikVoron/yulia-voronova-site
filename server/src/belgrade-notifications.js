@@ -797,7 +797,7 @@ async function telegramSend(token, chatId, text, replyMarkup) {
   });
 }
 
-function createDispatcher({ database, channels, sendEmail, sendTelegram, adminChat, log = console }) {
+function createDispatcher({ database, channels, sendEmail, sendTelegram, adminChat, config = telegramConfig(), log = console }) {
   return async function dispatch() {
     if (!channels.length) return;
     await database.query(`UPDATE belgrade_shop_notifications n
@@ -826,7 +826,8 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
         o.version AS current_version, o.status AS current_status,
         ((n.fulfillment_date + n.fulfillment_time) AT TIME ZONE 'Europe/Belgrade') > now() AS upcoming,
         o.public_code, o.email, o.locale, o.fulfillment, o.subtotal_rsd, o.delivery_fee_source, o.telegram_chat_id::text,
-        o.tracking_token, o.delivery_email_availability IS NOT NULL AS email_scheduling,
+        o.tracking_token, o.contact_channel, o.request_id, o.created_at, o.telegram_linked_at,
+        o.delivery_email_availability IS NOT NULL AS email_scheduling,
         ${openEmailAvailability} AS email_availability,
         (SELECT ${scheduleAlternativeStarts('s', true)} FROM belgrade_shop_schedule_offers s
           WHERE s.order_id=o.id AND s.order_version=n.order_version) AS alternative_starts,
@@ -859,8 +860,11 @@ function createDispatcher({ database, channels, sendEmail, sendTelegram, adminCh
             if (row.order_status === 'pending_confirmation' && row.event_kind === 'status' && row.preference_available) {
               lines.push(copy[row.locale].preferenceEmail);
             }
+            const telegramLink = row.order_version === 1 && row.event_kind === 'status' &&
+              row.order_status === 'pending_confirmation' && row.contact_channel === 'telegram'
+              ? buyerLink({ ...row, id: row.order_id }, row.request_id, config) : undefined;
             await sendEmail(row.email, title, lines, row.public_code + '-' + row.order_version,
-              row.locale, trackingUrl(row.tracking_token), scheduleOffer);
+              row.locale, trackingUrl(row.tracking_token), scheduleOffer, ...(telegramLink ? [telegramLink] : []));
           }
         } else if (row.channel === 'buyer_delivery_dates') {
           if (!row.telegram_chat_id || !row.delivery_date_required || row.delivery_selected_date ||
@@ -1004,7 +1008,7 @@ function startBelgradeNotifications(app) {
   if (config.buyerEnabled) channels.push('buyer_telegram', 'buyer_courier_telegram', 'buyer_delivery_preference', 'buyer_delivery_dates');
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) channels.push('email');
   const dispatch = createDispatcher({
-    database, channels, log: app.log, adminChat: config.adminChat,
+    database, channels, log: app.log, adminChat: config.adminChat, config,
     sendEmail: require('./email').sendBelgradeOrderUpdate,
     sendTelegram: (chat, text, replyMarkup) => telegramSend(config.token, chat, text, replyMarkup)
   });

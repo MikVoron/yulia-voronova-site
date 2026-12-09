@@ -529,6 +529,10 @@ it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local pho
   expect(listed.json().orders[0]).toMatchObject({
     publicCode: orderNumber, contactChannel, contactHandle: '@guest_order', trackingUrl: 'https://plate.voronova.online' + trackingPath
   });
+  const sendEmail = vi.fn();
+  await createDispatcher({ database: db, channels: ['email'], sendEmail, config })();
+  expect(sendEmail).toHaveBeenCalledTimes(1);
+  expect(sendEmail.mock.calls[0][7]).toBe(contactChannel === 'telegram' ? telegramLink : undefined);
 });
 
 it('shows saved items for an older order, including unpublished products, in the order language', async () => {

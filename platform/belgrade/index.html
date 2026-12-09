@@ -46,10 +46,10 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261206-chat-pulse">
+  <link rel="stylesheet" href="shop.css?v=20261209-telegram-tracking">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
-  <script src="shop.js?v=20261207-pickup-address" defer></script>
+  <script src="shop.js?v=20261209-telegram-tracking" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -593,11 +593,16 @@
             <span class="belgrade-receipt-check" aria-hidden="true">✓</span>
             <div>
               <strong class="belgrade-receipt-number"></strong>
-              <p data-copy="checkoutSaved">Заказ ожидает подтверждения. Кухня уточнит наличие при подтверждении.</p>
+              <p data-copy="checkoutSaved">Сейчас проверим, всё ли есть в наличии, и сообщим вам о результате.</p>
             </div>
             <p class="belgrade-receipt-amount"></p>
           </div>
           <a class="belgrade-order-primary belgrade-my-order" hidden><span data-copy="checkoutMyOrder">Мой заказ</span><span aria-hidden="true">→</span></a>
+          <div class="belgrade-receipt-telegram" hidden>
+            <strong data-copy="checkoutTelegramPending">Уведомления в Telegram ещё не подключены</strong>
+            <p data-copy="checkoutTelegramStart">В Telegram нажмите «Старт», чтобы получать обновления по заказу.</p>
+            <p class="belgrade-receipt-telegram-email" data-copy="checkoutTelegramEmail">Пока обновления приходят на email.</p>
+          </div>
           <div class="belgrade-receipt-links">
             <button type="button" class="belgrade-order-secondary belgrade-copy-order" data-copy="checkoutCopyOrder" hidden>Скопировать ссылку</button>
             <a class="belgrade-order-secondary belgrade-telegram-connect" target="_blank" rel="noopener noreferrer" hidden>

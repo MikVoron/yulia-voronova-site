@@ -87,6 +87,16 @@ describe('email template escaping', () => {
     expect(html).toMatch(/href="https:\/\/t\.me\/\+380631666403"[^>]*>[\s\S]*?email-telegram\.png" alt="Telegram"/);
   });
 
+  it('explains how to start Telegram tracking in an order receipt email', async () => {
+    const telegramLink = 'https://t.me/TestKitchenBot?start=BG-ABC123_order';
+    await email.sendBelgradeOrderUpdate('buyer@example.test', 'Заказ №BG-ABC123', [], 'ORDER-1', 'ru',
+      'https://plate.voronova.online/belgrade/order.html#tracked-order', null, telegramLink);
+    const { html } = sendMail.mock.lastCall[0];
+    expect(html).toContain('В Telegram нажмите «Старт», чтобы получать обновления по заказу.');
+    expect(html).toContain('href="' + telegramLink + '"');
+    expect(html).toContain('Следить за заказом в Telegram');
+  });
+
   it('sends a manual order message with Kitchen branding, a reply address and escaped multiline text', async () => {
     await email.sendBelgradeOrderMessage('buyer@example.test', {
       reference: 'BG-TEST', locale: 'sr-Latn', text: 'Zdravo {{FOOTER}}!\r\n\r\nA&B <script>'
