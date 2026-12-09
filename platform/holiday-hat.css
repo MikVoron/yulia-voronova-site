@@ -38,12 +38,15 @@ html[lang="en"] .holiday-hat--kitchen {
   display: none;
 }
 
-.sp-brand:focus-visible .holiday-hat::before {
+:is(.sp-brand, .brand, .policy-brand, .belgrade-heading):focus-visible .holiday-hat::before {
   transform: translateY(-24%) rotate(-10deg);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .sp-brand:hover .holiday-hat::before,
+  .brand:hover .holiday-hat::before,
+  .policy-brand:hover .holiday-hat::before,
+  .lp-brand:hover .holiday-hat::before,
   .reference-header-title:hover .holiday-hat::before {
     transform: translateY(-24%) rotate(-10deg);
   }
