@@ -1,0 +1,48 @@
+.holiday-garland {
+  position: relative;
+  z-index: 32;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+
+.holiday-garland::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 43px;
+  margin-inline: auto;
+}
+
+.holiday-garland--colorful::before {
+  inset-block-start: 0;
+  background: url('images/holiday-colorful.webp') center top / 1440px 100% repeat-x;
+}
+
+.holiday-garland--warm::before {
+  inset-block-start: 2px;
+  width: min(1180px, calc(100% - 72px));
+  background: url('images/holiday-warm.webp') center top / 100% 100% no-repeat;
+}
+
+@media (max-width: 699px) {
+  .holiday-garland::before {
+    height: 33px;
+  }
+
+  .holiday-garland--colorful::before {
+    background-image: url('images/holiday-colorful-mobile.webp');
+    background-size: 390px 100%;
+  }
+
+  .holiday-garland--warm::before {
+    width: min(430px, calc(100% - 36px));
+    background-image: url('images/holiday-warm-mobile.webp');
+  }
+}
+
+@media (max-width: 560px) {
+  #belgrade-shop .holiday-garland + .reference-hero .reference-pitch {
+    padding-block-start: 34px;
+  }
+}
