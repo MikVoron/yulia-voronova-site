@@ -1,3 +1,13 @@
 body {
 	visibility: hidden;
 }
+
+#hero-favorites-link[hidden] {
+	display: none;
+}
+
+.sp-home-session-pending #intro-block,
+.sp-home-session-pending #user-wrap .sp-profile,
+.sp-home-session-pending #user-wrap .sp-updates {
+	visibility: hidden;
+}

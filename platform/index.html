@@ -29,13 +29,13 @@
 	<meta name="twitter:image:alt" content="Умная тарелка — персональный помощник в сбалансированном питании">
 	<script src="seo.js?v=20260817-broth-yield"></script>
 	<script src="index-seo.js?v=20260830-nutritionist-snippet"></script>
-	<script src="index-bootstrap.js?v=20260831-optional-guest-tour"></script>
+	<script src="index-bootstrap.js?v=20261209-guest-first-frame"></script>
 	<link rel="icon" type="image/svg+xml" href="plate-favicon.svg">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preload" href="/vendor/playfair-brand-700.woff2" as="font" type="font/woff2" crossorigin>
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Playfair+Display:wght@700&family=Montserrat:wght@400;500;600;700;800&family=DM+Serif+Text:ital@0;1&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="index-critical.css?v=20260713-csp-static">
+	<link rel="stylesheet" href="index-critical.css?v=20261209-guest-first-frame">
 	<link rel="stylesheet" href="style-v4.css?v=20261204-profile-name" id="vcss">
 	<link rel="stylesheet" href="jivo-chat-modal.css?v=20261030-jivo">
 	<link rel="stylesheet" href="index.css?v=20261201-kitchen-nav">
@@ -46,7 +46,7 @@
 	<link rel="stylesheet" href="/brand-wordmark.css?v=20261209">
 </head>
 
-<body class="v-page sp-home">
+<body class="v-page sp-home sp-home-guest">
 
 	<!-- HEADER (editorial, per SmartPlate Homepage Mockup) -->
 	<header class="sp-header" id="hdr">
@@ -93,7 +93,7 @@
 					<span class="plate-count" hidden>0</span>
 				</button>
 				<div class="v-user-wrap" id="user-wrap">
-					<button class="sp-profile" id="user-badge" data-sp-action="user-menu" type="button">
+					<button class="sp-profile is-guest" id="user-badge" data-sp-action="user-menu" type="button">
 						<span class="v-user-avatar" id="u-ava" aria-hidden="true">?</span>
 						<svg class="sp-profile-guest-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor">
 							<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -466,7 +466,7 @@
 </section>
 </div>
 				<div class="sp-hero-text">
-					<a class="sp-hero-favorites" id="hero-favorites-link" href="cabinet.html?tab=favorites" aria-label="Открыть избранные рецепты">
+					<a class="sp-hero-favorites" id="hero-favorites-link" href="cabinet.html?tab=favorites" aria-label="Открыть избранные рецепты" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
 						</svg>
@@ -711,7 +711,7 @@
 	<script src="review-badges.js?v=20261120-badge-notice"></script>
 	<script src="ingredients.js?v=20261007-pumpkin"></script>
 <script src="header-nav.js?v=20261203-home-canonical"></script>
-<script src="index-page.js?v=20261209-dietary-filter"></script>
+<script src="index-page.js?v=20261209-guest-first-frame"></script>
 	<script src="jivo-chat-modal.js?v=20261030-jivo"></script>
 <script src="harvard-guide-nav.js?v=20261204-profile-name"></script>
 </body>

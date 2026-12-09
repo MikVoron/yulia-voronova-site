@@ -154,11 +154,11 @@
 				.catch(function () { });
 		}
 		function updateHeroTrialCta() {
+			const isGuest = Auth.isGuest();
+			document.body.classList.toggle('sp-home-guest', isGuest);
 			const trialCta = document.getElementById('hero-trial-cta');
 			if (!trialCta) return;
 			updateHeroOfferPrice();
-			const isGuest = Auth.isGuest();
-			document.body.classList.toggle('sp-home-guest', isGuest);
 			const tourTrigger = document.getElementById('guest-tour-trigger');
 			if (tourTrigger) {
 				tourTrigger.textContent = isGuest
@@ -417,6 +417,7 @@
 			cards.forEach(card => observer.observe(card));
 		})();
 
+		userBadge?.classList.toggle('is-guest', !user);
 		if (user) {
 			const customName = Auth.getDisplayName();
 			Auth.renderAvatar(document.getElementById('u-ava'), customName || user.email);
@@ -443,14 +444,14 @@
 					: (timeGreet + '!');
 			}
 		} else {
-			// Гость: editorial-кнопка «Войти», аватар скрыт через .sp-profile.is-guest.
-			// Hero title/sub оставляем как в HTML — маркетинговый текст для незалогиненных.
 			const uName = document.getElementById('u-name');
 			if (uName) uName.textContent = 'Войти';
 			const dd = document.getElementById('user-dropdown');
 			if (dd) dd.remove();
-			if (userBadge) userBadge.classList.add('is-guest');
 		}
+		const heroFavorites = document.getElementById('hero-favorites-link');
+		if (heroFavorites) heroFavorites.hidden = !user;
+		document.documentElement.classList.remove('sp-home-session-pending');
 		updatePlateIcon();
 
 		// Клик по «профильной» пилюле — для гостя редиректит на login, для логина — открывает меню.
