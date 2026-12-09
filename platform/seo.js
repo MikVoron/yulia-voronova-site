@@ -1,6 +1,12 @@
 (function (global) {
     'use strict';
 
+    if (document.currentScript?.hasAttribute('data-recipe-session')) {
+        try {
+            if (global.localStorage.getItem('hp_user')) document.documentElement.classList.add('recipe-session-pending');
+        } catch (_) {}
+    }
+
     const ORIGIN = 'https://plate.voronova.online';
     const SHARE_IMAGE = 'https://plate.voronova.online/images/smartplate-share-v2.jpg';
     const RECIPE_CATEGORY_NAMES = {

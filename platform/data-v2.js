@@ -1587,6 +1587,7 @@ let _contentError = false;
 let _contentErrorType = '';
 let _contentErrorDetails = null;
 let _contentIsStale = false;
+let _contentHasDietaryFilter = false;
 let _contentRefreshInFlight = null;
 const LEGACY_CONTENT_CACHE_PREFIX = 'sp_content_cache_v1:';
 // v4 fixes a guest regression: free recipes retain their public instructions.
@@ -1700,6 +1701,7 @@ function _writeContentCache(payload, savedAt = Date.now()) {
 });
 
 function _applyContentPayload(payload) {
+    _contentHasDietaryFilter = payload.hasDietaryFilter === true;
     Object.keys(RECIPES).forEach(id => { delete RECIPES[id]; });
     Object.keys(CATEGORIES).forEach(id => { delete CATEGORIES[id]; });
 
@@ -1790,6 +1792,7 @@ async function _fetchContentPayload() {
     return {
         recipes: await recipesRes.json(),
         categories: await catsRes.json(),
+        hasDietaryFilter: recipesRes.headers?.get('X-Recipe-Dietary-Filter') === 'active',
         ingredients
     };
 }
@@ -1853,6 +1856,7 @@ async function loadContent() {
 
 function isContentError() { return _contentError; }
 function isContentStale() { return _contentIsStale; }
+function hasContentDietaryFilter() { return _contentHasDietaryFilter; }
 
 function showContentStaleNotice(savedAt) {
     if (!document.body || document.getElementById('content-stale-notice')) return;

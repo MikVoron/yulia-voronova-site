@@ -461,13 +461,12 @@ async function contentRoutes(fastify, options = {}) {
     return { ok: true };
   });
 
-  // GET /content/recipes — all published recipes
-  // Stripping (ingredients, steps, note) применяется по матрице:
+  // Stripping (ingredients, steps, note) применяется по матрице для каталога и прямых ссылок:
   //   guest        → full только для access_level='free'
   //                  закрытым рецептам добавляет безопасный тизер: 3 названия ингредиентов и 1 шаг без фото
   //   trial/active/admin → full для всех
   // См. docs/guest-mode-mvp.md §5A.3
-  fastify.get('/content/recipes', async (req) => {
+  async function loadPublishedRecipes(req, reply, recipeId = null) {
     await optionalAuthenticate(req);
     const tier = req.user ? await getUserTier(req.user.sub) : 'guest';
     const result = await db.query(
@@ -538,17 +537,27 @@ async function contentRoutes(fastify, options = {}) {
                  FROM recipe_categories rc WHERE rc.recipe_id = r.id),
                 ARRAY[r.cat]
               ) AS categories
-       FROM recipes r WHERE r.is_published = true ORDER BY r.sort_order, r.created_at`,
-      [tier]
+       FROM recipes r WHERE r.is_published = true AND ($2::text IS NULL OR r.id = $2)
+       ORDER BY r.sort_order, r.created_at`,
+      [tier, recipeId]
     );
     const dietaryPreferences = await getUserDietaryPreferences(db, req.user?.sub);
-    return result.rows.filter(r => isRecipeCompatible(r, dietaryPreferences)).map(r => {
+    let recipes = result.rows;
+    if (recipeId === null) {
+      if (dietaryPreferences.excluded_flags.length) reply.header('X-Recipe-Dietary-Filter', 'active');
+      recipes = recipes.filter(recipe => isRecipeCompatible(recipe, dietaryPreferences));
+    }
+    return recipes.map(r => {
       // Fallback: если access_level пуст (старые данные до миграции) — выводим из is_free
       const level = r.access_level || (r.is_free ? 'free' : 'pro');
       const {
         preview_ingredients, preview_steps, ingredient_count, step_count,
         ...recipe
       } = r;
+      if (recipeId !== null && !isRecipeCompatible(r, dietaryPreferences)) {
+        recipe.dietary_filter = dietaryPreferences.excluded_flags.length === 1
+          ? dietaryPreferences.excluded_flags[0] : 'multiple';
+      }
       if (userCanSeeRecipe(tier, level)) return recipe;
       const { ingredients, steps, note, ...meta } = recipe;
       if (tier === 'guest' && (level === 'trial' || level === 'pro')) {
@@ -562,6 +571,20 @@ async function contentRoutes(fastify, options = {}) {
       }
       return meta;
     });
+  }
+
+  fastify.get('/content/recipes', async (req, reply) => loadPublishedRecipes(req, reply));
+
+  // Dietary preferences filter discovery. Published recipes remain accessible by ID.
+  fastify.get('/content/recipes/:recipeId', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const { recipeId } = req.params;
+    if (!/^[a-z0-9_-]{1,100}$/.test(recipeId)) {
+      return reply.code(404).send({ error: 'Рецепт не найден' });
+    }
+    const [recipe] = await loadPublishedRecipes(req, reply, recipeId);
+    if (!recipe) return reply.code(404).send({ error: 'Рецепт не найден' });
+    return recipe;
   });
 
   // GET /content/stats — public stats (count of published recipes) for landing page

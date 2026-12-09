@@ -105,8 +105,9 @@ const mockQuery = vi.fn(async (sql, params = []) => {
     return { rows: [{ id: Number(params[6]), type: params[0], text: params[1], title: params[7] ? params[8] : 'Прежний заголовок' }] };
   }
   if (/FROM recipes r WHERE r\.is_published = true/.test(sql)) {
-    const tier = params[0];
-    return { rows: RECIPES.map(r => {
+    const [tier, recipeId] = params;
+    const published = RECIPES.filter(r => r.is_published !== false && (recipeId == null || r.id === recipeId));
+    return { rows: published.map(r => {
       const level = r.access_level || (r.is_free ? 'free' : 'pro');
       const guestLockedPreview = tier === 'guest' && (level === 'trial' || level === 'pro');
       return {
@@ -403,6 +404,55 @@ describe('GET /content/recipes dietary filtering', () => {
       });
       expect(res.statusCode).toBe(200);
       expect(res.json().some(r => r.id === recipe.id)).toBe(false);
+    } finally {
+      RECIPES.pop();
+    }
+  });
+});
+
+describe('GET /content/recipes/:recipeId', () => {
+  it('opens a published recipe by ID while the vegan catalog excludes it', async () => {
+    dietaryPreferences = { excluded_flags: ['vegan'], allow_swaps: true };
+    const recipe = { ...FREE_RECIPE, id: 'chicken-breast', dietary_verified: true, dietary_flags: ['meat'] };
+    RECIPES.push(recipe);
+    const headers = { authorization: 'Bearer ' + makeToken() };
+    try {
+      const catalog = await app.inject({ method: 'GET', url: '/content/recipes', headers });
+      expect(catalog.json().some(row => row.id === recipe.id)).toBe(false);
+      expect(catalog.headers['x-recipe-dietary-filter']).toBe('active');
+
+      const linked = await app.inject({ method: 'GET', url: '/content/recipes/chicken-breast', headers });
+      expect(linked.statusCode).toBe(200);
+      expect(linked.headers['cache-control']).toBe('private, no-store');
+      expect(linked.json()).toMatchObject({ id: recipe.id, dietary_filter: 'vegan', ingredients: recipe.ingredients, steps: recipe.steps });
+    } finally {
+      RECIPES.pop();
+    }
+  });
+
+  it('applies the existing preview and subscription rules to the direct URL', async () => {
+    const url = '/content/recipes/pro-1';
+    const guest = await app.inject({ method: 'GET', url });
+    expect(guest.statusCode).toBe(200);
+    expect(guest.json()).not.toHaveProperty('dietary_filter');
+    expect(guest.json().preview_steps).toEqual([{ text: 'v1' }]);
+    for (const field of ['ingredients', 'steps', 'note']) {
+      expect(guest.json()).not.toHaveProperty(field);
+    }
+
+    userState.role = 'admin';
+    const member = await app.inject({ method: 'GET', url, headers: { authorization: 'Bearer ' + makeToken() } });
+    expect(member.statusCode).toBe(200);
+    expect(member.json()).toMatchObject({ ingredients: PRO_RECIPE.ingredients, steps: PRO_RECIPE.steps, note: PRO_RECIPE.note });
+  });
+
+  it('returns 404 for a draft or an unknown recipe', async () => {
+    RECIPES.push({ ...FREE_RECIPE, id: 'draft-direct', is_published: false });
+    try {
+      for (const id of ['draft-direct', 'unknown-recipe']) {
+        const res = await app.inject({ method: 'GET', url: '/content/recipes/' + id });
+        expect(res.statusCode).toBe(404);
+      }
     } finally {
       RECIPES.pop();
     }

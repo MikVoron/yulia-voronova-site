@@ -56,7 +56,7 @@ fastify.addHook('onRoute', createAdminRouteGuard(requireAdmin));
 fastify.register(cors, {
   origin: corsOrigins,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  exposedHeaders: ['X-Request-Id'],
+  exposedHeaders: ['X-Request-Id', 'X-Recipe-Dietary-Filter'],
   credentials: true
 });
 fastify.register(cookie);
@@ -74,11 +74,22 @@ fastify.register(helmet, {
   referrerPolicy: false
 });
 
-// Global rate limit: 100 req/min per IP
+const catalogueReadRoutes = new Set([
+  '/_seo/home', '/_seo/recipe', '/_seo/category', '/_seo/ingredient',
+  '/content/recipes', '/content/recipes/:recipeId', '/content/categories',
+  '/content/ingredients', '/content/news', '/content/stats', '/content/seasonal',
+  '/content/ratings', '/content/reviews/:recipeId', '/content/video-requests/:recipeId',
+  '/content/review-photos/config', '/content/review-photos', '/content/review-photos/:id/:variant',
+  '/subscription/prices'
+]);
+function isCatalogueRead(req) {
+  return (req.method === 'GET' || req.method === 'HEAD') && catalogueReadRoutes.has(req.routeOptions.url);
+}
+
 fastify.register(rateLimit, {
-  max: 100,
+  max: (req) => isCatalogueRead(req) ? 300 : 100,
   timeWindow: '1 minute',
-  keyGenerator: (req) => req.ip
+  keyGenerator: (req) => isCatalogueRead(req) ? 'catalogue:' + req.ip : req.ip
 });
 fastify.register(authRoutes);
 fastify.register(subscriptionRoutes);

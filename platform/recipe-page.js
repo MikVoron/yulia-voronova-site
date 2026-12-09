@@ -494,8 +494,41 @@
 			_sidebarResizeTimer = setTimeout(placeSidebarForViewport, 150);
 		});
 
+		async function loadLinkedRecipe() {
+			if (!/^[a-z0-9_-]{1,100}$/.test(recipeId)) return null;
+			const token = Auth.getToken();
+			const headers = token ? { Authorization: 'Bearer ' + token } : {};
+			const response = await _fetchWithTimeout(CONTENT_API_BASE + '/content/recipes/' + encodeURIComponent(recipeId), { headers }, 6000);
+			if (response.status === 404) return null;
+			if (!response.ok) throw new Error('Recipe request failed (' + response.status + ')');
+			return response.json();
+		}
+
+		function showDietaryNotice(filter) {
+			const labels = {
+				vegan: 'Только веганские', vegetarian: 'Только вегетарианские',
+				meat: 'Без мяса', fish: 'Без рыбы', milk: 'Без молока', eggs: 'Без яиц',
+				gluten: 'Без глютена', peanuts: 'Без арахиса', nuts: 'Без орехов'
+			};
+			const reason = Object.hasOwn(labels, filter)
+				? 'Этот рецепт скрыт, потому что у вас включён фильтр «' + labels[filter] + '».'
+				: 'Этот рецепт скрыт согласно вашим диетическим ограничениям.';
+			const container = document.getElementById('page-content');
+			container.innerHTML = '<section class="recipe-dietary-notice">'
+				+ '<h1 class="recipe-title">' + escHtml(r.name) + '</h1><p>' + reason + '</p>'
+				+ '<button type="button" class="recipe-inline-action">Посмотреть рецепт</button></section>';
+			if (window.SmartPlateSEO) SmartPlateSEO.setRecipe(r);
+			container.querySelector('button').addEventListener('click', function () {
+				initRecipe();
+				const heading = container.querySelector('h1');
+				if (heading) {
+					heading.tabIndex = -1;
+					heading.focus();
+				}
+			}, { once: true });
+		}
+
 		function initRecipe() {
-			r = RECIPES[recipeId];
 			cat = (fromCat && fromCat !== 'plate' && fromCat !== 'search') ? CATEGORIES[fromCat] : null;
 			if (window.SmartPlateSEO) {
 				if (r) {
@@ -739,14 +772,29 @@
 
 		// Для гостя Favorites/Plate не подгружаем — это серверные синки за токеном.
 		const _authedLoaders = Auth.isLoggedIn() ? [Favorites.load(), Plate.load()] : [];
-		Promise.all([loadContent(), _accessReady, ..._authedLoaders]).then(function () {
+		Promise.all([loadContent(), _accessReady, ..._authedLoaders]).then(async function () {
 			if (isContentError()) {
 				showApiError(document.getElementById('page-content'));
 				return;
 			}
-			initRecipe();
-			// Server-rendered recipe metadata is visible before this JS app loads.
-			// Remove the temporary article only after the normal recipe UI rendered.
+			r = Object.hasOwn(RECIPES, recipeId) ? RECIPES[recipeId] : null;
+			let dietaryFilter;
+			if (!r) {
+				try {
+					const linkedRecipe = await loadLinkedRecipe();
+					if (linkedRecipe) {
+						r = _mapRecipe(linkedRecipe);
+						dietaryFilter = linkedRecipe.dietary_filter;
+					}
+				} catch (err) {
+					console.error('Failed to load linked recipe:', err);
+					showApiError(document.getElementById('page-content'));
+					return;
+				}
+			}
+			if (dietaryFilter) showDietaryNotice(dietaryFilter);
+			else initRecipe();
+			// Replace the server article with the page for the current session.
 			const seoRecipeContent = document.getElementById('seo-recipe-content');
 			if (seoRecipeContent) seoRecipeContent.remove();
 			// Editorial header parity: подставляем nav с подсветкой текущего раздела рецепта.

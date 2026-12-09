@@ -100,6 +100,8 @@
 				return;
 			}
 			Auth.checkAccess({ allowGuest: true }).finally(function () {
+				const dietaryNote = document.getElementById('new-dietary-note');
+				if (dietaryNote) dietaryNote.hidden = !Auth.isLoggedIn() || !window.hasContentDietaryFilter?.();
 				updateGuestOnboardingVisibility();
 				updateHeroTrialCta();
 				updateHeroGuestRecipeCount();
