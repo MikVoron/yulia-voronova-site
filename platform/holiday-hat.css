@@ -1,0 +1,56 @@
+.holiday-hat {
+  position: relative;
+  display: inline-block;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.holiday-hat::before {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: var(--hat-left);
+  inset-block-end: var(--hat-bottom);
+  width: var(--hat-width);
+  aspect-ratio: 5 / 4;
+  background: url('images/holiday-hat.png') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #64221940);
+  content: '';
+}
+
+.holiday-hat--smartplate {
+  --hat-width: clamp(27px, 1.075em, 43px);
+  --hat-left: -0.21em;
+  --hat-bottom: 0.31em;
+}
+
+.sp-brand .sp-masthead-rule {
+  translate: 0 -5px;
+}
+
+.holiday-hat--kitchen {
+  --hat-width: clamp(26px, 1.67em, 35px);
+  --hat-left: -0.32em;
+  --hat-bottom: 0.43em;
+}
+
+/* The English header places "Kitchen" at the end of the name. */
+html[lang="en"] .holiday-hat--kitchen {
+  display: none;
+}
+
+.sp-brand:focus-visible .holiday-hat::before {
+  transform: translateY(-24%) rotate(-10deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sp-brand:hover .holiday-hat::before,
+  .reference-header-title:hover .holiday-hat::before {
+    transform: translateY(-24%) rotate(-10deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .holiday-hat::before {
+    transition: transform 200ms ease-out;
+  }
+}
