@@ -1,0 +1,22 @@
+@font-face {
+  font-family: 'SmartPlate Wordmark';
+  src: url('vendor/playfair-brand-700.woff2') format('woff2');
+  font-display: block;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.sp-brand {
+  max-inline-size: 100%;
+}
+
+.sp-brand .sp-brand-title {
+  inline-size: 6.99em;
+  max-inline-size: 100%;
+  font-family: 'SmartPlate Wordmark', Georgia, serif;
+}
+
+/* The server-rendered recipe article precedes the sticky header in HTML. */
+.v-page:has(> #seo-recipe-content) > .sp-header {
+  order: -1;
+}
