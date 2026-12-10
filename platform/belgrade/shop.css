@@ -317,6 +317,7 @@ body { margin: 0; }
 #belgrade-shop .belgrade-order-page .belgrade-nav { justify-content: flex-start; }
 #belgrade-shop .belgrade-order-page .belgrade-heading { text-decoration: none; }
 #belgrade-shop .belgrade-order-page main { padding-block: clamp(24px, 6vw, 48px); }
+#belgrade-shop .belgrade-order-page .holiday-garland + main { padding-block-start: clamp(42px, 7vw, 56px); }
 #belgrade-shop .belgrade-order-page h1 { font-size: clamp(32px, 6vw, 44px); }
 #belgrade-shop .belgrade-order-page h2 { font: 700 17px/1.4 Montserrat, system-ui, sans-serif; }
 #belgrade-shop .belgrade-order-page section:not([hidden]) { display: grid; gap: 14px; margin-block: 18px; }
