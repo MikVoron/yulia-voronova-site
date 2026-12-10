@@ -334,6 +334,12 @@ body { margin: 0; }
 #belgrade-shop .belgrade-order-page dl > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 #belgrade-shop .belgrade-order-page dl > [hidden] { display: none; }
 #belgrade-shop .belgrade-order-page dd { margin: 0; font-weight: 700; }
+#belgrade-shop .belgrade-order-page dl > .belgrade-order-address:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px;
+  padding: 12px 14px; border: 1px solid var(--shop-border); border-radius: 8px; background: var(--shop-paper);
+}
+#belgrade-shop .belgrade-order-address dt { color: var(--shop-subtle); font-size: 13px; }
+#belgrade-shop .belgrade-order-address dd { white-space: pre-line; overflow-wrap: anywhere; }
 #belgrade-shop .belgrade-order-items { border-block: 1px solid var(--shop-border); padding-block: 12px; }
 #belgrade-shop .belgrade-order-items h3 { font: 700 15px/1.4 Montserrat, system-ui, sans-serif; }
 #belgrade-shop .belgrade-order-items ul { display: grid; gap: 10px; list-style: none; margin: 10px 0 0; padding: 0; }

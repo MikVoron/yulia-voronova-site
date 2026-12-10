@@ -791,6 +791,17 @@ it.each(['zone', 'manual'])('confirms a %s delivery agreed outside the order pag
     { order_version: offered.version + 1, state: 'pending', event_kind: 'status' }]);
 });
 
+it('includes the saved delivery address before confirmation and in order history', async () => {
+  const view = token => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
+  for (const status of ['pending_confirmation', 'confirmed', 'completed', 'cancelled']) {
+    const guest = await order({ status, chat: null });
+    const receipt = await view(guest.tracking_token);
+    expect(receipt.statusCode).toBe(200);
+    expect(receipt.headers['cache-control']).toBe('private, no-store');
+    expect(receipt.json()).toMatchObject({ status, deliveryAddress: guest.delivery_address });
+  }
+});
+
 it('lets a guest view and confirm a proposed time without linking a Telegram account', async () => {
   const guest = await order({ status: 'pending_confirmation', fulfillment: 'pickup', chat: null });
   const view = token => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
@@ -804,7 +815,9 @@ it('lets a guest view and confirm a proposed time without linking a Telegram acc
   expect(receipt.statusCode).toBe(200);
   expect(receipt.headers['cache-control']).toBe('private, no-store');
   expect(receipt.json()).toMatchObject({ orderNumber: guest.public_code, totalRsd: 400, scheduleOffer: null });
-  for (const key of ['name', 'email', 'phone', 'address', 'trackingToken', 'requestId']) expect(receipt.json()).not.toHaveProperty(key);
+  for (const key of ['name', 'email', 'phone', 'address', 'deliveryAddress', 'trackingToken', 'requestId']) {
+    expect(receipt.json()).not.toHaveProperty(key);
+  }
   expect((await view(randomUUID())).statusCode).toBe(404);
 
   const first = await propose(1);

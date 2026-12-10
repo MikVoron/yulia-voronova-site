@@ -6,9 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Кухня Юлии Вороновой</title>
-  <link rel="stylesheet" href="shop.css?v=20261206-email-scheduling">
+  <link rel="stylesheet" href="shop.css?v=20261210-order-address">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
-  <script src="order.js?v=20261207-delivery-windows" defer></script>
+  <script src="order.js?v=20261210-order-address" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-kitchen-chat" defer></script>
   <link rel="stylesheet" href="/holiday-hat.css?v=20261209-all-headers">
 </head>
@@ -73,9 +73,12 @@
         <dl>
           <div><dt data-text="status">Статус</dt><dd data-status></dd></div>
           <div><dt data-text="fulfillment">Получение</dt><dd data-fulfillment></dd></div>
+          <div class="belgrade-order-address" data-delivery-address hidden>
+            <dt data-text="deliveryAddress">Адрес доставки</dt>
+            <dd></dd>
+          </div>
           <div data-selected-date-row hidden><dt data-text="deliveryDate">Дата доставки</dt><dd data-selected-date></dd></div>
           <div data-scheduled hidden><dt data-text="time">Время по Белграду</dt><dd data-time></dd></div>
-          <div data-delivery-address hidden><dt></dt><dd></dd></div>
           <div data-buyer-scheduled hidden><dt data-text="yourTime">Ваше время по Белграду</dt><dd data-buyer-time></dd></div>
           <div data-fee-row hidden><dt data-text="delivery">Доставка</dt><dd data-fee></dd></div>
           <div data-total-row><dt data-text="total">Итого</dt><dd data-total></dd></div>

@@ -9,7 +9,7 @@
       cancelUnavailable: 'Отмена этого заказа через сайт уже недоступна. Если нужна помощь, напишите нам.',
       cancelError: 'Не удалось отменить заказ. Попробуйте ещё раз.',
       title: 'Мой заказ', status: 'Статус', fulfillment: 'Получение', time: 'Время по Белграду', delivery: 'Доставка',
-      items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
+      deliveryAddress: 'Адрес доставки', items: 'Состав заказа', packs: { one: 'упаковка', few: 'упаковки', other: 'упаковок' },
       total: 'Итого', pickup: 'Самовывоз', pending_confirmation: 'Ожидает подтверждения', confirmed: 'Подтверждён',
       inDelivery: 'Передан в доставку', completed: 'Выдан', cancelled: 'Отменён', pending: 'Уточняется',
       deliveryOffer: 'Время и дата доставки', pickupOffer: 'Время и дата самовывоза',
@@ -45,7 +45,7 @@
       cancelUnavailable: 'Ovu porudžbinu više ne možete otkazati preko sajta. Pišite nam ako vam je potrebna pomoć.',
       cancelError: 'Porudžbinu nije bilo moguće otkazati. Pokušajte ponovo.',
       title: 'Moja porudžbina', status: 'Status', fulfillment: 'Preuzimanje', time: 'Vreme po Beogradu', delivery: 'Dostava',
-      items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
+      deliveryAddress: 'Adresa dostave', items: 'Stavke porudžbine', packs: { one: 'pakovanje', few: 'pakovanja', other: 'pakovanja' },
       total: 'Ukupno', pickup: 'Lično preuzimanje', pending_confirmation: 'Čeka potvrdu', confirmed: 'Potvrđena',
       inDelivery: 'Predata kuriru', completed: 'Uručena', cancelled: 'Otkazana', pending: 'Biće potvrđeno',
       deliveryOffer: 'Datum i vreme dostave', pickupOffer: 'Datum i vreme preuzimanja',
@@ -80,7 +80,7 @@
       cancelUnavailable: 'This order can no longer be cancelled online. If you need help, please contact us.',
       cancelError: 'We couldn’t cancel your order. Please try again.',
       title: 'My order', status: 'Status', fulfillment: 'Fulfillment', time: 'Belgrade time', delivery: 'Delivery',
-      items: 'Order items', packs: { one: 'pack', other: 'packs' },
+      deliveryAddress: 'Delivery address', items: 'Order items', packs: { one: 'pack', other: 'packs' },
       total: 'Total', pickup: 'Pickup', pending_confirmation: 'Awaiting confirmation', confirmed: 'Confirmed',
       inDelivery: 'Out for delivery', completed: 'Handed over', cancelled: 'Cancelled', pending: 'To be confirmed',
       deliveryOffer: 'Delivery date and time', pickupOffer: 'Pickup date and time',
@@ -112,19 +112,19 @@
       telegramWelcome: 'Спасибо за заказ! Подбираем даты доставки и пришлём вам варианты в Telegram.',
       telegramNext: 'Подберём двухчасовые интервалы в выбранной половине дня и пришлём их в Telegram.',
       next: 'Подберём двухчасовые интервалы в выбранной половине дня и пришлём их на почту.', change: 'Выбрать другую дату',
-      confirmed: 'Доставка согласована', thanks: 'Спасибо за заказ! До встречи.', address: 'Адрес доставки',
+      confirmed: 'Доставка согласована', thanks: 'Спасибо за заказ! До встречи.',
       question: day => 'Когда вам удобно принять доставку ' + day + '?', choose: 'Подтвердить время', chooseHeading: 'Выберите время доставки' },
     'sr-Latn': { waiting: 'Dogovaramo datum dostave', welcome: 'Hvala na porudžbini! Poslaćemo vam dostupne datume mejlom.',
       telegramWelcome: 'Hvala na porudžbini! Poslaćemo vam dostupne datume u Telegramu.',
       telegramNext: 'Poslaćemo vam dvočasovne termine u izabranom delu dana u Telegramu.',
       next: 'Poslaćemo vam dvočasovne termine u izabranom delu dana.', change: 'Izaberite drugi datum',
-      confirmed: 'Dostava je dogovorena', thanks: 'Hvala na porudžbini! Vidimo se.', address: 'Adresa dostave',
+      confirmed: 'Dostava je dogovorena', thanks: 'Hvala na porudžbini! Vidimo se.',
       question: day => 'Kada vam odgovara dostava ' + day + '?', choose: 'Potvrdite termin', chooseHeading: 'Izaberite vreme dostave' },
     en: { waiting: 'We’re arranging your delivery date', welcome: 'Thanks for your order! We’ll email you the available delivery dates.',
       telegramWelcome: 'Thanks for your order! We’ll send you the available delivery dates on Telegram.',
       telegramNext: 'We’ll send two-hour options within the part of the day you chose on Telegram.',
       next: 'We’ll email two-hour options within the part of the day you chose.', change: 'Choose a different date',
-      confirmed: 'Delivery is confirmed', thanks: 'Thanks for your order! See you soon.', address: 'Delivery address',
+      confirmed: 'Delivery is confirmed', thanks: 'Thanks for your order! See you soon.',
       question: day => 'What time works for delivery on ' + day + '?', choose: 'Confirm time', chooseHeading: 'Choose your delivery time' }
   };
   const main = document.querySelector('main');
@@ -237,6 +237,10 @@
     cancelTrigger.hidden = !data.canCancel;
     if (!data.canCancel && cancellation.open) cancellation.close();
     select('[data-fulfillment]').textContent = text[data.fulfillment];
+    const address = select('[data-delivery-address]');
+    const deliveryAddress = data.fulfillment === 'delivery' ? data.deliveryAddress?.trim() : '';
+    address.hidden = !deliveryAddress;
+    address.querySelector('dd').textContent = deliveryAddress ?? '';
     const money = value => value === null ? text.pending : new Intl.NumberFormat(locale).format(value) + ' RSD';
     select('[data-fee]').textContent = money(data.deliveryFeeRsd);
     select('[data-total]').textContent = money(data.totalRsd);
@@ -266,15 +270,11 @@
     }));
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
     const emailFlow = select('[data-email-flow-message]');
-    const address = select('[data-delivery-address]');
     const confirmed = data.status === 'confirmed';
     const waitingDates = data.status === 'pending_confirmation' && !Object.keys(data.emailAvailability ?? {}).length && !data.deliveryDate;
     emailFlow.hidden = !emailScheduling || (!waitingDates && !confirmed);
     emailFlow.querySelector('h2').textContent = confirmed ? email.confirmed : email.waiting;
     emailFlow.querySelector('p').textContent = confirmed ? email.thanks : data.updatesInTelegram ? email.telegramWelcome : email.welcome;
-    address.hidden = !confirmed || !data.deliveryAddress;
-    address.querySelector('dt').textContent = email.address;
-    address.querySelector('dd').textContent = data.deliveryAddress ?? '';
     const showDeliveryDate = data.status === 'pending_confirmation' && data.deliveryDate && !data.scheduleOffer && !data.buyerSchedule;
     select('[data-selected-date-row]').hidden = !showDeliveryDate;
     if (showDeliveryDate) select('[data-selected-date]').textContent = numericDate(data.deliveryDate);

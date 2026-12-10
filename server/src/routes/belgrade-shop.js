@@ -255,9 +255,9 @@ async function belgradeShopRoutes(fastify, options) {
       deliveryDate: order.delivery_selected_date, deliveryDates: order.delivery_dates, deliveryDatesVersion: order.delivery_dates_version,
       fulfillmentDate: order.fulfillment_date,
       fulfillmentTime: order.fulfillment_time, fulfillmentTimeEnd: order.fulfillment_time_end,
+      ...(order.fulfillment === 'delivery' && order.delivery_address?.trim() && { deliveryAddress: order.delivery_address }),
       ...(order.email_scheduling && { emailAvailability: order.email_availability,
-        updatesInTelegram: config.buyerEnabled && Boolean(order.telegram_chat_id),
-        deliveryAddress: order.status === 'confirmed' ? order.delivery_address : undefined }),
+        updatesInTelegram: config.buyerEnabled && Boolean(order.telegram_chat_id) }),
       telegramLink: buyerLink(order, order.request_id, config), contacts };
   });
 
