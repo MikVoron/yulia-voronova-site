@@ -1,6 +1,47 @@
 (() => {
   const copy = {
     ru: {
+      shortChat: "Чат с кухней",
+      chat: "Чат",
+      follow: "Следить за заказом в Telegram",
+      followHint: "Получайте уведомления в чате",
+      linked: "Telegram подключён",
+      goods: "Товары",
+      discount: "Скидка",
+      free: "Бесплатно",
+      cash: "Итого наличными",
+      withoutFee: "Без доставки",
+      pickupPlace: "Сараевская улица, 36, Белград",
+      pickupAddress: "Адрес самовывоза",
+      placed: "Оформлен",
+      onWay: "В пути",
+      shortConfirmed: "Подтверждён",
+      received: "Выдан",
+      chooseDay: "Выберите дату",
+      chooseTime: "Выберите время",
+      choosePart: "Когда удобно?",
+      reviewTime: "Проверьте время",
+      confirmHint: "Подтвердите предложенный интервал или предложите свой.",
+      differentTime: "Предложите другое время.",
+      chooseTimeHint: "Выберите удобный интервал или предложите свой.",
+      pickupHint: "Согласуем время самовывоза и свяжемся с вами.",
+      waiting: "Заказ оформлен",
+      check: "Кухня проверяет заказ.",
+      moving: "Заказ в пути",
+      movingHint: "Передали заказ курьеру.",
+      confirmedTitle: "Заказ подтверждён",
+      pickupTitle: "Самовывоз согласован",
+      collect: "Назовите номер заказа при получении.",
+      confirmedHint: "Доставим в согласованный интервал.",
+      done: "Заказ выдан",
+      thanksMessage: "Спасибо за заказ! Приятного аппетита.",
+      cancelledTitle: "Заказ отменён",
+      cancelNote: "Если остались вопросы, напишите нам в чат.",
+      preferenceTitleNew: "Пожелание сохранено",
+      waitReply: "Ждём ответа кухни",
+      waitHint: "Сообщим, подходит ли ваше время.",
+      periodHint: "Выберите удобную часть дня для доставки.",
+      dayHint: "Затем выберите удобную часть дня.",
       kitchenName: 'Кухня Юлии Вороновой',
       kitchenChat: 'Задать вопрос кухне',
       cancelOrder: 'Отменить заказ', cancelTitle: 'Отменить этот заказ?', keepOrder: 'Оставить заказ',
@@ -37,6 +78,47 @@
       error: 'Не удалось связаться с сайтом. Попробуйте ещё раз.'
     },
     'sr-Latn': {
+      shortChat: "Pišite kuhinji",
+      chat: "Ćaskanje",
+      follow: "Pratite porudžbinu u Telegramu",
+      followHint: "Obaveštenja u ćaskanju",
+      linked: "Telegram je povezan",
+      goods: "Proizvodi",
+      discount: "Popust",
+      free: "Besplatno",
+      cash: "Ukupno u gotovini",
+      withoutFee: "Bez dostave",
+      pickupPlace: "Sarajevska 36, Beograd",
+      pickupAddress: "Adresa za preuzimanje",
+      placed: "Primljeno",
+      onWay: "U dostavi",
+      shortConfirmed: "Potvrđeno",
+      received: "Preuzeto",
+      chooseDay: "Izaberite datum",
+      chooseTime: "Izaberite termin",
+      choosePart: "Kada vam odgovara?",
+      reviewTime: "Proverite termin",
+      confirmHint: "Potvrdite ponuđeni termin ili predložite svoj.",
+      differentTime: "Predložite novi termin.",
+      chooseTimeHint: "Izaberite termin ili predložite drugi.",
+      pickupHint: "Javićemo vam vreme preuzimanja.",
+      waiting: "Porudžbina je primljena",
+      check: "Kuhinja proverava porudžbinu.",
+      moving: "Na putu do vas",
+      movingHint: "Kurir je preuzeo porudžbinu.",
+      confirmedTitle: "Porudžbina je potvrđena",
+      pickupTitle: "Termin je potvrđen",
+      collect: "Pri preuzimanju recite broj porudžbine.",
+      confirmedHint: "Dostavićemo u dogovoreno vreme.",
+      done: "Porudžbina je preuzeta",
+      thanksMessage: "Hvala na porudžbini! Prijatno.",
+      cancelledTitle: "Porudžbina je otkazana",
+      cancelNote: "Ako imate pitanja, pišite nam.",
+      preferenceTitleNew: "Izbor je sačuvan",
+      waitReply: "Čekamo odgovor",
+      waitHint: "Javićemo da li termin odgovara.",
+      periodHint: "Izaberite deo dana za dostavu.",
+      dayHint: "Zatim izaberite deo dana.",
       kitchenName: 'Kuhinja Julije Voronove',
       kitchenChat: 'Postavite pitanje kuhinji',
       cancelOrder: 'Otkaži porudžbinu', cancelTitle: 'Otkazujete ovu porudžbinu?', keepOrder: 'Zadrži porudžbinu',
@@ -72,6 +154,47 @@
       error: 'Veza sa sajtom nije uspela. Pokušajte ponovo.'
     },
     en: {
+      shortChat: "Kitchen chat",
+      chat: "Chat",
+      follow: "Track order in Telegram",
+      followHint: "Receive updates in the chat",
+      linked: "Telegram connected",
+      goods: "Items",
+      discount: "Discount",
+      free: "Free",
+      cash: "Cash total",
+      withoutFee: "Excl. delivery",
+      pickupPlace: "Sarajevska 36, Belgrade",
+      pickupAddress: "Pickup address",
+      placed: "Placed",
+      onWay: "On the way",
+      shortConfirmed: "Confirmed",
+      received: "Received",
+      chooseDay: "Choose a date",
+      chooseTime: "Choose a time",
+      choosePart: "What suits you?",
+      reviewTime: "Review your time",
+      confirmHint: "Confirm this time or suggest another.",
+      differentTime: "Suggest a different time.",
+      chooseTimeHint: "Choose a slot or suggest another.",
+      pickupHint: "We’ll contact you to arrange pickup.",
+      waiting: "Order placed",
+      check: "The kitchen is reviewing your order.",
+      moving: "Out for delivery",
+      movingHint: "The courier has your order.",
+      confirmedTitle: "Order confirmed",
+      pickupTitle: "Pickup confirmed",
+      collect: "Give your order number at pickup.",
+      confirmedHint: "Your delivery time is confirmed.",
+      done: "Order received",
+      thanksMessage: "Thank you for ordering. Enjoy your meal!",
+      cancelledTitle: "Order cancelled",
+      cancelNote: "If you have questions, message us.",
+      preferenceTitleNew: "Preference saved",
+      waitReply: "Awaiting reply",
+      waitHint: "We’ll let you know if your time works.",
+      periodHint: "Select a delivery period.",
+      dayHint: "Then select a convenient part of the day.",
       kitchenName: 'Yulia Voronova’s Kitchen',
       kitchenChat: 'Ask the kitchen a question',
       cancelOrder: 'Cancel order', cancelTitle: 'Cancel this order?', keepOrder: 'Keep order',
@@ -174,7 +297,7 @@
   function optionButton(label) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'belgrade-order-secondary';
+    button.className = 'choice';
     button.textContent = label;
     return button;
   }
@@ -217,40 +340,160 @@
     return day + ' · ' + start + (end ? '–' + end : '');
   }
 
+  let preferredLocale;
+  const languages = document.querySelectorAll('[data-lang]');
+  const copyButton = select('[data-copy-order]');
+  const timeline = select('.timeline');
+  const toggleItems = select('.cardTitle');
+  toggleItems.addEventListener('click', () => {
+    itemsList.hidden = !itemsList.hidden;
+    toggleItems.setAttribute('aria-expanded', String(!itemsList.hidden));
+  });
+  for (const button of languages) button.addEventListener('click', () => {
+    if (replying || loading) return;
+    preferredLocale = button.dataset.lang;
+    if (order) void refresh();
+    else {
+      locale = preferredLocale;
+      translate();
+      showMessage(message);
+    }
+  });
+
+  function translate() {
+    const text = copy[locale];
+    document.documentElement.lang = locale;
+    document.title = text.title + ' · ' + text.kitchenName;
+    document.querySelector('[data-kitchen-name]').textContent = text.kitchenName;
+    document.querySelector('[data-chat]').textContent = text.chat;
+    for (const button of languages) button.setAttribute('aria-pressed', String(button.dataset.lang === locale));
+    for (const node of main.querySelectorAll('[data-text]')) node.textContent = text[node.dataset.text];
+  }
+
+  function renderProgress(data, text, email) {
+    const pickup = data.fulfillment === 'pickup';
+    const done = data.status === 'completed';
+    const cancelled = data.status === 'cancelled';
+    const confirmed = data.status === 'confirmed';
+    const onWay = confirmed && !pickup && data.inDelivery;
+    const steps = [text.placed, text.shortConfirmed, ...pickup ? [] : [text.onWay], text.received];
+    const active = done ? steps.length : onWay ? 2 : confirmed ? 1 : 0;
+    let title = text.waiting;
+    let hint = pickup ? text.pickupHint : text.check;
+    let art = 'cooler';
+    if (cancelled) {
+      title = text.cancelledTitle;
+      hint = text.cancelNote;
+      art = 'stop';
+    } else if (done) {
+      title = text.done;
+      hint = text.thanksMessage;
+      art = 'end';
+    } else if (onWay) {
+      title = text.moving;
+      hint = text.movingHint;
+      art = 'scooter';
+    } else if (confirmed) {
+      title = pickup ? text.pickupTitle : text.confirmedTitle;
+      hint = pickup ? text.collect : data.fulfillmentTimeEnd ? text.confirmedHint : '';
+    } else if (data.scheduleOffer) {
+      const multiple = alternativeStarts(data.scheduleOffer).length > 0;
+      title = multiple ? text.chooseTime : text.reviewTime;
+      hint = data.scheduleOffer.canAccept === false ? text.differentTime : multiple ? text.chooseTimeHint : text.confirmHint;
+      art = 'time';
+    } else if (data.buyerSchedule) {
+      title = text.waitReply;
+      hint = text.waitHint;
+      art = 'time';
+    } else if (!datesPanel.hidden) {
+      title = text.chooseDay;
+      hint = data.emailAvailability ? text.dayHint : '';
+      art = 'time';
+    } else if (!preferencePanel.hidden) {
+      title = preferenceActions.hidden ? text.preferenceTitleNew : text.choosePart;
+      hint = preferenceActions.hidden ? '' : text.periodHint;
+      art = 'time';
+    } else if (data.waitingForNewTime) {
+      title = text.waitingForNewTime;
+      art = 'time';
+    } else if (data.emailAvailability && !data.deliveryDate) {
+      hint = data.updatesInTelegram ? email.telegramWelcome : email.welcome;
+    }
+    const status = select('[data-status]');
+    if (status.textContent !== title) status.textContent = title;
+    select('[data-guidance]').textContent = hint;
+    select('[data-guidance]').hidden = !hint;
+    select('.hero').className = 'hero' + (cancelled ? ' grey' : active ? '' : ' amber');
+    for (const svg of select('.artbox').children) svg.toggleAttribute('hidden', svg.dataset.art !== art);
+    timeline.hidden = cancelled;
+    if (timeline.dataset.key === [active, locale, pickup].join('-')) return;
+    timeline.dataset.key = [active, locale, pickup].join('-');
+    timeline.replaceChildren(...steps.map((label, i) => {
+      const item = document.createElement('li');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.setAttribute('aria-hidden', 'true');
+      if (i < active) dot.textContent = '✓';
+      item.className = i < active ? 'passed' : i === active ? 'here' : '';
+      if (i === Math.min(active, steps.length - 1)) item.setAttribute('aria-current', 'step');
+      item.append(dot, label);
+      return item;
+    }));
+  }
+
+  function renderTotals(data, text, money) {
+    const subtotal = data.subtotalRsd;
+    const discount = data.goodsDiscountRsd;
+    const fee = data.deliveryFeeRsd;
+    const known = Number.isInteger(subtotal);
+    const pending = data.totalRsd == null && known;
+    select('.totals').hidden = data.status === 'cancelled';
+    select('[data-subtotal-row]').hidden = !known;
+    if (known) select('[data-subtotal]').textContent = money(subtotal + (discount || 0));
+    select('.save').hidden = !discount;
+    if (discount) {
+      select('[data-discount]').textContent = '−' + money(discount);
+      if (discount === Math.round((subtotal + discount) / 20)) select('.save span').textContent = text.discount + ' 5%';
+    }
+    select('[data-fee-label]').textContent = data.fulfillment === 'pickup' ? text.pickup : text.delivery;
+    select('[data-fee]').textContent = fee === 0 ? text.free : money(fee);
+    select('[data-fee]').classList.toggle('free', fee === 0);
+    select('[data-total-label]').textContent = pending ? text.withoutFee : data.status === 'completed' ? text.total : text.cash;
+    select('[data-total]').textContent = money(pending ? subtotal : data.totalRsd);
+  }
+
   function render(data) {
     const changedOffer = order?.scheduleOffer?.version !== data.scheduleOffer?.version;
     order = data;
-    locale = Object.hasOwn(copy, data.locale) ? data.locale : 'ru';
+    locale = preferredLocale ?? (Object.hasOwn(copy, data.locale) ? data.locale : 'ru');
     const text = copy[locale];
     const email = emailCopy[locale];
     const emailScheduling = Boolean(data.emailAvailability);
     if (!data.emailAvailability?.[draftDate] || data.deliveryDate) draftDate = undefined;
-    document.documentElement.lang = locale;
-    document.title = text.title + ' · ' + text.kitchenName;
-    document.querySelector('[data-kitchen-name]').textContent = text.kitchenName;
-    for (const node of main.querySelectorAll('[data-text]')) node.textContent = text[node.dataset.text];
-    retry.textContent = text.retry;
+    translate();
+    copyButton.hidden = false;
+    copyButton.setAttribute('aria-label', text.copy + ' · ' + data.orderNumber);
+    copyButton.title = text.copy;
+    select('#order-reference').textContent = '№ ' + data.orderNumber;
     const reference = text.reference + data.orderNumber;
-    select('#order-reference').textContent = reference;
-    const status = data.status === 'confirmed' && data.inDelivery ? 'inDelivery' : data.status;
-    select('[data-status]').textContent = text[data.buyerSchedule ? 'awaitingKitchen' : data.waitingForNewTime ? 'waitingForNewTime' : status];
     cancelTrigger.hidden = !data.canCancel;
     if (!data.canCancel && cancellation.open) cancellation.close();
     select('[data-fulfillment]').textContent = text[data.fulfillment];
     const address = select('[data-delivery-address]');
-    const deliveryAddress = data.fulfillment === 'delivery' ? data.deliveryAddress?.trim() : '';
+    const deliveryAddress = data.fulfillment === 'delivery' ? data.deliveryAddress?.trim() : text.pickupPlace;
+    select('[data-address-label]').textContent = data.fulfillment === 'delivery' ? text.deliveryAddress : text.pickupAddress;
     address.hidden = !deliveryAddress;
-    address.querySelector('dd').textContent = deliveryAddress ?? '';
+    select('[data-address]').textContent = deliveryAddress ?? '';
     const money = value => value === null ? text.pending : new Intl.NumberFormat(locale).format(value) + ' RSD';
-    select('[data-fee]').textContent = money(data.deliveryFeeRsd);
-    select('[data-total]').textContent = money(data.totalRsd);
-    select('[data-fee-row]').hidden = data.status === 'cancelled' || data.fulfillment !== 'delivery';
-    select('[data-total-row]').hidden = data.status === 'cancelled';
+    renderTotals(data, text, money);
     const items = data.items ?? [];
     const plural = new Intl.PluralRules(locale);
     itemsPanel.hidden = !items.length;
-    itemsList.replaceChildren(...items.map(({ name, photo, quantity }) => {
+    const units = items.reduce((sum, item) => sum + item.quantity, 0);
+    select('[data-units]').textContent = units + ' ' + (text.packs[plural.select(units)] ?? text.packs.other);
+    itemsList.replaceChildren(...items.map(({ name, photo, quantity, unitPriceRsd }) => {
       const row = document.createElement('li');
+      row.className = 'orderRow';
       if (photo && /^\/images\/recipes\/[a-z0-9/_-]+\.(webp|jpe?g|png)$/i.test(photo)) {
         const image = document.createElement('img');
         image.alt = '';
@@ -262,19 +505,19 @@
       const details = document.createElement('div');
       const title = document.createElement('strong');
       title.textContent = name;
-      const packs = document.createElement('span');
+      const packs = document.createElement('small');
       packs.textContent = `${quantity} ${text.packs[plural.select(quantity)] ?? text.packs.other}`;
       details.append(title, packs);
       row.append(details);
+      if (Number.isInteger(unitPriceRsd) && data.status !== 'cancelled') {
+        const price = document.createElement('span');
+        price.className = 'price';
+        price.textContent = money(quantity * unitPriceRsd);
+        row.append(price);
+      }
       return row;
     }));
     const scheduled = data.status !== 'cancelled' && data.fulfillmentDate && data.fulfillmentTime;
-    const emailFlow = select('[data-email-flow-message]');
-    const confirmed = data.status === 'confirmed';
-    const waitingDates = data.status === 'pending_confirmation' && !Object.keys(data.emailAvailability ?? {}).length && !data.deliveryDate;
-    emailFlow.hidden = !emailScheduling || (!waitingDates && !confirmed);
-    emailFlow.querySelector('h2').textContent = confirmed ? email.confirmed : email.waiting;
-    emailFlow.querySelector('p').textContent = confirmed ? email.thanks : data.updatesInTelegram ? email.telegramWelcome : email.welcome;
     const showDeliveryDate = data.status === 'pending_confirmation' && data.deliveryDate && !data.scheduleOffer && !data.buyerSchedule;
     select('[data-selected-date-row]').hidden = !showDeliveryDate;
     if (showDeliveryDate) select('[data-selected-date]').textContent = numericDate(data.deliveryDate);
@@ -293,7 +536,8 @@
     exactWindows.replaceChildren();
     if (hasAlternatives) {
       const { start, end } = data.scheduleOffer;
-      for (const [from, to] of [...alternatives.map(time => [time, timeAfterMinutes(time, 120)]), [start, end]]) {
+      const windows = [...alternatives.map(time => [time, timeAfterMinutes(time, 120)]), [start, end]];
+      for (const [from, to] of windows.sort(([a], [b]) => a.localeCompare(b))) {
         const button = optionButton(from + '–' + to);
         button.dataset.windowStart = from;
         button.setAttribute('aria-pressed', String(selectedStart === from));
@@ -368,13 +612,20 @@
       if (data.deliveryPreference) preferenceSaved.textContent = text.preferenceSaved + ' · ' +
         (emailScheduling && data.deliveryDate ? dateLabel(data.deliveryDate) + ' · ' : '') + labels[data.deliveryPreference];
     }
+    if (data.scheduleOffer || data.buyerSchedule || data.status !== 'pending_confirmation') {
+      preferencePanel.hidden = datesPanel.hidden = true;
+    }
+    select('.fulfillment').hidden = !select('.fulfillment .detail:not([hidden])');
+    renderProgress(data, text, email);
     const draft = encodeURIComponent(reference);
     const whatsapp = data.contacts.whatsapp;
     const viber = data.contacts.viber;
     setLink('[data-whatsapp]', /^https:\/\/wa\.me\/[1-9]\d{6,14}$/.test(whatsapp) ? whatsapp + '?text=' + draft : '');
     setLink('[data-viber]', /^https:\/\/viber\.me\/[1-9]\d{6,14}\/?$/.test(viber) ? viber + '?draft=' + draft : '');
-    setLink('[data-telegram]', /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
+    const closed = ['completed', 'cancelled'].includes(data.status);
+    setLink('[data-telegram]', !closed && /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{1,64}$/.test(data.telegramLink) ? data.telegramLink : '');
     select('[data-email]').href = 'mailto:hello@voronova.online?subject=' + draft;
+    select('[data-connected]').hidden = !data.updatesInTelegram || closed;
     summary.hidden = help.hidden = false;
     const clearFeedback = ['loading', 'error', 'missing'].includes(message) || (changedOffer && ['invalidTime', 'invalidExactTime', 'invalidDuration', 'outsideHalf'].includes(message)) ||
       (message === 'buyer_proposed' && !data.buyerSchedule);
@@ -394,9 +645,11 @@
     loading = true;
     retry.disabled = true;
     try {
-      const response = await post('');
+      const response = await post('', preferredLocale ? { locale: preferredLocale } : {});
       if (response.status === 404) {
         missing = true;
+        copyButton.hidden = select('.belgrade-copy-fallback').hidden = true;
+        if (cancellation.open) cancellation.close();
         summary.hidden = help.hidden = offer.hidden = retry.hidden = preferencePanel.hidden = datesPanel.hidden = true;
         showMessage('missing');
         return;

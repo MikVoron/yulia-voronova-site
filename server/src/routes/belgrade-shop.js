@@ -198,11 +198,11 @@ async function belgradeShopRoutes(fastify, options) {
     bodyLimit: 1024,
     config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['token'],
-      properties: { token: trackingTokenSchema } } }
+      properties: { token: trackingTokenSchema, locale: orderSchema.properties.locale } } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { rows: [order] } = await db.query(`SELECT o.id, o.request_id, o.public_code, o.locale, o.status,
-      o.fulfillment, o.subtotal_rsd, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
+      o.fulfillment, o.subtotal_rsd, o.goods_discount_rsd, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
       o.status = 'confirmed' AND o.fulfillment = 'delivery' AND o.delivery_dispatched_at IS NOT NULL AS in_delivery,
       o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
@@ -227,13 +227,15 @@ async function belgradeShopRoutes(fastify, options) {
         FROM belgrade_shop_schedule_offers s WHERE s.order_id=o.id AND s.order_version=o.version-1
           AND s.state='buyer_proposed' AND o.status='pending_confirmation') AS buyer_schedule,
       (SELECT jsonb_agg(jsonb_build_object('id', l.product_id, 'quantity', l.quantity,
-        'name', coalesce(l.product_names ->> o.locale, p.details -> 'texts' -> o.locale ->> 'name'),
+        'unitPriceRsd', l.unit_price_rsd,
+        'name', coalesce(l.product_names ->> coalesce($2::text, o.locale), p.details -> 'texts' -> coalesce($2::text, o.locale) ->> 'name',
+          l.product_names ->> o.locale, p.details -> 'texts' -> o.locale ->> 'name'),
         'photo', p.details ->> 'photo') ORDER BY l.product_id)
         FROM belgrade_shop_order_lines l JOIN belgrade_shop_products p ON p.id=l.product_id
         WHERE l.order_id=o.id) AS items,
       o.status='pending_confirmation' AND EXISTS (SELECT 1 FROM belgrade_shop_schedule_offers s
         WHERE s.order_id=o.id AND s.order_version=o.version-1 AND s.state='declined') AS waiting_for_new_time
-      FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token]);
+      FROM belgrade_shop_orders o WHERE o.tracking_token=$1`, [request.body.token, request.body.locale ?? null]);
     if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
     if (order.schedule_offer?.timeOnly) {
       const offer = order.schedule_offer;
@@ -247,7 +249,10 @@ async function belgradeShopRoutes(fastify, options) {
       (order.status === 'pending_confirmation' ? order.delivery_offer_rsd ?? order.delivery_fee_rsd : order.delivery_fee_rsd);
     return { orderNumber: order.public_code, locale: order.locale, status: order.status, canCancel: order.can_cancel,
       inDelivery: order.in_delivery,
-      items: trackingItems(order.items ?? [], order.locale),
+      subtotalRsd: order.subtotal_rsd, goodsDiscountRsd: order.goods_discount_rsd,
+      items: trackingItems(order.items ?? [], request.body.locale ?? order.locale).map((item, i) => ({
+        ...item, unitPriceRsd: order.items[i].unitPriceRsd
+      })),
       fulfillment: order.fulfillment, totalRsd: deliveryFeeRsd === null ? null : order.subtotal_rsd + deliveryFeeRsd,
       deliveryFeeRsd, scheduleOffer: order.schedule_offer, buyerSchedule: order.buyer_schedule, waitingForNewTime: order.waiting_for_new_time,
       deliveryHours: order.fulfillment === 'delivery' ? deliveryHours : null,

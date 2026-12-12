@@ -523,7 +523,7 @@ it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local pho
   const viewed = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token } });
   expect(viewed.json()).not.toHaveProperty('contactHandle');
   expect(viewed.json()).toMatchObject({ orderNumber, contacts: { whatsapp: 'https://wa.me/381631666403', viber: 'https://viber.me/381631666403' } });
-  expect(viewed.json().items).toEqual([{ name: 'Нутовые котлеты с грибами', quantity: 1,
+  expect(viewed.json().items).toEqual([{ unitPriceRsd: 390, name: 'Нутовые котлеты с грибами', quantity: 1,
     photo: '/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp' }]);
   const listed = await app.inject({ method: 'GET', url: ordersPath, headers: adminHeaders });
   expect(listed.json().orders[0]).toMatchObject({
@@ -533,6 +533,22 @@ it.each(['whatsapp', 'viber', 'telegram'])('accepts a %s handle with a local pho
   await createDispatcher({ database: db, channels: ['email'], sendEmail, config })();
   expect(sendEmail).toHaveBeenCalledTimes(1);
   expect(sendEmail.mock.calls[0][7]).toBe(contactChannel === 'telegram' ? telegramLink : undefined);
+});
+
+it('returns saved checkout amounts and allows changing the view language without changing the order', async () => {
+  const payload = await pickupRequest(4);
+  const result = await submitOrder(payload);
+  expect(result.statusCode).toBe(201);
+  const token = result.json().trackingPath.split('#')[1];
+  const status = locale => buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status', payload: { token, locale } });
+  const discount = Math.round(payload.expectedSubtotalRsd * 0.05);
+  const ru = await status('ru');
+  expect(ru.json()).toMatchObject({
+    locale: 'en', goodsDiscountRsd: discount, subtotalRsd: payload.expectedSubtotalRsd - discount,
+    items: [{ name: 'Фалафель из красной чечевицы', unitPriceRsd: payload.expectedSubtotalRsd / 4, quantity: 4 }]
+  });
+  expect((await status()).json().items[0].name).toBe('Red lentil falafel');
+  expect((await status('invalid')).statusCode).toBe(400);
 });
 
 it('shows saved items for an older order, including unpublished products, in the order language', async () => {
@@ -546,9 +562,9 @@ it('shows saved items for an older order, including unpublished products, in the
   expect(receipt.statusCode).toBe(200);
   expect(receipt.headers['cache-control']).toBe('private, no-store');
   expect(receipt.json().items).toEqual([
-    { name: 'Pileće pljeskavice sa sočivom', quantity: 2,
+    { name: 'Pileće pljeskavice sa sočivom', quantity: 2, unitPriceRsd: 590,
       photo: '/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-cover.webp' },
-    { name: 'Falafel od crvenog sočiva', quantity: 5,
+    { name: 'Falafel od crvenog sočiva', quantity: 5, unitPriceRsd: 490,
       photo: '/images/recipes/red-lentil-falafel/red-lentil-falafel-cover.webp' }
   ]);
   const missing = await view(randomUUID());

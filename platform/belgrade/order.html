@@ -6,35 +6,63 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Мой заказ · Кухня Юлии Вороновой</title>
-  <link rel="stylesheet" href="shop.css?v=20261210-order-garland">
-  <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
+  <link rel="stylesheet" href="order.css?v=20261212-cold">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
-  <script src="order.js?v=20261210-order-address" defer></script>
+  <script src="order.js?v=20261212-cold" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-kitchen-chat" defer></script>
-  <link rel="stylesheet" href="/holiday-hat.css?v=20261209-all-headers">
 </head>
 <body id="belgrade-shop">
-  <div class="belgrade-order-page">
-    <header class="belgrade-header">
-      <nav class="belgrade-wrap belgrade-nav">
-        <a class="belgrade-heading" href="/belgrade/">
-          <img class="belgrade-shop-logo" src="kitchen-logo.webp" alt="" width="52" height="52">
-          <span class="belgrade-brand">Умная <span>тарелка</span></span>
-          <span class="reference-header-title"><span class="holiday-hat holiday-hat--kitchen" aria-hidden="true"></span><span data-kitchen-name>Кухня Юлии Вороновой</span></span>
-        </a>
-      </nav>
-    </header>
-    <div class="holiday-garland holiday-garland--colorful" aria-hidden="true"></div>
-    <main class="belgrade-wrap" data-endpoint="https://api.voronova.online/shop/belgrade/order-status">
+  <header>
+    <div class="wrap head">
+      <a class="brand" href="/belgrade/">
+        <img src="kitchen-logo.webp" alt="" width="58" height="58">
+        <span class="logo">Умная<b>тарелка</b></span>
+        <span class="owner" data-kitchen-name>Кухня Юлии Вороновой</span>
+      </a>
+      <div class="tools">
+        <div class="languages">
+          <button class="lang" data-lang="ru" aria-pressed="true" aria-label="Русский">RU</button>
+          <button class="lang" data-lang="sr-Latn" aria-pressed="false" aria-label="Srpski">SR</button>
+          <button class="lang" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
+        <a class="pill" href="https://voronova.online/kitchen-chat.html" referrerpolicy="no-referrer" data-support-open="kitchen"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 14V11a9 9 0 0 1 18 0v6q0 4-5 4h-3"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></svg><span data-chat>Чат</span></a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" data-endpoint="https://api.voronova.online/shop/belgrade/order-status">
+    <div class="title row">
       <h1 data-text="title" tabindex="-1">Мой заказ</h1>
-      <p class="belgrade-order-feedback" role="status"></p>
-      <button class="belgrade-order-secondary" type="button" data-retry hidden>Обновить</button>
-      <noscript>Для просмотра заказа включите JavaScript. <a href="/belgrade/">Вернуться в каталог</a></noscript>
-      <section class="belgrade-order-offer" aria-labelledby="order-offer-title" hidden>
+      <button class="copy center" data-copy-order hidden><span id="order-reference"></span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5q0-2-3-2H6Q3 3 3 6v7q0 2 2 2"/></svg></button>
+    </div>
+    <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
+    <p class="belgrade-order-feedback" role="status"></p>
+    <button class="belgrade-order-secondary" type="button" data-retry hidden>Обновить</button>
+    <noscript>Для просмотра заказа включите JavaScript. <a href="/belgrade/">Вернуться в каталог</a></noscript>
+    <div class="layout" data-order-summary hidden>
+      <div class="left">
+        <section class="card feature">
+          <div class="hero">
+            <div class="status">
+              <div class="intro">
+                <div class="eyebrow"><i></i><span data-fulfillment></span></div>
+                <h2 data-status aria-live="polite"></h2>
+                <p data-guidance></p>
+              </div>
+              <div class="artbox" aria-hidden="true">
+                <svg data-art="cooler" hidden viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#cooler"/><image href="kitchen-logo.webp" x="54" y="54" width="45" height="45"/></svg>
+                <svg data-art="scooter" hidden viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#scooter"/><image href="kitchen-logo.webp" x="33.02" y="21.37" width="38.74" height="38.74"/></svg>
+                <svg data-art="time" hidden viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#time"/></svg>
+                <svg data-art="end" hidden viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#end"/></svg>
+                <svg data-art="stop" hidden viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#stop"/></svg>
+              </div>
+            </div>
+            <ol class="timeline"></ol>
+          </div>
+      <section class="belgrade-order-offer actions" aria-labelledby="order-offer-title" hidden>
         <h2 id="order-offer-title">Время и дата доставки</h2>
         <strong data-offer-time></strong>
         <p data-offer-fee hidden></p>
-        <div class="belgrade-receipt-links" data-exact-windows hidden></div>
+        <div class="slots" data-exact-windows hidden></div>
         <div class="belgrade-receipt-links" data-offer-actions>
           <button class="belgrade-order-primary" type="button" data-accept data-text="accept">Подтвердить</button>
           <button class="belgrade-order-secondary" type="button" data-counter-open data-text="decline">Предложить другое время</button>
@@ -52,60 +80,76 @@
           </div>
         </form>
       </section>
-      <section class="belgrade-order-summary" data-delivery-dates aria-labelledby="delivery-dates-title" hidden>
+      <section class="actions" data-delivery-dates aria-labelledby="delivery-dates-title" hidden>
         <h2 id="delivery-dates-title" data-text="chooseDeliveryDate">Выберите дату доставки</h2>
-        <div class="belgrade-receipt-links" data-date-actions></div>
+        <div class="slots two" data-date-actions></div>
       </section>
-      <section class="belgrade-order-summary" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
+      <section class="actions" data-delivery-preference aria-labelledby="delivery-preference-title" hidden>
         <h2 id="delivery-preference-title" data-text="preferenceTitle">Когда вам удобнее принять доставку?</h2>
-        <div class="belgrade-receipt-links" data-preference-actions>
-          <button class="belgrade-order-secondary" type="button" data-preference="first">08:00–15:00</button>
-          <button class="belgrade-order-secondary" type="button" data-preference="second">15:00–22:00</button>
-          <button class="belgrade-order-secondary" type="button" data-preference="any" data-text="preferenceAny">Любое время</button>
+        <div class="slots two" data-preference-actions>
+          <button class="choice" type="button" data-preference="first">08:00–15:00</button>
+          <button class="choice" type="button" data-preference="second">15:00–22:00</button>
+          <button class="choice" type="button" data-preference="any" data-text="preferenceAny">Любое время</button>
         </div>
         <p data-preference-saved role="status" hidden></p>
         <p data-preference-next hidden></p>
         <button class="belgrade-order-secondary" type="button" data-change-delivery-date hidden></button>
       </section>
-      <section class="belgrade-order-summary" data-email-flow-message hidden>
-        <h2></h2><p></p>
-      </section>
-      <section class="belgrade-order-summary" data-order-summary aria-labelledby="order-reference" hidden>
-        <h2 id="order-reference"></h2>
-        <dl>
-          <div><dt data-text="status">Статус</dt><dd data-status></dd></div>
-          <div><dt data-text="fulfillment">Получение</dt><dd data-fulfillment></dd></div>
-          <div class="belgrade-order-address" data-delivery-address hidden>
-            <dt data-text="deliveryAddress">Адрес доставки</dt>
-            <dd></dd>
+
+          <div class="fulfillment">
+          <div data-scheduled class="detail" hidden>
+            <span class="symbol"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M7 3v4M17 3v4m-10 8 3 3 6-5"/></svg></span>
+            <div><small data-text="time"></small><b data-time></b></div>
           </div>
-          <div data-selected-date-row hidden><dt data-text="deliveryDate">Дата доставки</dt><dd data-selected-date></dd></div>
-          <div data-scheduled hidden><dt data-text="time">Время по Белграду</dt><dd data-time></dd></div>
-          <div data-buyer-scheduled hidden><dt data-text="yourTime">Ваше время по Белграду</dt><dd data-buyer-time></dd></div>
-          <div data-fee-row hidden><dt data-text="delivery">Доставка</dt><dd data-fee></dd></div>
-          <div data-total-row><dt data-text="total">Итого</dt><dd data-total></dd></div>
-        </dl>
-        <div class="belgrade-order-items" hidden>
-          <h3 data-text="items">Состав заказа</h3>
-          <ul data-order-items role="list"></ul>
+          <div data-buyer-scheduled class="detail" hidden>
+            <span class="symbol"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M7 3v4M17 3v4m-10 8 3 3 6-5"/></svg></span>
+            <div><small data-text="yourTime"></small><b data-buyer-time></b></div>
+          </div>
+          <div data-selected-date-row class="detail" hidden>
+            <span class="symbol"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M7 3v4M17 3v4m-10 8 3 3 6-5"/></svg></span>
+            <div><small data-text="deliveryDate"></small><b data-selected-date></b></div>
+          </div>
+          <div data-delivery-address class="detail" hidden>
+            <span class="symbol"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+            <div><small data-address-label></small><b data-address></b></div>
+          </div>
+          </div>
+        </section>
+        <a class="track" data-telegram target="_blank" rel="noopener noreferrer" hidden>
+          <span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M2 11 21 3q2-1 1.5 1.5l-3 15q-.5 2-2.5.5l-6-4.5q-1-.7.2-1.8L18 7q.4-.7-.6-.2l-10 6.4q-.6.4-1.3.2l-4-1.1Q.1 11.8 2 11Z"/></svg></span>
+          <span><strong data-text="follow"></strong><small data-text="followHint"></small></span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+        <p class="track connected" data-connected hidden><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M2 11 21 3q2-1 1.5 1.5l-3 15q-.5 2-2.5.5l-6-4.5q-1-.7.2-1.8L18 7q.4-.7-.6-.2l-10 6.4q-.6.4-1.3.2l-4-1.1Q.1 11.8 2 11Z"/></svg></span><strong data-text="linked"></strong><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg></p>
+      <section class="belgrade-order-help card help" aria-labelledby="order-help-title" hidden>
+        <h3 id="order-help-title" data-text="help">Вопрос по заказу?</h3>
+        <div class="links">
+          <a href="https://voronova.online/kitchen-chat.html" referrerpolicy="no-referrer" data-support-open="kitchen" ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 20V7q0-4 4-4h10q4 0 4 4v7q0 4-4 4H7Z"/><path d="M8 9h8m-8 4h5"/></svg><span data-text="shortChat">Чат с кухней</span></a>
+          <a data-whatsapp target="_blank" rel="noopener noreferrer" hidden><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 3H4Q2 3 3 8q3 10 13 13 5 1 5-2v-3l-5-2-3 2q-4-2-5-5l2-3-2-5Z"/></svg>WhatsApp</a>
+          <a data-viber target="_blank" rel="noopener noreferrer" hidden><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 3H4Q2 3 3 8q3 10 13 13 5 1 5-2v-3l-5-2-3 2q-4-2-5-5l2-3-2-5Z"/></svg>Viber</a>
+          <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M2 11 21 3q2-1 1.5 1.5l-3 15q-.5 2-2.5.5l-6-4.5q-1-.7.2-1.8L18 7q.4-.7-.6-.2l-10 6.4q-.6.4-1.3.2l-4-1.1Q.1 11.8 2 11Z"/></svg>Telegram</a>
+          <a data-email href="mailto:hello@voronova.online" ><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg><span data-text="email">Почта</span></a>
         </div>
-        <div class="belgrade-receipt-links">
-          <button type="button" class="belgrade-order-secondary" data-copy-order data-text="copy">Скопировать ссылку</button>
-          <a class="belgrade-order-secondary" data-telegram target="_blank" rel="noopener noreferrer" data-text="telegram" hidden>Уведомления в Telegram</a>
-          <button class="belgrade-order-secondary" type="button" data-open-cancellation data-text="cancelOrder" hidden>Отменить заказ</button>
-        </div>
-        <input class="belgrade-copy-fallback" type="url" data-copy-fallback aria-label="Ссылка на заказ" readonly hidden>
       </section>
-      <section class="belgrade-order-help" aria-labelledby="order-help-title" hidden>
-        <h2 id="order-help-title" data-text="help">Вопрос по заказу?</h2>
-        <div class="belgrade-receipt-links">
-          <a class="belgrade-order-secondary" href="https://voronova.online/kitchen-chat.html" referrerpolicy="no-referrer" data-support-open="kitchen" data-text="kitchenChat">Задать вопрос кухне</a>
-          <a class="belgrade-order-secondary" data-whatsapp target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
-          <a class="belgrade-order-secondary" data-viber target="_blank" rel="noopener noreferrer" hidden>Viber</a>
-          <a class="belgrade-order-secondary" href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener noreferrer">Telegram</a>
-          <a class="belgrade-order-secondary" data-email href="mailto:hello@voronova.online" data-text="email">Почта</a>
-        </div>
-      </section>
+
+      </div>
+      <div class="right">
+        <section class="card basket">
+          <div class="belgrade-order-items" hidden>
+            <button class="cardTitle" aria-expanded="true" aria-controls="rows">
+              <strong data-text="items"></strong><span data-units></span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+            </button>
+            <ul id="rows" data-order-items role="list"></ul>
+          </div>
+          <div class="totals">
+            <p data-subtotal-row><span data-text="goods"></span><b data-subtotal></b></p>
+            <p class="save" hidden><span data-text="discount"></span><b data-discount></b></p>
+            <p data-fee-row><span data-fee-label></span><b data-fee></b></p>
+            <p class="total" data-total-row><span data-total-label></span><b data-total></b></p>
+          </div>
+        </section>
+        <button type="button" class="cancel" data-open-cancellation data-text="cancelOrder" hidden>Отменить заказ</button>
+      </div>
+    </div>
       <dialog class="belgrade-order-cancellation" aria-labelledby="order-cancellation-title">
         <form>
           <h2 id="order-cancellation-title" data-text="cancelTitle">Отменить этот заказ?</h2>
@@ -118,7 +162,6 @@
           </div>
         </form>
       </dialog>
-    </main>
-  </div>
+  </main>
 </body>
 </html>
