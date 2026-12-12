@@ -101,22 +101,36 @@
       "cart": "Корзина",
       "closeCart": "Закрыть",
       "stepItems": "Состав заказа",
-      "stepFulfillment": "Доставка или самовывоз",
+      "stepFulfillment": "Как получить заказ?",
+      "checkoutLabel": "Оформление заказа",
+      "receiveLabel": "Получение",
+      "contactLabel": "Контакты",
+      "pickupPlace": "Сараевская улица, 36, Белград",
+      "pickupTime": "Время выдачи сообщим после подтверждения заказа.",
+      "freeLabel": "Бесплатно",
+      "deliveryHint": "Стоимость уточним после проверки адреса.",
+      "editMethod": "Изменить способ получения или адрес",
+      "chooseMethod": "Выбрать способ получения",
+      "goContacts": "Перейти к контактам",
+      "checkoutNameHint": "Ваше имя",
+      "checkoutEmailHint": "Для писем о заказе",
+      "breakdown": "Расчёт суммы",
+      "cartSubtotal": "Товары",
+      "goodsDiscount": "Скидка {percent}%",
+      "goodsTotal": "За товары",
+      "withoutDelivery": "Без доставки",
+      "aptShort": "кв.",
+      "checkoutTotalAddressReview": "После проверки адреса",
+      "cartTotal": "Итого наличными",
+      "checkoutEmail": "Электронная почта",
       "stepReview": "Контакты и итог",
-      "checkoutStep": "Шаг {step} из {total}",
-      "addressHouseStep": "Дом и квартира",
       "checkoutBack": "Назад",
-      "checkoutNext": "Дальше",
       "checkoutMoreAddress": "Подъезд, этаж и комментарий",
       "checkoutDeliveryFee": "Доставка",
       "checkoutFeePending": "По согласованию",
-      "checkoutTotalPending": "После согласования",
       "checkoutFeeAddressReview": "Проверяем адрес",
-      "checkoutTotalAddressReview": "После проверки адреса",
       "cartPreview": "Предпросмотр корзины. Приём заказов пока закрыт.",
       "cartEmpty": "Пока здесь ничего нет",
-      "cartSubtotal": "Сумма товаров",
-      "goodsDiscount": "Скидка на товары · {percent}%",
       "promotionFirst": "Первая доставка — бесплатно",
       "promotionAllOrders": "Бесплатная доставка до {date} включительно",
       "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
@@ -124,13 +138,10 @@
       "promotionAddressReview": "Проверим, действует ли бесплатная доставка по вашему адресу. Если доставка платная, согласуем сумму до подтверждения заказа.",
       "cartFreeDelivery": "Доставка по Белграду бесплатна",
       "cartDeliveryPending": "Стоимость доставки уточняется после получения адреса.",
-      "cartTotal": "Итого наличными",
       "cartDecrease": "Уменьшить количество",
       "cartIncrease": "Увеличить количество",
       "checkoutName": "Имя",
-      "checkoutEmail": "Email",
       "checkoutPhone": "Телефон",
-      "checkoutFulfillment": "Как вы хотите получить заказ?",
       "checkoutAddress": "Адрес доставки",
       "checkoutArea": "Район Белграда",
       "addressSuggestions": "Подсказки адреса",
@@ -321,22 +332,36 @@
       "cart": "Korpa",
       "closeCart": "Zatvori",
       "stepItems": "Sadržaj porudžbine",
-      "stepFulfillment": "Dostava ili lično preuzimanje",
+      "stepFulfillment": "Kako preuzimate porudžbinu?",
+      "checkoutLabel": "Poručivanje",
+      "receiveLabel": "Preuzimanje",
+      "contactLabel": "Kontakt",
+      "pickupPlace": "Sarajevska 36, Beograd",
+      "pickupTime": "Vreme preuzimanja javićemo nakon potvrde porudžbine.",
+      "freeLabel": "Besplatno",
+      "deliveryHint": "Cenu ćemo odrediti nakon provere adrese.",
+      "editMethod": "Promeni način preuzimanja ili adresu",
+      "chooseMethod": "Izaberi način preuzimanja",
+      "goContacts": "Unesi kontakt podatke",
+      "checkoutNameHint": "Vaše ime",
+      "checkoutEmailHint": "Za obaveštenja o porudžbini",
+      "breakdown": "Pregled iznosa",
+      "cartSubtotal": "Proizvodi",
+      "goodsDiscount": "Popust {percent}%",
+      "goodsTotal": "Za proizvode",
+      "withoutDelivery": "Bez dostave",
+      "aptShort": "stan",
+      "checkoutTotalAddressReview": "Posle provere adrese",
+      "cartTotal": "Ukupno u gotovini",
+      "checkoutEmail": "E-mail",
       "stepReview": "Kontakt i ukupan iznos",
-      "checkoutStep": "Korak {step} od {total}",
-      "addressHouseStep": "Kućni broj i broj stana",
       "checkoutBack": "Nazad",
-      "checkoutNext": "Dalje",
       "checkoutMoreAddress": "Ulaz, sprat i napomena",
       "checkoutDeliveryFee": "Dostava",
       "checkoutFeePending": "Po dogovoru",
-      "checkoutTotalPending": "Nakon dogovora",
       "checkoutFeeAddressReview": "Proveravamo adresu",
-      "checkoutTotalAddressReview": "Posle provere adrese",
       "cartPreview": "Pregled korpe. Poručivanje još nije dostupno.",
       "cartEmpty": "Ovde još nema ničega",
-      "cartSubtotal": "Ukupna cena proizvoda",
-      "goodsDiscount": "Popust na proizvode · {percent}%",
       "promotionFirst": "Prva dostava je besplatna",
       "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
       "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
@@ -344,13 +369,10 @@
       "promotionAddressReview": "Proverićemo da li je dostava na vašu adresu besplatna. Ako se naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
       "cartFreeDelivery": "Besplatna dostava u Beogradu",
       "cartDeliveryPending": "Cenu dostave potvrđujemo nakon što dobijemo adresu.",
-      "cartTotal": "Ukupno za plaćanje gotovinom",
       "cartDecrease": "Smanji količinu",
       "cartIncrease": "Povećaj količinu",
       "checkoutName": "Ime",
-      "checkoutEmail": "Email",
       "checkoutPhone": "Telefon",
-      "checkoutFulfillment": "Kako želite da dobijete porudžbinu?",
       "checkoutAddress": "Adresa za dostavu",
       "checkoutArea": "Deo Beograda",
       "addressSuggestions": "Predlozi adresa",
@@ -535,22 +557,36 @@
       "cart": "Cart",
       "closeCart": "Close",
       "stepItems": "Order items",
-      "stepFulfillment": "Delivery or pickup",
+      "stepFulfillment": "How would you like your order?",
+      "checkoutLabel": "Checkout",
+      "receiveLabel": "Delivery",
+      "contactLabel": "Contact",
+      "pickupPlace": "Sarajevska 36, Belgrade",
+      "pickupTime": "We’ll share the pickup time after confirming your order.",
+      "freeLabel": "Free",
+      "deliveryHint": "We’ll check your address to confirm the delivery fee.",
+      "editMethod": "Change delivery method or address",
+      "chooseMethod": "Choose delivery or pickup",
+      "goContacts": "Continue to contact details",
+      "checkoutNameHint": "Your name",
+      "checkoutEmailHint": "For order updates",
+      "breakdown": "Price breakdown",
+      "cartSubtotal": "Items",
+      "goodsDiscount": "Discount {percent}%",
+      "goodsTotal": "Items total",
+      "withoutDelivery": "Excl. delivery",
+      "aptShort": "apt.",
+      "checkoutTotalAddressReview": "After address check",
+      "cartTotal": "Cash total",
+      "checkoutEmail": "Email",
       "stepReview": "Contact details and total",
-      "checkoutStep": "Step {step} of {total}",
-      "addressHouseStep": "House and apartment numbers",
       "checkoutBack": "Back",
-      "checkoutNext": "Next",
       "checkoutMoreAddress": "Entrance, floor and delivery notes",
       "checkoutDeliveryFee": "Delivery",
       "checkoutFeePending": "To be agreed",
-      "checkoutTotalPending": "After agreement",
       "checkoutFeeAddressReview": "Checking address",
-      "checkoutTotalAddressReview": "After address check",
       "cartPreview": "Cart preview. Ordering is not open yet.",
       "cartEmpty": "There’s nothing here yet",
-      "cartSubtotal": "Items subtotal",
-      "goodsDiscount": "Items discount · {percent}%",
       "promotionFirst": "First delivery is free",
       "promotionAllOrders": "Free delivery through {date}",
       "promotionBanner": "Free delivery in eligible zones through {date}",
@@ -558,13 +594,10 @@
       "promotionAddressReview": "We’ll check whether delivery to your address is free. If there’s a fee, we’ll agree it with you before confirming your order.",
       "cartFreeDelivery": "Free delivery in Belgrade",
       "cartDeliveryPending": "We’ll confirm the delivery fee once we have your address.",
-      "cartTotal": "Cash total",
       "cartDecrease": "Decrease quantity",
       "cartIncrease": "Increase quantity",
       "checkoutName": "Name",
-      "checkoutEmail": "Email",
       "checkoutPhone": "Phone",
-      "checkoutFulfillment": "How would you like to receive your order?",
       "checkoutAddress": "Delivery address",
       "checkoutArea": "Belgrade district",
       "addressSuggestions": "Address suggestions",
@@ -904,7 +937,6 @@
     let loadingCatalogue = Boolean(endpoint);
     let catalogueVersion = 0;
     let step = 1;
-    let addressStage = 0;
     let submitting = false;
     let successfulOrder = null;
     let requestId = null;
@@ -930,7 +962,6 @@
     const count = open.querySelector('.belgrade-cart-count');
     const dialog = root.querySelector('.belgrade-cart-dialog');
     const frame = dialog.querySelector('.belgrade-cart-frame');
-    const cartHeading = dialog.querySelector('.belgrade-cart-heading');
     const mobileCheckout = window.matchMedia('(max-width: 767px), (pointer: coarse)');
     const visualViewport = window.visualViewport;
     const empty = dialog.querySelector('.belgrade-cart-empty');
@@ -939,15 +970,23 @@
     const progress = dialog.querySelector('.belgrade-cart-progress');
     const stepPanels = [...dialog.querySelectorAll('[data-cart-step]')];
     const receive = stepPanels[1];
-    const receiveTitle = receive.querySelector('h3');
-    const methodFields = receive.querySelector('[data-checkout-method]');
+    const stages = [...progress.querySelectorAll('button')];
+    const brand = dialog.querySelector('.belgrade-checkout-brand');
+    const pickupTime = receive.querySelector('.belgrade-pickup-time');
+    const methodNotice = receive.querySelector('.belgrade-method-notice');
+    const reviewItems = receive.querySelector('.belgrade-review-items');
+    const reviewPhotos = reviewItems.querySelector('.belgrade-review-photos');
+    const editMethod = dialog.querySelector('.belgrade-edit-method');
+    const deliveryReview = dialog.querySelector('.belgrade-delivery-review');
     const footer = dialog.querySelector('.belgrade-cart-footer');
     const subtotalValue = footer.querySelector('.belgrade-cart-subtotal');
     const discountValue = footer.querySelector('.belgrade-cart-discount');
     const standardFee = footer.querySelector('.belgrade-cart-standard-fee');
     const deliveryFeeValue = footer.querySelector('.belgrade-cart-fee');
     const orderTotalValue = footer.querySelector('.belgrade-cart-total');
-    const extraAmounts = footer.querySelectorAll('[data-cart-extra-amount]');
+    const feeRow = footer.querySelector('.belgrade-fee-row');
+    const breakdown = footer.querySelector('.belgrade-breakdown-toggle');
+    const subtotalLabel = footer.querySelector('.belgrade-subtotal-label');
     const template = root.querySelector('#belgrade-cart-line');
     const quantityTemplate = template.content.querySelector('.belgrade-cart-qty');
     const checkout = dialog.querySelector('.belgrade-checkout');
@@ -955,15 +994,13 @@
     const addressBox = checkout.querySelector('.belgrade-checkout-address');
     const address = checkout.elements.address;
     const zonedAddress = checkout.querySelector('.belgrade-zoned-address');
-    const addressGroups = [...zonedAddress.querySelectorAll('[data-address-stage]')];
-    const streetLine = zonedAddress.querySelector('.belgrade-street-line');
     const suggestionList = zonedAddress?.querySelector('.belgrade-address-suggestions');
     const retryQuote = footer.querySelector('.belgrade-quote-retry');
     const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
     const deliveryPromotion = root.querySelector('[data-delivery-promo]');
     const checkoutDelivery = footer.querySelector('.belgrade-checkout-delivery');
     const destination = checkout.querySelector('.belgrade-checkout-destination');
-    const back = footer.querySelector('.belgrade-checkout-back');
+    const back = dialog.querySelector('.belgrade-checkout-back');
     const next = footer.querySelector('.belgrade-checkout-next');
     const submit = footer.querySelector('.belgrade-checkout-send');
     const error = footer.querySelector('.belgrade-checkout-error');
@@ -1021,7 +1058,7 @@
       if (restoreFocus) {
         const row = [...items.children].find(element => element.dataset.productId === id);
         const control = row?.querySelector(`[data-change="${delta}"]:enabled`) ??
-          row?.querySelector('[data-change]:enabled') ?? dialog.querySelector('.belgrade-cart-heading button');
+          row?.querySelector('[data-change]:enabled') ?? dialog.querySelector('.belgrade-cart-close');
         control.focus();
       }
     }
@@ -1072,15 +1109,16 @@
       if (!dialog.open || !mobileCheckout.matches || (visualViewport && visualViewport.scale !== 1) ||
           !checkout.contains(field) || !field.matches('input, textarea, select')) return;
       const bounds = field.getBoundingClientRect();
-      const top = cartHeading.getBoundingClientRect().bottom + 8;
-      const bottom = frame.getBoundingClientRect().bottom - 8;
+      const viewport = scroll.getBoundingClientRect();
+      const top = viewport.top + 8;
+      const bottom = viewport.bottom - 8;
       const suggestions = field === suggestionField && !suggestionList.hidden
         ? suggestionList
         : null;
       const contentBottom = Math.min(suggestions?.getBoundingClientRect().bottom ?? bounds.bottom,
         bounds.top + Math.max(bounds.height, bottom - top));
-      if (bounds.top < top) frame.scrollTop -= top - bounds.top;
-      else if (contentBottom > bottom) frame.scrollTop += contentBottom - bottom;
+      if (bounds.top < top) scroll.scrollTop -= top - bounds.top;
+      else if (contentBottom > bottom) scroll.scrollTop += contentBottom - bottom;
     }
 
     function showCart() {
@@ -1133,11 +1171,6 @@
               input.value = value;
               clearSuggestions();
               render();
-              if (mobileCheckout.matches && addressStage) {
-                if (addressStage < 3) advance();
-                else input.blur();
-                return;
-              }
               const nextField = addressFields[index + 1]?.input;
               (nextField ?? input).focus();
               if (!nextField) clearSuggestions();
@@ -1183,10 +1216,10 @@
       }, 350);
     }
 
-    function showStep(value, nextAddressStage = 0) {
+    function showStep(value) {
       clearSuggestions();
       step = value;
-      addressStage = nextAddressStage;
+      breakdown.setAttribute('aria-expanded', 'false');
       render();
       scroll.scrollTop = 0;
       frame.scrollTop = 0;
@@ -1196,11 +1229,6 @@
     function advance() {
       if (next.disabled || step === 3) return;
       if (step === 2 && checkout.elements.fulfillment.value === 'delivery') {
-        if (mobileCheckout.matches && zonedDelivery && addressStage < 3) {
-          if (addressStage && !addressFields[addressStage - 1].input.reportValidity()) return;
-          showStep(2, addressStage + 1);
-          return;
-        }
         const fields = zonedDelivery
           ? ['deliveryArea', 'deliveryStreet', 'deliveryHouse'].map(name => checkout.elements[name]) : [address];
         if (!fields.every(field => field.reportValidity())) return;
@@ -1293,7 +1321,7 @@
       }
       count.textContent = String(units);
       open.setAttribute('aria-label', text.cart + ' (' + units + ')');
-      if (units === 0) { step = 1; addressStage = 0; }
+      if (units === 0) step = 1;
       empty.hidden = units > 0 || Boolean(successfulOrder);
       progress.hidden = units === 0;
       for (const panel of stepPanels) panel.hidden = Number(panel.dataset.cartStep) !== step || Boolean(successfulOrder);
@@ -1330,19 +1358,35 @@
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
       const useQuote = zonedDelivery && deliverySelected;
-      const addressSteps = useQuote && mobileCheckout.matches;
-      const screen = addressSteps && step === 2 ? addressStage : 0;
-      progress.textContent = text.checkoutStep.replace('{step}', addressSteps
-        ? (step === 3 ? 6 : step + screen) : step).replace('{total}', addressSteps ? 6 : 3);
-      receive.toggleAttribute('data-address-screen', Boolean(screen));
-      receiveTitle.textContent = [text.stepFulfillment, text.checkoutArea, text.checkoutStreet, text.addressHouseStep][screen];
-      methodFields.hidden = Boolean(screen);
-      for (const group of addressGroups) group.hidden = Boolean(screen) && Number(group.dataset.addressStage) !== screen;
-      streetLine.hidden = screen === 1;
+      stages.forEach((button, index) => {
+        const stage = index + 1;
+        button.disabled = submitting || stage >= step;
+        button.classList.toggle('is-complete', stage < step);
+        if (stage === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+      brand.hidden = !units;
+      cartTitle.hidden = Boolean(units);
+      dialog.setAttribute('aria-labelledby', units ? stepPanels[step - 1].getAttribute('aria-labelledby') : cartTitle.id);
+      next.firstElementChild.textContent = step === 1 ? text.chooseMethod : text.goContacts;
+      subtotalLabel.textContent = text.cartSubtotal + ' · ' + formatPacks(units);
+      pickupTime.hidden = deliverySelected || !eligible.length;
+      reviewItems.disabled = editMethod.disabled = submitting;
+      reviewItems.querySelector('small').textContent = formatPacks(units);
+      if (step === 2) {
+        reviewPhotos.replaceChildren(...cartProducts.slice(0, 4).map(product => {
+          const photo = new Image(40, 40);
+          photo.alt = '';
+          photo.src = product.image.src;
+          return photo;
+        }));
+      }
+      checkout.elements.name.placeholder = text.checkoutNameHint;
+      checkout.elements.email.placeholder = text.checkoutEmailHint;
       addressBox.hidden = !deliverySelected || useQuote;
       address.disabled = addressBox.hidden;
       address.required = !addressBox.hidden;
-      zonedAddress.hidden = !useQuote || (step === 2 && addressSteps && !screen);
+      zonedAddress.hidden = !useQuote;
       zonedAddress.disabled = !useQuote;
       const { area, street, house, apartment } = useQuote ? addressData() : {};
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
@@ -1377,36 +1421,46 @@
       }
       const fulfillmentMessage = eligible.length === 0 ? text.fulfillmentUnavailable : eligible.length === 1
         ? (deliverySelected ? text.deliveryOnlyCart : text.pickupOnlyCart) : '';
-      const showDeliveryDetails = !addressSteps || step === 3 || screen === 3;
-      const showAmounts = showDeliveryDetails && (step === 3 || (step === 2 && (fee !== null || !zonedDelivery || quote?.kind === 'manual')));
-      const methodNotice = eligible.length === 0 || (step === 2 && !screen) ? fulfillmentMessage : '';
-      checkoutDelivery.hidden = !methodNotice && (!showDeliveryDetails || step === 1 || (!promotionCopy && fee !== null && (deliverySelected || step === 3)));
-      checkoutDelivery.textContent = methodNotice || promotionCopy || (deliverySelected ? deliveryText : text.pickupText);
+      methodNotice.hidden = !fulfillmentMessage;
+      methodNotice.textContent = fulfillmentMessage;
+      const notice = promotionCopy || (fee === null ? deliveryText : '');
+      // Keep longer messages in the scrollable form on the final step.
+      deliveryReview.hidden = !notice;
+      deliveryReview.textContent = notice;
+      checkoutDelivery.textContent = step === 1 ? (!eligible.length ? fulfillmentMessage : '') : step === 2 ? notice : '';
+      checkoutDelivery.hidden = !checkoutDelivery.textContent;
       checkoutDelivery.classList.toggle('belgrade-delivery-notice', manualQuote);
-      for (const row of extraAmounts) row.hidden = !showAmounts;
+      feeRow.hidden = step === 1 || !eligible.length || (useQuote && ['unavailable', 'error'].includes(quote?.kind));
+      feeRow.firstElementChild.textContent = deliverySelected ? text.checkoutDeliveryFee : text.pickup;
       deliveryFeeValue.textContent = fee === null
-        ? (reviewPromotion ? text.checkoutFeeAddressReview : text.checkoutFeePending) : formatPrice(fee);
+        ? (manualQuote ? (reviewPromotion ? text.checkoutFeeAddressReview : text.checkoutFeePending) : text.checkoutTotalAddressReview)
+        : fee === 0 ? text.freeLabel : formatPrice(fee);
       if (standardFee) {
         standardFee.hidden = !promotionCopy || quote.standardDeliveryFeeRsd <= fee;
         standardFee.textContent = standardFee.hidden ? '' : formatPrice(quote.standardDeliveryFeeRsd);
       }
-      orderTotalValue.textContent = fee === null
-        ? (reviewPromotion ? text.checkoutTotalAddressReview : text.checkoutTotalPending) : formatPrice(subtotal - discount + fee);
-      destination.textContent = !deliverySelected ? text.pickupText :
-        (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment].filter(Boolean).join(', ') : address.value.trim());
-      if (retryQuote) retryQuote.hidden = !showDeliveryDetails || step === 1 || !useQuote || quote?.kind !== 'error';
+      const goodsOnly = step === 1 || !eligible.length;
+      orderTotalValue.previousElementSibling.textContent = goodsOnly ? text.goodsTotal
+        : fee === null ? text.withoutDelivery : text.cartTotal;
+      orderTotalValue.textContent = formatPrice(subtotal - discount + (goodsOnly ? 0 : fee ?? 0));
+      destination.previousElementSibling.textContent = deliverySelected ? text.delivery : text.pickup;
+      destination.textContent = !deliverySelected ? text.pickupPlace :
+        (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment && text.aptShort + ' ' + apartment]
+          .filter(Boolean).join(', ') : address.value.trim());
+      editMethod.setAttribute('aria-label', [text.editMethod, destination.previousElementSibling.textContent, destination.textContent].join('. '));
+      if (retryQuote) retryQuote.hidden = step === 1 || !useQuote || quote?.kind !== 'error';
       const canOrder = !submitting && orderingOpen && eligible.length > 0 && !cartProducts.some(product => !product.orderable);
       back.hidden = step === 1;
       back.disabled = submitting;
       next.hidden = step === 3;
-      next.disabled = !canOrder || (step === 2 && useQuote && showDeliveryDetails && !quote?.key);
+      next.disabled = !canOrder || (step === 2 && useQuote && !quote?.key);
       const verification = checkout.elements.verificationCode;
       verification.disabled = !verificationRequired;
       verification.closest('label').hidden = !verificationRequired;
       submit.hidden = step !== 3;
       submit.textContent = manualQuote ? text.quoteManualSubmit : text.checkoutSubmit;
       submit.disabled = !canOrder || (useQuote && !quote?.key);
-      error.hidden = !errorLabel;
+      error.hidden = !errorLabel || (step !== 3 && errorLabel.startsWith('checkoutVerification'));
       error.textContent = errorLabel ? text[errorLabel] : '';
       confirmation.hidden = !successfulOrder;
       cartTitle.textContent = successfulOrder ? text.checkoutSavedTitle : text.cart;
@@ -1552,12 +1606,22 @@
         copyFallback.select();
       }
     });
-    back.addEventListener('click', () => {
-      const addressSteps = mobileCheckout.matches && zonedDelivery && checkout.elements.fulfillment.value === 'delivery';
-      if (addressSteps && step === 3) showStep(2, 3);
-      else if (addressSteps && step === 2 && addressStage) showStep(2, addressStage - 1);
-      else showStep(step - 1);
+    back.addEventListener('click', () => showStep(step - 1));
+    stages.forEach((button, index) => button.addEventListener('click', () => showStep(index + 1)));
+    reviewItems.addEventListener('click', () => showStep(1));
+    editMethod.addEventListener('click', () => showStep(2));
+    breakdown.addEventListener('click', () => {
+      breakdown.setAttribute('aria-expanded', String(breakdown.getAttribute('aria-expanded') !== 'true'));
     });
+    for (const option of fulfillmentOptions) {
+      option.addEventListener('change', () => {
+        // Wait for checkout's change handler to reveal the selected fields.
+        requestAnimationFrame(() => {
+          if (option.value === 'pickup') scroll.scrollTop = 0;
+          else option.closest('label').scrollIntoView({ block: 'start' });
+        });
+      });
+    }
     next.addEventListener('click', advance);
     checkout.addEventListener('submit', async event => {
       event.preventDefault();
@@ -1685,7 +1749,6 @@
       product.button.after(counter);
       function adjust(delta) {
         step = 1;
-        addressStage = 0;
         change(id, delta, false);
         const target = counter.hidden ? product.button :
           counter.querySelector(`[data-change="${delta}"]:enabled`) ?? counter.querySelector('button:enabled');
