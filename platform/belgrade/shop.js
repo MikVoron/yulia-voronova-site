@@ -2,7 +2,6 @@
   const root = document.getElementById('belgrade-shop');
   const copy = {
     "ru": {
-      "heroEyebrow": "Из морозилки - к столу",
       "title": "Кухня Юлии Вороновой",
       "seoTitle": "Домашние котлеты с доставкой в Белграде | Кухня Юлии Вороновой",
       "author": "Юлия Воронова",
@@ -38,7 +37,28 @@
       "falafel": "9 штук",
       "heroProduct": "Домашние котлеты",
       "heroDelivery": "с доставкой в Белграде",
-      "subtitle": "По рецептам Юлии Вороновой. В меню — растительные котлеты из нута и чечевицы, фалафель и куриные котлеты с красной чечевицей. Всё уже сформовано и заморожено. Остаётся приготовить дома.",
+      "byline": "По рецептам Юлии Вороновой.",
+      "menuIntro": "В меню —",
+      "plantMenu": "растительные котлеты из нута и чечевицы",
+      "menuTitle": "Меню",
+      "menuPrice": "Выбрать от {price}",
+      "freePickup": "Бесплатный самовывоз",
+      "photoView": "Фотографии в меню",
+      "plated": "На тарелке",
+      "packaged": "В упаковке",
+      "more": "Состав, КБЖУ и приготовление",
+      "deal": "Скидка {percent}% от {packs} упаковок · вкусы можно сочетать",
+      "remaining": "До скидки {percent}% ещё {packs}",
+      "extraPacks": "Под заказ ещё {packs}",
+      "stockLastPack": "1 упаковка в наличии · ещё можно под заказ",
+      "checking": "Проверяем наличие…",
+      "menuRest": ", фалафель и куриные котлеты с красной чечевицей. Всё уже сформовано и заморожено. Остаётся приготовить дома.",
+      "tasteMushroom": "Шампиньоны и тонкая ореховая нотка",
+      "tasteSweetPotato": "С лёгкой сладостью батата",
+      "tasteRed": "Мягкий, нежный вкус",
+      "tasteGreen": "Нежные чечевичные котлеты с рисом",
+      "tasteFalafel": "Пряный, с карри и петрушкой",
+      "tasteChicken": "Из куриного филе с паприкой и чесноком",
       "plantBased": "Растительный состав",
       "withChicken": "С курицей",
       "ingredientsBenefit": "Много\nклетчатки",
@@ -78,7 +98,6 @@
       "storage": "Удобно\nхранить",
       "cook": "Легко\nприготовить",
       "viewMenu": "Смотреть меню",
-      "startingPrice": "от {price} за упаковку",
       "cart": "Корзина",
       "closeCart": "Закрыть",
       "stepItems": "Состав заказа",
@@ -97,7 +116,7 @@
       "cartPreview": "Предпросмотр корзины. Приём заказов пока закрыт.",
       "cartEmpty": "Пока здесь ничего нет",
       "cartSubtotal": "Сумма товаров",
-      "goodsDiscount": "Скидка на товары · 5%",
+      "goodsDiscount": "Скидка на товары · {percent}%",
       "promotionFirst": "Первая доставка — бесплатно",
       "promotionAllOrders": "Бесплатная доставка до {date} включительно",
       "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
@@ -164,7 +183,6 @@
       "checkoutContactPhone": "Позвонить",
       "checkoutInternationalPhone": "Введите номер с кодом страны, начиная с +.",
       "stockAvailable": "В наличии",
-      "stockLastPack": "Осталась 1 упаковка",
       "stockPacks": { "one": "упаковка", "few": "упаковки", "other": "упаковок" },
       "stockPreorder": "Под заказ",
       "stockUnavailable": "Временно недоступно",
@@ -204,7 +222,6 @@
       "closed": "Приём заказов пока закрыт."
     },
     "sr-Latn": {
-      "heroEyebrow": "Iz zamrzivača - na sto",
       "title": "Kuhinja Julije Voronove",
       "seoTitle": "Domaće pljeskavice s dostavom u Beogradu | Kuhinja Julije Voronove",
       "author": "Julija Voronova",
@@ -240,7 +257,28 @@
       "falafel": "9 komada",
       "heroProduct": "Domaće pljeskavice",
       "heroDelivery": "s dostavom u Beogradu",
-      "subtitle": "Po receptima Julije Voronove. U ponudi su biljne pljeskavice od leblebija i sočiva, falafel i pileće pljeskavice s crvenim sočivom. Sve je već oblikovano i zamrznuto. Samo ih pripremite kod kuće.",
+      "byline": "Po receptima Julije Voronove.",
+      "menuIntro": "U ponudi su",
+      "plantMenu": "biljne pljeskavice od leblebija i sočiva",
+      "menuTitle": "Meni",
+      "menuPrice": "Izaberite od {price}",
+      "freePickup": "Besplatno preuzimanje",
+      "photoView": "Prikaz fotografija",
+      "plated": "Na tanjiru",
+      "packaged": "U pakovanju",
+      "more": "Sastav, nutritivne vrednosti i priprema",
+      "deal": "{percent}% popusta od {packs} pakovanja · kombinujte ukuse",
+      "remaining": "Za {percent}% popusta još {packs}",
+      "extraPacks": "Još po porudžbini · {packs}",
+      "stockLastPack": "1 pakovanje na stanju · još po porudžbini",
+      "checking": "Proveravamo dostupnost…",
+      "menuRest": ", falafel i pileće pljeskavice s crvenim sočivom. Sve je već oblikovano i zamrznuto. Samo ih pripremite kod kuće.",
+      "tasteMushroom": "Šampinjoni i blaga orašasta nota",
+      "tasteSweetPotato": "Blaga slatkoća batata",
+      "tasteRed": "Blag, nežan ukus",
+      "tasteGreen": "Nežne pljeskavice od sočiva i pirinča",
+      "tasteFalafel": "Aromatičan, sa karijem i peršunom",
+      "tasteChicken": "Od pilećeg filea sa paprikom i belim lukom",
       "plantBased": "Biljni sastav",
       "withChicken": "Sa piletinom",
       "ingredientsBenefit": "Bogato\nvlaknima",
@@ -280,7 +318,6 @@
       "storage": "Lako se\nčuvaju",
       "cook": "Lako se\npripremaju",
       "viewMenu": "Pogledajte ponudu",
-      "startingPrice": "od {price} po pakovanju",
       "cart": "Korpa",
       "closeCart": "Zatvori",
       "stepItems": "Sadržaj porudžbine",
@@ -299,7 +336,7 @@
       "cartPreview": "Pregled korpe. Poručivanje još nije dostupno.",
       "cartEmpty": "Ovde još nema ničega",
       "cartSubtotal": "Ukupna cena proizvoda",
-      "goodsDiscount": "Popust na proizvode · 5%",
+      "goodsDiscount": "Popust na proizvode · {percent}%",
       "promotionFirst": "Prva dostava je besplatna",
       "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
       "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
@@ -366,7 +403,6 @@
       "checkoutContactPhone": "Telefonski poziv",
       "checkoutInternationalPhone": "Unesite broj sa pozivnim brojem zemlje, počevši znakom +.",
       "stockAvailable": "Na stanju",
-      "stockLastPack": "Preostalo je 1 pakovanje",
       "stockPacks": { "one": "pakovanje", "few": "pakovanja", "other": "pakovanja" },
       "stockPreorder": "Po porudžbini",
       "stockUnavailable": "Trenutno nedostupno",
@@ -406,7 +442,6 @@
       "closed": "Poručivanje još nije dostupno."
     },
     "en": {
-      "heroEyebrow": "From freezer - to table",
       "title": "Yulia Voronova’s Kitchen",
       "seoTitle": "Homemade patties with delivery in Belgrade | Yulia Voronova’s Kitchen",
       "author": "Yulia Voronova",
@@ -436,7 +471,28 @@
       "falafel": "9 pieces",
       "heroProduct": "Homemade patties",
       "heroDelivery": "with delivery in Belgrade",
-      "subtitle": "From Yulia Voronova’s recipes. Choose from plant-based chickpea and lentil patties, falafel, and chicken patties with red lentils. Everything is shaped and frozen, ready to cook at home.",
+      "byline": "From Yulia Voronova’s recipes.",
+      "menuIntro": "Choose from",
+      "plantMenu": "plant-based chickpea and lentil patties",
+      "menuTitle": "Menu",
+      "menuPrice": "Choose from {price}",
+      "freePickup": "Free pickup",
+      "photoView": "Menu photos",
+      "plated": "On the plate",
+      "packaged": "In the pack",
+      "more": "Ingredients, nutrition and cooking",
+      "deal": "{percent}% off {packs}+ packs · mix and match flavours",
+      "remaining": "For {percent}% off, add {packs}",
+      "extraPacks": "Made to order · {packs}",
+      "stockLastPack": "1 pack in stock · more made to order",
+      "checking": "Checking availability…",
+      "menuRest": ", falafel, and chicken patties with red lentils. Everything is shaped and frozen, ready to cook at home.",
+      "tasteMushroom": "Mushrooms with a subtle nutty flavour",
+      "tasteSweetPotato": "A touch of sweetness from sweet potato",
+      "tasteRed": "Mild and delicate",
+      "tasteGreen": "Tender lentil patties with rice",
+      "tasteFalafel": "Fragrant curry and parsley",
+      "tasteChicken": "Chicken breast with paprika and garlic",
       "plantBased": "Plant-based",
       "withChicken": "With chicken",
       "ingredientsBenefit": "High in\nfibre",
@@ -476,7 +532,6 @@
       "storage": "Easy to\nstore",
       "cook": "Easy to\ncook",
       "viewMenu": "View menu",
-      "startingPrice": "from {price} per pack",
       "cart": "Cart",
       "closeCart": "Close",
       "stepItems": "Order items",
@@ -495,7 +550,7 @@
       "cartPreview": "Cart preview. Ordering is not open yet.",
       "cartEmpty": "There’s nothing here yet",
       "cartSubtotal": "Items subtotal",
-      "goodsDiscount": "Items discount · 5%",
+      "goodsDiscount": "Items discount · {percent}%",
       "promotionFirst": "First delivery is free",
       "promotionAllOrders": "Free delivery through {date}",
       "promotionBanner": "Free delivery in eligible zones through {date}",
@@ -568,7 +623,6 @@
       "packPieces": "{count} pcs",
       "packWeight": "≈ {weight} g",
       "stockAvailable": "In stock",
-      "stockLastPack": "1 pack left",
       "stockPacks": { "one": "pack", "other": "packs" },
       "stockPreorder": "Made to order",
       "stockUnavailable": "Temporarily unavailable",
@@ -701,10 +755,66 @@
     }
   ];
   const buttons = [...root.querySelectorAll('[data-language]')];
-  const labels = root.querySelectorAll('[data-copy]');
   const cards = [...root.querySelectorAll('.belgrade-product')];
   const showDrafts = root.hasAttribute('data-checkout-preview');
   const productDetails = new Map();
+
+  function setupProductInfo(card) {
+    const photos = card.querySelector('.belgrade-product-photos');
+    const actions = card.querySelector('.belgrade-actions');
+    const content = root.querySelector('#belgrade-info-template').content.cloneNode(true);
+    const more = content.querySelector('.belgrade-more');
+    const sheet = content.querySelector('dialog');
+    const title = sheet.querySelector('h2');
+    title.id = 'info-' + card.dataset.productId;
+    sheet.setAttribute('aria-labelledby', title.id);
+    const photoButton = document.createElement('button');
+    photoButton.type = 'button';
+    photoButton.setAttribute('aria-haspopup', 'dialog');
+    const heading = card.querySelector('h3');
+    heading.id = 'product-' + card.dataset.productId;
+    photoButton.setAttribute('aria-labelledby', heading.id);
+    more.setAttribute('aria-describedby', heading.id);
+    photos.append(photoButton);
+    const ingredients = card.querySelector('.belgrade-ingredients').closest('details');
+    const nutrition = card.querySelector('.belgrade-nutrition');
+    const cooking = card.querySelector('[data-cooking]').closest('details');
+    sheet.append(ingredients, nutrition, cooking);
+    actions.before(content);
+
+    function showInfo() {
+      title.textContent = heading.textContent;
+      const pair = [...photos.querySelectorAll('figure')].map(figure => figure.cloneNode(true));
+      sheet.querySelector('.belgrade-info-photos').replaceChildren(...pair);
+      const pack = [...card.querySelectorAll('.belgrade-package > span')].map(el => el.textContent.trim());
+      sheet.querySelector('.belgrade-info-pack').textContent = [...pack, card.querySelector('[data-price]').textContent].join(' · ');
+      ingredients.open = true;
+      sheet.showModal();
+      sheet.scrollTop = 0;
+    }
+    more.addEventListener('click', showInfo);
+    photoButton.addEventListener('click', showInfo);
+    sheet.addEventListener('click', event => {
+      if (event.target !== sheet) return;
+      const rect = sheet.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) sheet.close();
+    });
+  }
+
+  const photoSwitch = root.querySelector('.belgrade-photo-switch');
+  const grid = root.querySelector('.belgrade-grid');
+  if (typeof HTMLDialogElement !== 'undefined' && HTMLDialogElement.prototype.showModal) {
+    cards.forEach(setupProductInfo);
+    grid.classList.add('belgrade-interactive');
+    photoSwitch.hidden = false;
+    const options = photoSwitch.querySelectorAll('button');
+    options.forEach((option, index) => option.addEventListener('click', () => {
+      grid.classList.toggle('belgrade-frozen', index === 1);
+      options.forEach(button => button.setAttribute('aria-pressed', String(button === option)));
+    }));
+  }
+  const labels = root.querySelectorAll('[data-copy]');
   if (showDrafts) cards.filter(card => card.hasAttribute('data-product-draft')).forEach(card => { card.hidden = false; });
   root.querySelectorAll('[data-cooking-methods]').forEach(group => {
     const methods = group.querySelectorAll('button');
@@ -785,8 +895,13 @@
     let orderingOpen = false;
     let catalogUnavailable = false;
     const orderingStatus = root.querySelector('[data-ordering-status]');
-    const startingPriceLabel = root.querySelector('[data-starting-price]');
-    const startingPriceAmount = startingPriceLabel?.querySelector('strong') ?? document.createElement('strong');
+    const menuLink = root.querySelector('.reference-menu-link');
+    const discountHint = root.querySelector('.belgrade-discount-hint');
+    const cartBar = root.querySelector('.belgrade-cart-bar');
+    const cartSummary = cartBar.querySelector('b');
+    const cartSaving = cartBar.querySelector('small');
+    const cartAmount = cartBar.querySelector('strong');
+    let loadingCatalogue = Boolean(endpoint);
     let catalogueVersion = 0;
     let step = 1;
     let addressStage = 0;
@@ -834,6 +949,7 @@
     const orderTotalValue = footer.querySelector('.belgrade-cart-total');
     const extraAmounts = footer.querySelectorAll('[data-cart-extra-amount]');
     const template = root.querySelector('#belgrade-cart-line');
+    const quantityTemplate = template.content.querySelector('.belgrade-cart-qty');
     const checkout = dialog.querySelector('.belgrade-checkout');
     const fulfillmentOptions = [...checkout.querySelectorAll('[name=fulfillment]')];
     const addressBox = checkout.querySelector('.belgrade-checkout-address');
@@ -894,6 +1010,7 @@
     }
 
     function change(id, delta, restoreFocus) {
+      if (submitting || (delta > 0 && !catalogue.get(id).orderable)) return;
       const quantity = Math.min(maxQuantity, (quantities.get(id) ?? 0) + delta);
       if (quantity > 0) quantities.set(id, quantity);
       else quantities.delete(id);
@@ -969,6 +1086,17 @@
     function showCart() {
       dialog.showModal();
       syncCartViewport();
+    }
+
+    function updateQuantity(control, product, quantity, text) {
+      const name = product.heading.textContent;
+      const decrease = control.querySelector('[data-change="-1"]');
+      const increase = control.querySelector('[data-change="1"]');
+      decrease.setAttribute('aria-label', text.cartDecrease + ': ' + name);
+      increase.setAttribute('aria-label', text.cartIncrease + ': ' + name);
+      increase.disabled = submitting || !product.orderable || quantity >= maxQuantity;
+      decrease.disabled = submitting;
+      control.querySelector('.belgrade-cart-units').textContent = String(quantity);
     }
 
     function suggestFor(target) {
@@ -1092,16 +1220,22 @@
       const packs = new Intl.PluralRules(language);
       if (orderingStatus) {
         orderingStatus.dataset.open = String(orderingOpen);
-        const orderingLabel = catalogUnavailable ? text.orderingUnavailable : orderingOpen ? text.orderingOpen : text.closed;
+        const orderingLabel = loadingCatalogue ? text.checking :
+          catalogUnavailable ? text.orderingUnavailable : orderingOpen ? text.orderingOpen : text.closed;
         if (orderingStatus.textContent !== orderingLabel) orderingStatus.textContent = orderingLabel;
       }
       const formatPrice = value => money.format(value) + ' RSD';
+      const formatPacks = value => money.format(value) + ' ' + (text.stockPacks[packs.select(value)] ?? text.stockPacks.other);
       let startingPrice = Infinity;
       let subtotal = 0;
       let units = 0;
       const rows = document.createDocumentFragment();
-      for (const product of catalogue.values()) {
+      for (const [id, product] of catalogue) {
         if (!product.card.hidden) startingPrice = Math.min(startingPrice, product.price);
+        const quantity = quantities.get(id) ?? 0;
+        product.button.hidden = quantity > 0;
+        product.counter.hidden = quantity === 0;
+        if (quantity) updateQuantity(product.counter, product, quantity, text);
         product.button.disabled = !product.orderable || submitting;
         if (endpoint) {
           product.priceElement.textContent = formatPrice(product.price);
@@ -1113,28 +1247,26 @@
           const count = product.stockPacks;
           let availability = text.stockPreorder;
           let stock = 'neutral';
-          if (!orderingOpen) availability = text.closed;
+          if (loadingCatalogue) availability = text.checking;
+          else if (catalogUnavailable) availability = text.orderingUnavailable;
+          else if (!orderingOpen) availability = text.closed;
           else if (!product.orderable) availability = text.stockUnavailable;
-          else if (count === 1) {
+          else if (count > 0 && quantity > count) {
+            availability = text.stockAvailable + ' · ' + formatPacks(count) + '. ' +
+              text.extraPacks.replace('{packs}', formatPacks(quantity - count));
+          } else if (count === 1) {
             availability = text.stockLastPack;
             stock = 'last';
           } else if (count > 1) {
-            const unit = text.stockPacks[packs.select(count)] ?? text.stockPacks.other;
-            availability = text.stockAvailable + ' · ' + money.format(count) + ' ' + unit;
+            availability = text.stockAvailable + ' · ' + formatPacks(count);
             stock = 'available';
           }
           product.availability.dataset.stock = stock;
           product.availability.textContent = availability;
         }
       }
-      if (startingPriceLabel) {
-        startingPriceLabel.hidden = !Number.isFinite(startingPrice);
-        if (!startingPriceLabel.hidden) {
-          const [beforePrice, afterPrice] = text.startingPrice.split('{price}');
-          startingPriceAmount.textContent = formatPrice(startingPrice);
-          startingPriceLabel.replaceChildren(beforePrice, startingPriceAmount, afterPrice);
-        }
-      }
+      menuLink.textContent = orderingOpen && Number.isFinite(startingPrice)
+        ? text.menuPrice.replace('{price}', formatPrice(startingPrice)) : text.viewMenu;
       for (const [id, quantity] of quantities) {
         const product = catalogue.get(id);
         const line = template.content.firstElementChild.cloneNode(true);
@@ -1145,19 +1277,20 @@
         line.dataset.productId = id;
         line.querySelector('.belgrade-cart-photo').src = product.image.src;
         line.querySelector('.belgrade-cart-name').textContent = name;
-        line.querySelector('.belgrade-cart-units').textContent = String(quantity);
+        updateQuantity(line, product, quantity, text);
         line.querySelector('.belgrade-cart-line-total').textContent = formatPrice(total);
-        const decrease = line.querySelector('[data-change="-1"]');
-        const increase = line.querySelector('[data-change="1"]');
-        decrease.setAttribute('aria-label', text.cartDecrease + ': ' + name);
-        increase.setAttribute('aria-label', text.cartIncrease + ': ' + name);
-        increase.disabled = submitting || !product.orderable || quantity === maxQuantity;
-        decrease.disabled = submitting;
-        decrease.addEventListener('click', () => change(id, -1, true));
-        increase.addEventListener('click', () => change(id, 1, true));
+        line.querySelectorAll('[data-change]').forEach(button => {
+          button.addEventListener('click', () => change(id, Number(button.dataset.change), true));
+        });
         rows.append(line);
       }
+      const focusedChange = items.contains(document.activeElement) ? document.activeElement.dataset.change : null;
+      const focusedId = focusedChange && document.activeElement.closest('[data-product-id]').dataset.productId;
       items.replaceChildren(rows);
+      if (focusedId) {
+        const item = [...items.children].find(row => row.dataset.productId === focusedId);
+        item?.querySelector(`[data-change="${focusedChange}"]:enabled`)?.focus({ preventScroll: true });
+      }
       count.textContent = String(units);
       open.setAttribute('aria-label', text.cart + ' (' + units + ')');
       if (units === 0) { step = 1; addressStage = 0; }
@@ -1169,7 +1302,21 @@
       subtotalValue.textContent = formatPrice(subtotal);
       const discount = goodsDiscount && units >= goodsDiscount.minPacks
         ? Math.round(subtotal * goodsDiscount.percent / 100) : 0;
+      const discountLabel = goodsDiscount ? text.goodsDiscount.replace('{percent}', goodsDiscount.percent) : '';
+      discountHint.hidden = !goodsDiscount || !orderingOpen;
+      let saving = '';
+      if (!discountHint.hidden) {
+        discountHint.textContent = text.deal.replace('{percent}', goodsDiscount.percent).replace('{packs}', goodsDiscount.minPacks);
+        saving = discount ? discountLabel + ' · −' + formatPrice(discount)
+          : text.remaining.replace('{percent}', goodsDiscount.percent).replace('{packs}', formatPacks(goodsDiscount.minPacks - units));
+      }
+      cartBar.hidden = units === 0;
+      const summary = text.cart + ' · ' + formatPacks(units);
+      if (cartSummary.textContent !== summary) cartSummary.textContent = summary;
+      if (cartSaving.textContent !== saving) cartSaving.textContent = saving;
+      cartAmount.textContent = formatPrice(subtotal - discount);
       if (discountValue) {
+        discountValue.previousElementSibling.textContent = discountLabel;
         discountValue.closest('p').hidden = discount === 0;
         discountValue.textContent = '−' + formatPrice(discount);
       }
@@ -1347,9 +1494,11 @@
         if (version !== catalogueVersion) return;
         catalogUnavailable = true;
         orderingOpen = false;
+        goodsDiscount = null;
         freeDeliveryPromotionThrough = null;
         for (const product of catalogue.values()) product.orderable = false;
       }
+      loadingCatalogue = false;
       render();
     }
 
@@ -1529,11 +1678,23 @@
     cart.hidden = true;
     open.hidden = false;
     open.addEventListener('click', showCart);
+    cartBar.addEventListener('click', showCart);
     for (const [id, product] of catalogue) {
-      product.button.addEventListener('click', () => {
+      const counter = quantityTemplate.cloneNode(true);
+      product.counter = counter;
+      product.button.after(counter);
+      function adjust(delta) {
         step = 1;
-        change(id, 1, false);
-        if (!dialog.open) showCart();
+        addressStage = 0;
+        change(id, delta, false);
+        const target = counter.hidden ? product.button :
+          counter.querySelector(`[data-change="${delta}"]:enabled`) ?? counter.querySelector('button:enabled');
+        target?.focus({ preventScroll: true });
+      }
+      product.button.addEventListener('click', () => adjust(1));
+      counter.querySelectorAll('[data-change]').forEach(button => {
+        button.setAttribute('aria-describedby', product.availability.id);
+        button.addEventListener('click', () => adjust(Number(button.dataset.change)));
       });
     }
     render();

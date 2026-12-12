@@ -46,11 +46,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261210-nutrition">
+  <link rel="stylesheet" href="shop.css?v=20261212-menu">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261210-nutrition" defer></script>
+  <script src="shop.js?v=20261212-menu" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -112,9 +112,8 @@
   <section class="belgrade-intro reference-hero">
     <div class="belgrade-wrap reference-split">
       <div class="reference-pitch">
-        <p class="belgrade-eyebrow" data-copy="heroEyebrow">Из морозилки - к столу</p>
         <h1><span data-copy="heroProduct">Домашние котлеты</span> <span class="reference-hero-delivery" data-copy="heroDelivery">с доставкой в Белграде</span></h1>
-        <p class="reference-subtitle" data-copy="subtitle">По рецептам Юлии Вороновой. В меню — растительные котлеты из нута и чечевицы, фалафель и куриные котлеты с красной чечевицей. Всё уже сформовано и заморожено. Остаётся приготовить дома.</p>
+        <p class="reference-subtitle"><strong data-copy="byline">По рецептам Юлии Вороновой.</strong> <span data-copy="menuIntro">В меню —</span> <b data-copy="plantMenu">растительные котлеты из нута и чечевицы</b><span data-copy="menuRest">, фалафель и куриные котлеты с красной чечевицей. Всё уже сформовано и заморожено. Остаётся приготовить дома.</span></p>
         <ul class="reference-benefits">
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -132,13 +131,15 @@
           </li>
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 13h14l-1.4 4a3 3 0 0 1-2.8 2H6.2a3 3 0 0 1-2.8-2L2 13Zm14 0 5-4M7 9c-1-1 1-2 0-3m4 3c-1-1 1-2 0-3"/>
+              <path d="M2 13h14l-1.4 4a3 3 0 0 1-2.8 2H6.2a3 3 0 0 1-2.8-2L2 13Zm14 0 5-4"/>
+              <path class="reference-steam" d="M7 9c-1-1 1-2 0-3m4 3c-1-1 1-2 0-3"/>
             </svg>
             <span data-copy="cook">Легко
               приготовить</span>
           </li>
         </ul>
         <a class="reference-menu-link" href="#belgrade-catalog" data-copy="viewMenu">Смотреть меню</a>
+        <a class="reference-pickup" href="#belgrade-fulfillment" data-copy="freePickup">Бесплатный самовывоз</a>
       </div>
       <div class="reference-photo"><img src="yulia-voronova.webp" alt="Юлия Воронова" data-photo-alt width="986" height="1280" fetchpriority="high"></div>
     </div>
@@ -159,10 +160,14 @@
   </div>
   <section class="belgrade-wrap belgrade-catalog" id="belgrade-catalog">
     <div class="belgrade-catalog-heading">
-      <h2 data-copy="catalog">Каталог</h2>
+      <h2 data-copy="menuTitle">Меню</h2>
       <p class="belgrade-ordering-status" data-ordering-status role="status">Приём заказов пока закрыт.</p>
-      <p class="reference-starting-price" data-starting-price>от <strong>350 RSD</strong> за упаковку</p>
+      <p class="belgrade-discount-hint" hidden></p>
       <p class="belgrade-note" data-copy="note">Полуфабрикаты передаём замороженными, в вакуумных пакетах.</p>
+      <div class="belgrade-photo-switch" role="group" data-accessible="photoView" aria-label="Фотографии в меню" hidden>
+        <button type="button" data-copy="plated" aria-pressed="true">На тарелке</button>
+        <button type="button" data-copy="packaged" aria-pressed="false">В упаковке</button>
+      </div>
     </div>
     <div class="belgrade-grid">
       <article class="belgrade-product" data-product-id="cutlets-chickpea-mushroom-dill">
@@ -178,6 +183,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Нутовые котлеты с грибами</h3>
+          <p class="belgrade-taste" data-copy="tasteMushroom">Шампиньоны и тонкая ореховая нотка</p>
           <p class="belgrade-product-diet" data-copy="plantBased">Растительный состав</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
@@ -227,6 +233,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Котлеты из нута и батата</h3>
+          <p class="belgrade-taste" data-copy="tasteSweetPotato">С лёгкой сладостью батата</p>
           <p class="belgrade-product-diet" data-copy="plantBased">Растительный состав</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
@@ -276,6 +283,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Котлеты из красной чечевицы</h3>
+          <p class="belgrade-taste" data-copy="tasteRed">Мягкий, нежный вкус</p>
           <p class="belgrade-product-diet" data-copy="plantBased">Растительный состав</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
@@ -325,6 +333,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Котлеты из зелёной чечевицы с рисом</h3>
+          <p class="belgrade-taste" data-copy="tasteGreen">Нежные чечевичные котлеты с рисом</p>
           <p class="belgrade-product-diet" data-copy="plantBased">Растительный состав</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
@@ -374,6 +383,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Фалафель из красной чечевицы</h3>
+          <p class="belgrade-taste" data-copy="tasteFalafel">Пряный, с карри и петрушкой</p>
           <p class="belgrade-product-diet" data-copy="plantBased">Растительный состав</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">9 штук</span></span>
@@ -431,6 +441,7 @@
         </div>
         <div class="belgrade-card-body">
           <h3>Куриные котлеты с красной чечевицей</h3>
+          <p class="belgrade-taste" data-copy="tasteChicken">Из куриного филе с паприкой и чесноком</p>
           <p class="belgrade-product-diet belgrade-product-diet-chicken" data-copy="withChicken">С курицей</p>
           <div class="belgrade-package">
             <span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="8" ry="4"/><path d="M4 8v7c0 2.2 3.6 4 8 4s8-1.8 8-4V8"/></svg><span class="belgrade-pack">4 котлеты</span></span>
@@ -576,6 +587,21 @@
     </div>
   </footer>
 
+  <template id="belgrade-info-template">
+    <button class="belgrade-more" type="button" data-copy="more" aria-haspopup="dialog">Состав, КБЖУ и приготовление</button>
+    <dialog class="belgrade-info-dialog">
+      <header>
+        <h2></h2>
+        <form method="dialog"><button type="submit" data-accessible="closeCart" aria-label="Закрыть">×</button></form>
+      </header>
+      <div class="belgrade-info-photos"></div>
+      <p class="belgrade-info-pack"></p>
+    </dialog>
+  </template>
+  <button type="button" class="belgrade-cart-bar" aria-haspopup="dialog" aria-controls="belgrade-cart-dialog" hidden>
+    <span aria-live="polite" aria-atomic="true"><b></b><small></small></span>
+    <strong></strong>
+  </button>
   <dialog class="belgrade-cart-dialog ym-hide-content" id="belgrade-cart-dialog" aria-labelledby="belgrade-cart-title">
     <div class="belgrade-cart-frame">
       <header class="belgrade-cart-heading">
