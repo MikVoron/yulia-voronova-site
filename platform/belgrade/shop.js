@@ -226,6 +226,8 @@
       "copyAddress": "Скопировать адрес",
       "addressCopied": "Адрес скопирован",
       "manualCopy": "Скопируйте выделенный адрес",
+      "faqOrderQuestion": "Как заказать домашние котлеты в Белграде?",
+      "faqOrderAnswer": "Выберите блюда и количество упаковок в меню. В корзине укажите адрес доставки по Белграду или выберите бесплатный самовывоз по адресу Sarajevska 36. Оставьте контакты и отправьте заказ. Регистрация не нужна.",
       "faqPackQuestion": "В каком виде я получу заказ?",
       "faqPackAnswer": "Котлеты и фалафель уже сформованы, заморожены и упакованы в вакуумные пакеты. В карточке блюда можно посмотреть фото упаковки и открыть пошаговую инструкцию по приготовлению.",
       "faqMixQuestion": "Можно ли собрать набор из разных вкусов?",
@@ -477,6 +479,8 @@
       "copyAddress": "Kopiraj adresu",
       "addressCopied": "Adresa je kopirana",
       "manualCopy": "Kopirajte označenu adresu",
+      "faqOrderQuestion": "Kako da naručim domaće pljeskavice u Beogradu?",
+      "faqOrderAnswer": "Izaberite jela i broj pakovanja. U korpi unesite adresu za dostavu u Beogradu ili odaberite besplatno lično preuzimanje u Sarajevskoj 36. Ostavite podatke za kontakt i pošaljite porudžbinu. Registracija nije potrebna.",
       "faqPackQuestion": "Kako su proizvodi upakovani?",
       "faqPackAnswer": "Pljeskavice i falafel su već oblikovani, zamrznuti i vakuumski upakovani. Uz svako jelo možete pogledati fotografiju pakovanja i detaljno uputstvo za pripremu.",
       "faqMixQuestion": "Mogu li da kombinujem različite ukuse?",
@@ -728,6 +732,8 @@
       "copyAddress": "Copy address",
       "addressCopied": "Address copied",
       "manualCopy": "Copy the selected address",
+      "faqOrderQuestion": "How do I order homemade patties in Belgrade?",
+      "faqOrderAnswer": "Choose your dishes and the number of packs. In the cart, enter your delivery address in Belgrade or select free pickup at Sarajevska 36. Enter your contact details and submit your order. No account is required.",
       "faqPackQuestion": "How is my order packed?",
       "faqPackAnswer": "The patties and falafel are already shaped, frozen and vacuum-packed. Open a dish to see a photo of the package and step-by-step cooking instructions.",
       "faqMixQuestion": "Can I mix and match flavours?",
@@ -1092,6 +1098,7 @@
       selectUnit(0);
       syncDetails();
       sheet.showModal();
+      sheet.dispatchEvent(new Event('kitchen-view'));
       get('.dish-scroll').scrollTop = get('.dish-frame').scrollTop = 0;
       selectPanel(panel, panel === 1);
     }
@@ -1353,15 +1360,83 @@
       }
     }
 
+    // Use the same published products and pack prices as the visible menu.
+    function syncOffers() {
+      const node = document.getElementById('kitchen-catalog');
+      if (!node || showDrafts || !endpoint || loadingCatalogue) return;
+      let data;
+      try { data = JSON.parse(node.textContent); } catch { return; }
+      const offers = [];
+      for (const [id, product] of catalogue) {
+        const { card, price } = product;
+        if (catalogUnavailable || card.hidden || !product.published) continue;
+        const url = document.querySelector('link[rel="canonical"]').href + '#' + card.id;
+        const name = product.heading.textContent;
+        const image = product.image.src;
+        const description = card.querySelector('.belgrade-taste').textContent;
+        const offer = {
+          '@type': 'Offer', name, description, image, url, price, priceCurrency: 'RSD',
+          itemOffered: { '@type': 'Product', sku: id, name, image, description, url }
+        };
+        // A temporary closure tells us nothing about the number of packs in stock.
+        if (orderingOpen) {
+          const status = !product.orderable ? 'OutOfStock' : product.stockPacks > 0 ? 'InStock' : 'PreOrder';
+          offer.availability = 'https://schema.org/' + status;
+        }
+        offers.push(offer);
+      }
+      data.itemListElement = offers;
+      const json = JSON.stringify(data);
+      if (node.textContent !== json) node.textContent = json;
+    }
+
+    // The checkout is cash on delivery/pickup. A saved request is not a sale.
+    // Only public catalogue fields and the delivery method may reach the counters.
+    function measure(event, lines = quantities, method) {
+      if (location.hostname !== 'plate.voronova.online' || location.pathname !== '/belgrade/' ||
+          showDrafts || !endpoint || !lines.size) return;
+      try {
+        const items = Array.from(lines, ([id, quantity]) => {
+          const product = catalogue.get(id);
+          return { item_id: id, item_name: product.heading.textContent, price: product.price, quantity };
+        });
+        const params = { currency: 'RSD', items, item_list_id: 'belgrade_kitchen' };
+        if (method === 'pickup' || method === 'delivery') params.shipping_tier = method;
+        if (event === 'add_to_cart' || event === 'remove_from_cart') {
+          params.value = items[0].price * items[0].quantity;
+        }
+        window.gtag?.('event', event === 'order_created' ? 'kitchen_order_created' : event, params);
+      } catch { /* Analytics must never block checkout. */ }
+      try {
+        window.SmartPlateMetrika?.goal('kitchen_' + event);
+      } catch { /* The counters can be blocked independently. */ }
+    }
+
+    let menuView;
+    if (window.IntersectionObserver && !showDrafts) {
+      menuView = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        if (loadingCatalogue || catalogUnavailable) return;
+        menuView.disconnect();
+        menuView = null;
+        measure('view_item_list', new Map([...catalogue].filter(([, p]) => p.published && !p.card.hidden)
+          .map(([id]) => [id, 1])));
+      });
+
+    }
+
     function change(id, delta, restoreFocus) {
       if (submitting || (delta > 0 && !catalogue.get(id).orderable)) return;
-      const quantity = Math.min(maxQuantity, (quantities.get(id) ?? 0) + delta);
+      const previous = quantities.get(id) ?? 0;
+      const quantity = Math.max(0, Math.min(maxQuantity, previous + delta));
       if (quantity > 0) quantities.set(id, quantity);
       else quantities.delete(id);
       successfulOrder = null;
       errorLabel = null;
       saveCart();
       render();
+      if (previous !== quantity) measure(quantity > previous ? 'add_to_cart' : 'remove_from_cart',
+        new Map([[id, Math.abs(quantity - previous)]]));
       if (restoreFocus) {
         const row = [...items.children].find(element => element.dataset.productId === id);
         const control = row?.querySelector(`[data-change="${delta}"]:enabled`) ??
@@ -1431,6 +1506,7 @@
     function showCart() {
       dialog.showModal();
       syncCartViewport();
+      if (step === 1) measure('view_cart');
     }
 
     function updateQuantity(control, product, quantity, text) {
@@ -1546,6 +1622,8 @@
         }
       }
       showStep(step + 1);
+      if (step === 2) measure('begin_checkout');
+      if (step === 3) measure('add_shipping_info', quantities, checkout.elements.fulfillment.value);
     }
 
     function render() {
@@ -1857,6 +1935,7 @@
         const byId = new Map(result.products.map(product => [product.id, product]));
         for (const [id, product] of catalogue) {
           const updated = byId.get(id);
+          product.published = Boolean(updated);
           product.orderable = orderingOpen && updated?.orderable === true;
           product.pickupAllowed = updated?.pickupAllowed !== false;
           product.deliveryAllowed = updated?.deliveryAllowed !== false;
@@ -1884,6 +1963,8 @@
       loadingCatalogue = false;
       syncPhotoSwitch();
       render();
+      syncOffers();
+      if (!catalogUnavailable) menuView?.observe(grid);
     }
 
     zonedAddress?.addEventListener('input', event => {
@@ -2022,6 +2103,7 @@
         const result = await response.json();
         if (response.ok) {
           successfulOrder = result;
+          if (result.orderNumber) measure('order_created', quantities, result.fulfillment);
           lastPayload = null;
           requestId = requestEmail = null;
           verificationRequired = false;
@@ -2093,6 +2175,9 @@
           counter.querySelector(`[data-change="${delta}"]:enabled`) ?? counter.querySelector('button:enabled');
         target?.focus({ preventScroll: true });
       }
+      product.card.querySelector('.belgrade-info-dialog')?.addEventListener('kitchen-view', () => {
+        measure('view_item', new Map([[id, 1]]));
+      });
       infoPanels.get(product.card)?.connect(() => {
         const amount = quantities.get(id) ?? 0;
         return {
@@ -2122,7 +2207,7 @@
       document.addEventListener('visibilitychange', refreshVisibleCatalogue);
       window.setInterval(refreshVisibleCatalogue, 30000);
     }
-    return render;
+    return () => { render(); syncOffers(); };
   }
 
   buttons.forEach(button => {

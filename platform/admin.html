@@ -1752,6 +1752,32 @@
         .belgrade-kitchen-header [data-ordering-status] { color: var(--text-2); font-size: 13px; font-weight: 700; }
         .belgrade-kitchen-header [data-ordering-state="open"] { color: #236244; }
         .belgrade-kitchen-tabs { gap: 4px 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+        #belgrade-sales [data-sales-report] > dl, .belgrade-sales-detail {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0;
+        }
+        #belgrade-sales [data-sales-report] > dl > div, .belgrade-sales-detail section {
+            min-width: 0; padding: clamp(12px, 2vw, 22px); border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+        }
+        #belgrade-sales dt { color: var(--text-2); font-size: 13px; }
+        #belgrade-sales dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+        #belgrade-sales [data-sales-report] > dl dd { margin-top: 6px; font-size: clamp(17px, 2vw, 26px); overflow-wrap: anywhere; }
+        #belgrade-sales [data-sales="goods"] { color: #236244; }
+        .belgrade-sales-detail { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+        .belgrade-sales-detail h3 { font-size: 17px; margin: 0 0 18px; }
+        .belgrade-sales-detail ol, .belgrade-sales-detail dl { margin: 0; padding: 0; }
+        .belgrade-sales-detail li, .belgrade-sales-detail dl > div {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; margin-top: 15px;
+            font-size: 14px; overflow-wrap: anywhere;
+        }
+        .belgrade-sales-detail progress { grid-column: 1 / -1; width: 100%; height: 9px; accent-color: #236244; }
+        @media (max-width: 900px) {
+            #belgrade-sales [data-sales-report] > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .belgrade-sales-detail { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 500px) {
+            .belgrade-kitchen-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+            #belgrade-sales .belgrade-sales-detail section { padding: 12px; }
+        }
         .belgrade-kitchen-tabs button { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-weight: 700; min-height: 44px; padding: 5px 2px; cursor: pointer; }
         .belgrade-kitchen-tabs button[aria-pressed="true"] { color: #a23311; border-bottom-color: currentColor; }
         .belgrade-order-layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 14px; align-items: start; }
@@ -2027,8 +2053,45 @@
         <nav class="belgrade-kitchen-tabs" aria-label="Разделы кухни">
             <button type="button" data-kitchen-tab="orders" aria-controls="belgrade-kitchen-orders" aria-pressed="true">Заказы</button>
             <button type="button" data-kitchen-tab="stock" aria-controls="belgrade-admin-stock" aria-pressed="false">Остатки</button>
+            <button type="button" data-kitchen-tab="sales" aria-controls="belgrade-sales" aria-pressed="false">Продажи</button>
             <button type="button" data-kitchen-tab="settings" aria-controls="belgrade-kitchen-settings" aria-pressed="false">Настройки</button>
         </nav>
+        <section id="belgrade-sales" data-kitchen-panel="sales" aria-labelledby="belgrade-sales-title" hidden>
+            <div class="belgrade-kitchen-header">
+                <h2 id="belgrade-sales-title">Продажи Кухни</h2>
+                <div class="belgrade-order-tools">
+                    <label class="belgrade-order-archive">Месяц заказа
+                        <select><option value="all">За всё время</option></select>
+                    </label>
+                    <button type="button" class="adm-btn">Обновить</button>
+                </div>
+            </div>
+            <p class="belgrade-order-meta">Только выданные заказы. Месяц определяем по дате оформления в Белграде. Стоимость товаров и средний чек учитывают скидки, доставка посчитана отдельно.</p>
+            <p role="status" class="belgrade-order-message"></p>
+            <div data-sales-report hidden>
+                <dl>
+                    <div><dt>Сумма за товары</dt><dd data-sales="goods"></dd></div>
+                    <div><dt>Выдано заказов</dt><dd data-sales="orders"></dd></div>
+                    <div><dt>Продано упаковок</dt><dd data-sales="packs"></dd></div>
+                    <div><dt>Средний чек</dt><dd data-sales="average"></dd></div>
+                </dl>
+                <div class="belgrade-sales-detail">
+                    <section>
+                        <h3>Продано упаковок по блюдам</h3>
+                        <ol></ol>
+                    </section>
+                    <section>
+                        <h3>Получение и скидки</h3>
+                        <dl>
+                            <div><dt>С доставкой</dt><dd data-sales="delivery"></dd></div>
+                            <div><dt>Самовывоз</dt><dd data-sales="pickup"></dd></div>
+                            <div><dt>Сумма за доставку</dt><dd data-sales="shipping"></dd></div>
+                            <div><dt>Сумма скидок</dt><dd data-sales="discount"></dd></div>
+                        </dl>
+                    </section>
+                </div>
+            </div>
+        </section>
         <div id="belgrade-kitchen-settings" data-kitchen-panel="settings" hidden>
         <div class="belgrade-admin-order" data-ordering-control>
             <h3>Приём заказов в каталоге</h3>
@@ -3004,7 +3067,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261208-order-reminders"></script>
+<script src="admin-belgrade.js?v=20261213-sales"></script>
 <script src="admin.js?v=20261208-order-reminders"></script>
 </body>
 </html>

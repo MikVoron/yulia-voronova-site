@@ -169,6 +169,109 @@
 
     const formatPrice = price => money.format(price) + ' RSD';
 
+    // Group only completed orders, by creation month in Belgrade. Never retain buyer fields.
+    const sales = section.querySelector('#belgrade-sales');
+    const monthPicker = sales?.querySelector('select');
+    const salesRefresh = sales?.querySelector('button');
+    const salesMessage = sales?.querySelector('[role="status"]');
+    const salesReport = sales?.querySelector('[data-sales-report]');
+    let salesVersion = 0;
+    let periods = new Map();
+
+    function countSale(totals, order) {
+        totals.orders++;
+        totals.goods += order.subtotalRsd;
+        totals.shipping += order.deliveryFeeRsd ?? 0;
+        totals.discount += order.goodsDiscountRsd ?? 0;
+        if (order.fulfillment === 'delivery') totals.deliveries++;
+        for (const item of order.items) {
+            const row = totals.products.get(item.productId) ?? { name: productName(item), packs: 0 };
+            row.packs += item.quantity;
+            totals.packs += item.quantity;
+            totals.products.set(item.productId, row);
+        }
+    }
+
+    function renderSales() {
+        const totals = periods.get(monthPicker.value);
+        salesReport.hidden = !totals;
+        salesMessage.textContent = totals ? '' : 'Пока нет выданных заказов за этот период.';
+        if (!totals) return;
+        const values = {
+            orders: totals.orders, packs: totals.packs, goods: formatPrice(totals.goods),
+            average: formatPrice(Math.round(totals.goods / totals.orders)),
+            discount: formatPrice(totals.discount), shipping: formatPrice(totals.shipping),
+            delivery: totals.deliveries, pickup: totals.orders - totals.deliveries
+        };
+        for (const [key, value] of Object.entries(values)) {
+            sales.querySelector('[data-sales="' + key + '"]').textContent = value;
+        }
+        const products = [...totals.products.values()].sort((a, b) => b.packs - a.packs);
+        sales.querySelector('ol').replaceChildren(...products.map(product => {
+            const row = document.createElement('li');
+            const name = document.createElement('span');
+            const packs = document.createElement('strong');
+            const bar = document.createElement('progress');
+            name.textContent = product.name;
+            packs.textContent = product.packs + ' уп.';
+            bar.setAttribute('aria-hidden', 'true');
+            bar.max = products[0].packs;
+            bar.value = product.packs;
+            row.append(name, packs, bar);
+            return row;
+        }));
+    }
+
+    async function loadSales() {
+        const version = ++salesVersion;
+        salesMessage.textContent = 'Считаем продажи…';
+        salesReport.hidden = true;
+        salesRefresh.disabled = monthPicker.disabled = true;
+        const selectedMonth = monthPicker.value;
+        periods = new Map();
+        const seen = new Set();
+        try {
+            let cursor;
+            do {
+                const query = new URLSearchParams({ status: 'completed' });
+                if (cursor) query.set('before', cursor);
+                const page = await api(endpoint + '?' + query);
+                if (version !== salesVersion) return;
+                if (!page || (page.next && cursor && BigInt(page.next) >= BigInt(cursor))) throw Error('Invalid page');
+                for (const order of page.orders) {
+                    if (order.status !== 'completed' || seen.has(order.orderNumber)) continue;
+                    seen.add(order.orderNumber);
+                    const month = belgradeDate.format(new Date(order.createdAt)).slice(0, 7);
+                    for (const key of ['all', month]) {
+                        if (!periods.has(key)) periods.set(key, { orders: 0, packs: 0, goods: 0,
+                            shipping: 0, discount: 0, deliveries: 0, products: new Map() });
+                        countSale(periods.get(key), order);
+                    }
+                }
+                cursor = page.next;
+            } while (cursor);
+            const current = belgradeDate.format(new Date()).slice(0, 7);
+            const months = new Set([current, ...periods.keys()]);
+            months.delete('all');
+            const label = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+            monthPicker.replaceChildren(new Option('За всё время', 'all'), ...[...months].sort().reverse()
+                .map(month => new Option(label.format(new Date(month + '-01T00:00:00Z')), month)));
+            monthPicker.value = months.has(selectedMonth) ? selectedMonth : 'all';
+            monthPicker.disabled = false;
+            renderSales();
+        } catch {
+            if (version === salesVersion) {
+                periods.clear();
+                salesMessage.textContent = 'Не удалось загрузить все продажи. Нажмите «Обновить».';
+            }
+        } finally {
+            if (version === salesVersion) salesRefresh.disabled = false;
+        }
+    }
+
+    monthPicker?.addEventListener('change', renderSales);
+    salesRefresh?.addEventListener('click', loadSales);
+
     function openOrderEmail(order, status, feedback = false) {
         emailTarget = { orderNumber: order.orderNumber, status, feedback };
         emailDialog.querySelector('[data-email-purpose]').textContent = feedback ? 'Запрос отзыва по заказу' : 'Письмо по заказу';
@@ -1462,6 +1565,8 @@
             if (tab.getAttribute('aria-pressed') === 'true') return;
             for (const button of kitchenTabs) button.setAttribute('aria-pressed', String(button === tab));
             for (const panel of kitchenPanels) panel.hidden = panel.dataset.kitchenPanel !== tab.dataset.kitchenTab;
+            if (sales && !sales.hidden) void loadSales();
+            else salesVersion++;
             if (!stock.hidden) void loadStock();
         });
     }
@@ -1572,6 +1677,7 @@
     window.AdminBelgrade = { refreshAttention, loadDeliverySchedule: setupDeliverySchedule(), load(fetchApi) {
         api = fetchApi;
         void loadOrdering();
+        if (sales && !sales.hidden) void loadSales();
         if (!stock.hidden) void loadStock();
         if (productManagement?.open && !productManagement.parentElement.hidden) void loadProducts();
         return loadPage();
