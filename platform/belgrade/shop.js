@@ -41,7 +41,9 @@
       "menuIntro": "В меню —",
       "plantMenu": "растительные котлеты из нута и чечевицы",
       "menuTitle": "Меню",
-      "menuPrice": "Выбрать от {price}",
+      "city": "Белград",
+      "summaryTitle": "Сумма заказа",
+      "menuPrice": "Выбрать котлеты от {price}",
       "freePickup": "Бесплатный самовывоз",
       "photoView": "Фотографии в меню",
       "plated": "На тарелке",
@@ -272,6 +274,8 @@
       "menuIntro": "U ponudi su",
       "plantMenu": "biljne pljeskavice od leblebija i sočiva",
       "menuTitle": "Meni",
+      "city": "Beograd",
+      "summaryTitle": "Iznos porudžbine",
       "menuPrice": "Izaberite od {price}",
       "freePickup": "Besplatno preuzimanje",
       "photoView": "Prikaz fotografija",
@@ -497,6 +501,8 @@
       "menuIntro": "Choose from",
       "plantMenu": "plant-based chickpea and lentil patties",
       "menuTitle": "Menu",
+      "city": "Belgrade",
+      "summaryTitle": "Order summary",
       "menuPrice": "Choose from {price}",
       "freePickup": "Free pickup",
       "photoView": "Menu photos",
@@ -927,6 +933,7 @@
     const endpoint = root.dataset.orderEndpoint;
     let orderingOpen = false;
     let catalogUnavailable = false;
+    const orderingNotice = root.querySelector('.belgrade-ordering-notice');
     const orderingStatus = root.querySelector('[data-ordering-status]');
     const menuLink = root.querySelector('.reference-menu-link');
     const discountHint = root.querySelector('.belgrade-discount-hint');
@@ -979,6 +986,7 @@
     const editMethod = dialog.querySelector('.belgrade-edit-method');
     const deliveryReview = dialog.querySelector('.belgrade-delivery-review');
     const footer = dialog.querySelector('.belgrade-cart-footer');
+    const summaryNote = footer.querySelector('.belgrade-summary-note');
     const subtotalValue = footer.querySelector('.belgrade-cart-subtotal');
     const discountValue = footer.querySelector('.belgrade-cart-discount');
     const standardFee = footer.querySelector('.belgrade-cart-standard-fee');
@@ -1247,10 +1255,12 @@
       const money = new Intl.NumberFormat(language);
       const packs = new Intl.PluralRules(language);
       if (orderingStatus) {
-        orderingStatus.dataset.open = String(orderingOpen);
+        orderingStatus.dataset.open = String(orderingOpen && !loadingCatalogue && !catalogUnavailable);
         const orderingLabel = loadingCatalogue ? text.checking :
           catalogUnavailable ? text.orderingUnavailable : orderingOpen ? text.orderingOpen : text.closed;
         if (orderingStatus.textContent !== orderingLabel) orderingStatus.textContent = orderingLabel;
+        orderingNotice.hidden = loadingCatalogue || (orderingOpen && !catalogUnavailable);
+        if (!orderingNotice.hidden) orderingNotice.textContent = orderingLabel;
       }
       const formatPrice = value => money.format(value) + ' RSD';
       const formatPacks = value => money.format(value) + ' ' + (text.stockPacks[packs.select(value)] ?? text.stockPacks.other);
@@ -1356,6 +1366,8 @@
       }
       const eligible = fulfillmentOptions.filter(radio => !radio.disabled);
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
+      summaryNote.hidden = step !== 1 || !orderingOpen || !eligible.some(radio => radio.value === 'delivery');
+      summaryNote.textContent = !zonedDelivery && subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
       const useQuote = zonedDelivery && deliverySelected;
       stages.forEach((button, index) => {
@@ -1442,7 +1454,13 @@
       const goodsOnly = step === 1 || !eligible.length;
       orderTotalValue.previousElementSibling.textContent = goodsOnly ? text.goodsTotal
         : fee === null ? text.withoutDelivery : text.cartTotal;
-      orderTotalValue.textContent = formatPrice(subtotal - discount + (goodsOnly ? 0 : fee ?? 0));
+      const totalLabel = formatPrice(subtotal - discount + (goodsOnly ? 0 : fee ?? 0));
+      if (orderTotalValue.textContent !== totalLabel) {
+        orderTotalValue.textContent = totalLabel;
+        if (dialog.open && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          orderTotalValue.animate?.([{ transform: 'translateY(3px)', opacity: .65 }, { transform: 'none', opacity: 1 }], 200);
+        }
+      }
       destination.previousElementSibling.textContent = deliverySelected ? text.delivery : text.pickup;
       destination.textContent = !deliverySelected ? text.pickupPlace :
         (useQuote ? [area, [street, house].filter(Boolean).join(' '), apartment && text.aptShort + ' ' + apartment]
