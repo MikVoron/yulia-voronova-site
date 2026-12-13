@@ -11,6 +11,13 @@
       "note": "Полуфабрикаты передаём замороженными, в вакуумных пакетах.",
       "photoCooked": "Готовые",
       "photoFrozen": "Замороженные",
+      "enlarge": "Увеличить фото",
+      "frozenProduct": "Заморозка",
+      "perPack": "На упаковку",
+      "packPrice": "за упаковку",
+      "energy": "Калории",
+      "carbs": "Углеводы",
+      "beforeDiscount": "до скидки",
       "language": "Язык",
       "ingredients": "Состав",
       "nutrition": "КБЖУ",
@@ -244,6 +251,13 @@
       "note": "Proizvodi se isporučuju zamrznuti, u vakuumskim kesama.",
       "photoCooked": "Pripremljeno",
       "photoFrozen": "Zamrznuto",
+      "enlarge": "Uvećaj sliku",
+      "frozenProduct": "Zamrznuto",
+      "perPack": "Po pakovanju",
+      "packPrice": "po pakovanju",
+      "energy": "Kalorije",
+      "carbs": "UH",
+      "beforeDiscount": "pre popusta",
       "language": "Jezik",
       "ingredients": "Sastojci",
       "nutrition": "Nutritivne vrednosti",
@@ -477,6 +491,13 @@
       "note": "Products are supplied frozen in vacuum-sealed bags.",
       "photoCooked": "Cooked",
       "photoFrozen": "Frozen",
+      "enlarge": "Enlarge photo",
+      "frozenProduct": "Frozen",
+      "perPack": "Per pack",
+      "packPrice": "per pack",
+      "energy": "Calories",
+      "carbs": "Carbs",
+      "beforeDiscount": "before discount",
       "language": "Language",
       "ingredients": "Ingredients",
       "nutrition": "Nutrition",
@@ -798,6 +819,7 @@
   const showDrafts = root.hasAttribute('data-checkout-preview');
   const productDetails = new Map();
 
+  const infoPanels = new Map();
   function setupProductInfo(card) {
     const photos = card.querySelector('.belgrade-product-photos');
     const actions = card.querySelector('.belgrade-actions');
@@ -815,21 +837,183 @@
     photoButton.setAttribute('aria-labelledby', heading.id);
     more.setAttribute('aria-describedby', heading.id);
     photos.append(photoButton);
+    const get = selector => sheet.querySelector(selector);
+    const diet = card.querySelector('.belgrade-product-diet');
+    const taste = card.querySelector('.belgrade-taste');
+    const pack = card.querySelector('.belgrade-package');
     const ingredients = card.querySelector('.belgrade-ingredients').closest('details');
     const nutrition = card.querySelector('.belgrade-nutrition');
     const cooking = card.querySelector('[data-cooking]').closest('details');
-    sheet.append(ingredients, nutrition, cooking);
+    const panels = sheet.querySelectorAll('.dish-panel');
+    const unit = nutrition.querySelector('p');
+    const unitButton = get('.dish-units button');
+    unitButton.dataset.copy = unit.dataset.copy;
+    unitButton.textContent = unit.textContent;
+    const facts = nutrition.querySelector('dl');
+    for (const [key, compact] of [['nutritionCalories', 'energy'], ['nutritionCarbs', 'carbs']]) {
+      const label = facts.querySelector('[data-copy="' + key + '"]');
+      label.dataset.copy = compact;
+      label.textContent = copy.ru[compact];
+    }
+    facts.className = 'dish-facts';
+    facts.setAttribute('aria-live', 'polite');
+    facts.setAttribute('aria-atomic', 'true');
+    const values = [...facts.querySelectorAll('dd')].map(dd => ({
+      node: dd.firstChild, value: Number.parseFloat(dd.firstChild.textContent)
+    }));
+    get('.dish-nutrition').after(facts);
+    // Keep the existing translated nodes and preparation method controls.
+    for (const [i, section] of [ingredients, cooking].entries()) {
+      panels[i].append(...section.querySelectorAll(':scope > :not(summary)'));
+      section.remove();
+    }
+    nutrition.remove();
     actions.before(content);
 
-    function showInfo() {
+    const photo = get('.dish-photo');
+    const blur = get('.dish-blur');
+    const viewer = get('.dish-viewer');
+    const full = viewer.querySelector('img');
+    const imagePair = photos.querySelectorAll('img');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function reveal(element) {
+      if (!reducedMotion.matches) {
+        element.animate?.([{ opacity: .4, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], 210);
+      }
+    }
+    function choice(selector, update) {
+      const controls = [...get(selector).querySelectorAll('button')];
+      function select(index, animate = false) {
+        controls.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+        update(index, animate);
+      }
+      controls.forEach((button, i) => button.addEventListener('click', () => select(i, true)));
+      return select;
+    }
+    function displayPhoto(i, animate) {
+      const source = imagePair[i].src;
+      const text = copy[document.documentElement.lang];
+      if (photo.src !== source) photo.src = source;
+      photo.alt = heading.textContent + ' · ' + (i ? text.packaged : text.plated);
+      photo.classList.toggle('is-frozen', i === 1);
+      blur.hidden = !i;
+      if (i && blur.src !== source) blur.src = source;
+      if (animate) reveal(photo);
+    }
+    const selectView = choice('.dish-views', displayPhoto);
+    const pieces = () => productDetails.get(card.dataset.productId)?.pieces ?? Number(card.dataset.pieces);
+    function updateFacts(perPack, animate) {
+      const multiple = perPack ? pieces() : 1;
+      for (const { node, value } of values) {
+        const label = String(value * multiple) + '\u00a0';
+        if (node.textContent !== label) node.textContent = label;
+      }
+      if (animate) reveal(facts);
+    }
+    const selectUnit = choice('.dish-units', updateFacts);
+    const selectPanel = choice('.dish-tabs', (index, animate) => {
+      panels.forEach((panel, i) => { panel.hidden = i !== index; });
+      if (!animate) return;
+      reveal(panels[index]);
+      const scroller = window.matchMedia('(max-width: 795px)').matches ? get('.dish-frame') : get('.dish-scroll');
+      const bottom = get('.dish-footer').hidden ? scroller.getBoundingClientRect().bottom : get('.dish-footer').getBoundingClientRect().top;
+      const gap = panels[index].getBoundingClientRect().bottom - bottom + 20;
+      const space = get('.dish-tabs').getBoundingClientRect().top - scroller.getBoundingClientRect().top - 54;
+      if (gap > 0 && space > 0) scroller.scrollBy({ top: Math.min(gap, space), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    });
+    function zoom() {
+      full.src = photo.src;
+      full.alt = photo.alt;
+      viewer.showModal();
+    }
+    get('.dish-zoom').addEventListener('click', zoom);
+    let start;
+    let swiped = false;
+    photo.draggable = false;
+    photo.addEventListener('pointerdown', event => {
+      swiped = false;
+      start = event;
+    });
+    photo.addEventListener('pointercancel', () => { start = null; });
+    photo.addEventListener('pointerup', event => {
+      if (!start || start.pointerId !== event.pointerId) return;
+      swiped = Math.abs(event.clientX - start.clientX) > 50 && Math.abs(event.clientY - start.clientY) < 40;
+      if (swiped) selectView(Number(!photo.classList.contains('is-frozen')), true);
+      start = null;
+    });
+    photo.addEventListener('click', () => { if (!swiped) zoom(); });
+    viewer.addEventListener('click', () => viewer.close());
+    get('.dish-close').addEventListener('click', () => sheet.close());
+
+    let refreshPurchase;
+    const footer = get('.dish-footer');
+    const cold = get('.dish-cold');
+    function syncDetails() {
+      if (card.hidden) {
+        if (viewer.open) viewer.close();
+        if (sheet.open) sheet.close();
+        return;
+      }
       title.textContent = heading.textContent;
-      const pair = [...photos.querySelectorAll('figure')].map(figure => figure.cloneNode(true));
-      sheet.querySelector('.belgrade-info-photos').replaceChildren(...pair);
-      const pack = [...card.querySelectorAll('.belgrade-package > span')].map(el => el.textContent.trim());
-      sheet.querySelector('.belgrade-info-pack').textContent = [...pack, card.querySelector('[data-price]').textContent].join(' · ');
-      ingredients.open = true;
+      get('.dish-taste').textContent = taste.textContent;
+      const badge = diet.cloneNode(true);
+      badge.className = 'dish-badge' + (diet.classList.contains('belgrade-product-diet-chicken') ? ' belgrade-product-diet-chicken' : '');
+      get('.dish-diet').replaceChildren(badge);
+      get('.dish-pack').replaceChildren(...pack.cloneNode(true).children, cold);
+      updateFacts(unitButton.getAttribute('aria-pressed') === 'false', false);
+      displayPhoto(Number(photo.classList.contains('is-frozen')), false);
+      refreshPurchase?.();
+    }
+    infoPanels.set(card, {
+      refresh() { if (sheet.open) syncDetails(); },
+      connect(state, add) {
+        const quantity = get('.dish-qty');
+        const [minus, plus] = quantity.querySelectorAll('button');
+        const buy = get('.dish-add');
+        const price = get('.dish-buy strong');
+        const stock = get('.dish-stock');
+        let count = 1;
+        refreshPurchase = () => {
+          const { available, limit, amount, priceRsd, status, discountAt } = state();
+          const text = copy[document.documentElement.lang];
+          const atLimit = limit === 0;
+          count = Math.max(1, Math.min(limit, count));
+          quantity.hidden = !available || atLimit;
+          minus.disabled = count === 1;
+          plus.disabled = count >= limit;
+          quantity.querySelector('b').textContent = String(count);
+          const total = (priceRsd * count).toLocaleString(document.documentElement.lang) + ' RSD';
+          if (price.textContent !== total) {
+            price.textContent = total;
+            reveal(price);
+          }
+          get('.dish-buy small').textContent = count >= discountAt && !atLimit && available
+            ? text.beforeDiscount : count === 1 ? text.packPrice : text.goodsTotal;
+          const message = [status, amount ? text.cart + ' · ' + amount : ''].filter(Boolean).join(' · ');
+          if (stock.textContent !== message) stock.textContent = message;
+          stock.hidden = !message;
+          buy.disabled = !available && !amount;
+          buy.querySelector('span').textContent = atLimit || (!available && amount) ? text.cart : text.addToCart;
+        };
+        minus.addEventListener('click', () => { count--; refreshPurchase(); });
+        plus.addEventListener('click', () => { count++; refreshPurchase(); });
+        buy.addEventListener('click', () => {
+          const { available, limit, amount } = state();
+          if (!available && !amount) return;
+          sheet.close();
+          add(available ? Math.min(limit, count) : 0);
+        });
+        sheet.addEventListener('close', () => { count = 1; });
+        footer.hidden = false;
+      }
+    });
+    function showInfo() {
+      selectView(Number(grid.classList.contains('belgrade-frozen')));
+      selectUnit(0);
+      selectPanel(0);
+      syncDetails();
       sheet.showModal();
-      sheet.scrollTop = 0;
+      get('.dish-scroll').scrollTop = get('.dish-frame').scrollTop = 0;
     }
     more.addEventListener('click', showInfo);
     photoButton.addEventListener('click', showInfo);
@@ -1303,6 +1487,7 @@
           product.availability.textContent = availability;
         }
       }
+      for (const panel of infoPanels.values()) panel.refresh();
       menuLink.textContent = orderingOpen && Number.isFinite(startingPrice)
         ? text.menuPrice.replace('{price}', formatPrice(startingPrice)) : text.viewMenu;
       for (const [id, quantity] of quantities) {
@@ -1772,6 +1957,20 @@
           counter.querySelector(`[data-change="${delta}"]:enabled`) ?? counter.querySelector('button:enabled');
         target?.focus({ preventScroll: true });
       }
+      infoPanels.get(product.card)?.connect(() => {
+        const amount = quantities.get(id) ?? 0;
+        return {
+          available: product.orderable && !submitting && !product.card.hidden,
+          limit: maxQuantity - amount, amount, priceRsd: product.price,
+          discountAt: goodsDiscount ? goodsDiscount.minPacks - [...quantities.values()].reduce((sum, n) => sum + n, 0) : Infinity,
+          status: endpoint ? product.availability.textContent : ''
+        };
+      }, delta => {
+        step = 1;
+        if (delta) change(id, delta, false);
+        else render();
+        showCart();
+      });
       product.button.addEventListener('click', () => adjust(1));
       counter.querySelectorAll('[data-change]').forEach(button => {
         button.setAttribute('aria-describedby', product.availability.id);

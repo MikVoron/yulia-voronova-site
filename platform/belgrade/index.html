@@ -46,11 +46,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261212-desktop">
+  <link rel="stylesheet" href="shop.css?v=20261213-product">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261212-desktop" defer></script>
+  <script src="shop.js?v=20261213-product" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -160,7 +160,7 @@
     </div>
     <p class="belgrade-ordering-notice" hidden></p>
     <div class="belgrade-grid">
-      <article class="belgrade-product" data-product-id="cutlets-chickpea-mushroom-dill">
+      <article class="belgrade-product" data-product-id="cutlets-chickpea-mushroom-dill" data-pieces="4">
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-cover.webp" alt="Нутовые котлеты с грибами" loading="lazy" decoding="async">
@@ -210,7 +210,7 @@
           </div>
         </div>
       </article>
-      <article class="belgrade-product" data-product-id="chickpea-sweet-potato-cutlets">
+      <article class="belgrade-product" data-product-id="chickpea-sweet-potato-cutlets" data-pieces="4">
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/chickpea-sweet-potato-cutlets/chickpea-sweet-potato-cutlets-cover.webp" alt="Котлеты из нута и батата" loading="lazy" decoding="async">
@@ -260,7 +260,7 @@
           </div>
         </div>
       </article>
-      <article class="belgrade-product" data-product-id="red-lentil-cutlets">
+      <article class="belgrade-product" data-product-id="red-lentil-cutlets" data-pieces="4">
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/red-lentil-cutlets/red-lentil-cutlets-cover.webp" alt="Котлеты из красной чечевицы" loading="lazy" decoding="async">
@@ -310,7 +310,7 @@
           </div>
         </div>
       </article>
-      <article class="belgrade-product" data-product-id="cutlets-green-lentils-rice">
+      <article class="belgrade-product" data-product-id="cutlets-green-lentils-rice" data-pieces="4">
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/cutlets-green-lentils-rice/cutlets-green-lentils-rice-cover.webp" alt="Котлеты из зелёной чечевицы с рисом" loading="lazy" decoding="async">
@@ -360,7 +360,7 @@
           </div>
         </div>
       </article>
-      <article class="belgrade-product" data-product-id="red-lentil-falafel">
+      <article class="belgrade-product" data-product-id="red-lentil-falafel" data-pieces="9">
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/red-lentil-falafel/red-lentil-falafel-cover.webp" alt="Фалафель из красной чечевицы" loading="lazy" decoding="async">
@@ -418,7 +418,7 @@
           </div>
         </div>
       </article>
-      <article class="belgrade-product" data-product-id="cutlets-chicken-red-lentils" data-product-draft hidden>
+      <article class="belgrade-product" data-product-id="cutlets-chicken-red-lentils" data-pieces="4" data-product-draft hidden>
         <div class="belgrade-product-photos">
           <figure>
             <img class="belgrade-dish" src="/images/recipes/cutlets-chicken-red-lentils/cutlets-chicken-red-lentils-cover.webp" alt="Куриные котлеты с красной чечевицей" loading="lazy" decoding="async">
@@ -594,12 +594,57 @@
   <template id="belgrade-info-template">
     <button class="belgrade-more" type="button" data-copy="more" aria-haspopup="dialog">Состав, КБЖУ и приготовление</button>
     <dialog class="belgrade-info-dialog">
-      <header>
-        <h2></h2>
-        <form method="dialog"><button type="submit" data-accessible="closeCart" aria-label="Закрыть">×</button></form>
-      </header>
-      <div class="belgrade-info-photos"></div>
-      <p class="belgrade-info-pack"></p>
+      <div class="dish-frame">
+        <button class="dish-round dish-close" type="button" data-accessible="closeCart" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+        <div class="dish-gallery">
+          <img class="dish-blur" alt="" hidden>
+          <img class="dish-photo" alt="">
+          <button class="dish-round dish-zoom" type="button" aria-haspopup="dialog" data-accessible="enlarge" aria-label="Увеличить фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
+          <div class="dish-switch dish-views" role="group" data-accessible="photoView" aria-label="Фотографии в меню">
+            <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0m-3-9v18M22 3v18"/></svg><span data-copy="plated">На тарелке</span></button>
+            <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10M8 5l9 4"/></svg><span data-copy="packaged">В упаковке</span></button>
+          </div>
+        </div>
+        <div class="dish-content">
+          <div class="dish-scroll">
+            <div class="dish-diet"></div>
+            <h2 tabindex="-1" autofocus></h2>
+            <p class="dish-taste"></p>
+            <div class="dish-pack">
+              <span class="dish-cold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1"/></svg><span data-copy="frozenProduct">Заморозка</span></span>
+            </div>
+            <div class="dish-nutrition">
+              <strong data-copy="nutrition">КБЖУ</strong>
+              <div class="dish-switch dish-units" role="group" data-accessible="nutrition" aria-label="КБЖУ">
+                <button type="button"></button>
+                <button type="button" data-copy="perPack">На упаковку</button>
+              </div>
+            </div>
+            <div class="dish-tabs" role="group" data-accessible="more" aria-label="Состав, КБЖУ и приготовление">
+              <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg><span data-copy="ingredients">Состав</span></button>
+              <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h14l-2 6H5zM16 12l6-4M6 8c-2-2 2-2 0-5M11 8c-2-2 2-2 0-5"/></svg><span data-copy="cooking">Как приготовить</span></button>
+            </div>
+            <div class="dish-panel"></div>
+            <div class="dish-panel" hidden></div>
+          </div>
+          <div class="dish-footer" hidden>
+            <p class="dish-stock" role="status"></p>
+            <div class="dish-buy">
+              <div aria-live="polite"><strong></strong><small></small></div>
+              <div class="dish-qty">
+                <button type="button" data-accessible="cartDecrease" aria-label="Уменьшить количество">−</button>
+                <b>1</b>
+                <button type="button" data-accessible="cartIncrease" aria-label="Увеличить количество">+</button>
+              </div>
+              <button class="dish-add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12H19l2-8H6M8 20a1 1 0 1 0 2 0 1 1 0 1 0-2 0m9 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/></svg><span></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <dialog class="dish-viewer" data-accessible="enlarge" aria-label="Увеличить фото">
+        <img alt="">
+        <button class="dish-round" type="button" data-accessible="closeCart" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+      </dialog>
     </dialog>
   </template>
   <button type="button" class="belgrade-cart-bar" aria-haspopup="dialog" aria-controls="belgrade-cart-dialog" hidden>
