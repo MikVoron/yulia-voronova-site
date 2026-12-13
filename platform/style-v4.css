@@ -1115,14 +1115,29 @@ img { display: block; max-width: 100%; }
     color: var(--text-3);
     font-size: 11px;
 }
-.recipe-preview--guest-trial .rp-preview-login {
+.recipe-preview--guest-trial .rp-preview-account {
+    margin: 16px 0 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.recipe-preview--guest-trial .rp-preview-login,
+.recipe-preview--guest-trial .rp-cta-tariffs {
     display: inline-block;
-    margin-top: 17px;
+    margin: 0;
+    padding: 6px 0;
     color: var(--text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
+    line-height: 1.5;
     text-decoration: underline;
     text-underline-offset: 3px;
+}
+.recipe-preview--guest-trial .rp-preview-login:hover,
+.recipe-preview--guest-trial .rp-preview-login:focus-visible {
+    color: var(--accent);
 }
 .recipe-preview--guest-pro .rp-cta-price {
     margin: 16px 0 14px;

@@ -686,7 +686,7 @@
 						+ stepsText + ', замены продуктов, список покупок и добавление блюда в тарелку.';
 				const detailedTrialNotesHtml = '<strong class="rp-preview-trial">7 дней доступа бесплатно</strong>'
 						+ '<span class="rp-preview-no-card">Карту привязывать не нужно</span>'
-						+ '<a class="rp-preview-login" href="' + escHtml(cta.href) + '">Уже есть аккаунт? Войти</a>';
+						+ '<div class="rp-preview-account">Уже есть аккаунт? <a class="rp-preview-login" href="' + escHtml(cta.href) + '">Войти</a></div>';
 
 				document.getElementById('page-content').innerHTML =
 					'<div class="recipe-preview recipe-preview--guest-trial">'
