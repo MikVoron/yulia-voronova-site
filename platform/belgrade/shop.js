@@ -147,6 +147,9 @@
       "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
       "promotionRepeat": "Повторная доставка — {price}",
       "promotionAddressReview": "Проверим, действует ли бесплатная доставка по вашему адресу. Если доставка платная, согласуем сумму до подтверждения заказа.",
+      "mobileAddressReview": "Если доставка платная, согласуем стоимость до подтверждения заказа.",
+      "deliveryToConfirm": "Доставку уточним",
+      "deliveryFree": "Бесплатная доставка",
       "cartFreeDelivery": "Доставка по Белграду бесплатна",
       "cartDeliveryPending": "Стоимость доставки уточняется после получения адреса.",
       "cartDecrease": "Уменьшить количество",
@@ -395,6 +398,9 @@
       "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
       "promotionRepeat": "Ponovna dostava — {price}",
       "promotionAddressReview": "Proverićemo da li je dostava na vašu adresu besplatna. Ako se naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
+      "mobileAddressReview": "Ako se dostava naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
+      "deliveryToConfirm": "Cena dostave naknadno",
+      "deliveryFree": "Besplatna dostava",
       "cartFreeDelivery": "Besplatna dostava u Beogradu",
       "cartDeliveryPending": "Cenu dostave potvrđujemo nakon što dobijemo adresu.",
       "cartDecrease": "Smanji količinu",
@@ -637,6 +643,9 @@
       "promotionBanner": "Free delivery in eligible zones through {date}",
       "promotionRepeat": "Repeat delivery — {price}",
       "promotionAddressReview": "We’ll check whether delivery to your address is free. If there’s a fee, we’ll agree it with you before confirming your order.",
+      "mobileAddressReview": "If there’s a delivery fee, we’ll agree it with you before confirming your order.",
+      "deliveryToConfirm": "Delivery fee pending",
+      "deliveryFree": "Free delivery",
       "cartFreeDelivery": "Free delivery in Belgrade",
       "cartDeliveryPending": "We’ll confirm the delivery fee once we have your address.",
       "cartDecrease": "Decrease quantity",
@@ -921,6 +930,7 @@
     // Snapshot the per-piece value before the dialog switches to per-pack totals.
     const fibreGrams = facts.querySelector('[data-copy="nutritionFiber"]').nextElementSibling.firstChild.textContent.trim();
     fibre.querySelector('span').dataset.copy = unit.dataset.copy;
+    fibre.querySelector('span').textContent = unit.textContent;
     pack.after(fibre);
     get('.dish-nutrition').after(facts);
     // Keep the existing translated nodes and preparation method controls.
@@ -1026,12 +1036,15 @@
       displayPhoto(Number(photo.classList.contains('is-frozen')), false);
       refreshPurchase?.();
     }
+    function refreshCard(language) {
+      fibre.querySelector('strong').textContent = copy[language].cardFibre.replace('{grams}', fibreGrams);
+      setCardPhoto(photos.classList.contains('is-frozen'));
+    }
+    // Static products do not go through renderProduct until the language changes.
+    refreshCard(document.documentElement.lang);
     infoPanels.set(card, {
       setCardPhoto,
-      refreshCard(language) {
-        fibre.querySelector('strong').textContent = copy[language].cardFibre.replace('{grams}', fibreGrams);
-        setCardPhoto(photos.classList.contains('is-frozen'));
-      },
+      refreshCard,
       refresh() { if (sheet.open) syncDetails(); },
       connect(state, add) {
         const quantity = get('.dish-qty');
@@ -1279,6 +1292,7 @@
     const orderTotalValue = footer.querySelector('.belgrade-cart-total');
     const feeRow = footer.querySelector('.belgrade-fee-row');
     const breakdown = footer.querySelector('.belgrade-breakdown-toggle');
+    const compactSummary = footer.querySelector('.belgrade-compact-summary');
     const subtotalLabel = footer.querySelector('.belgrade-subtotal-label');
     const template = root.querySelector('#belgrade-cart-line');
     const quantityTemplate = template.content.querySelector('.belgrade-cart-qty');
@@ -1691,6 +1705,7 @@
       const { area, street, house, apartment } = useQuote ? addressData() : {};
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
         ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units } : null);
+      const mobile = mobileCheckout.matches;
       const manualQuote = useQuote && quote?.kind === 'manual';
       const reviewPromotion = manualQuote && (freeDeliveryPromotionThrough || quote.reason === 'promotion_address_review');
       let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
@@ -1704,7 +1719,7 @@
         deliveryInfo.textContent = freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
         const quoteMessages = {
           loading: text.quoteLoading, incomplete: text.quotePrompt, error: text.quoteError,
-          manual: reviewPromotion ? text.promotionAddressReview : text.quoteManual,
+          manual: !reviewPromotion ? text.quoteManual : mobile ? text.mobileAddressReview : text.promotionAddressReview,
           unavailable: text.quoteUnavailable
         };
         fee = deliverySelected ? quote?.deliveryFeeRsd ?? null : 0;
@@ -1740,8 +1755,16 @@
         standardFee.textContent = standardFee.hidden ? '' : formatPrice(quote.standardDeliveryFeeRsd);
       }
       const goodsOnly = step === 1 || !eligible.length;
-      orderTotalValue.previousElementSibling.textContent = goodsOnly ? text.goodsTotal
-        : fee === null ? text.withoutDelivery : text.cartTotal;
+      orderTotalValue.previousElementSibling.textContent = goodsOnly || (mobile && fee === null)
+        ? text.goodsTotal : fee === null ? text.withoutDelivery : text.cartTotal;
+      let fulfillment = '';
+      if (mobile && !feeRow.hidden) {
+        if (!deliverySelected) fulfillment = text.freePickup;
+        else if (fee === null) fulfillment = text.deliveryToConfirm;
+        else fulfillment = fee === 0 ? text.deliveryFree : text.checkoutDeliveryFee + ' ' + formatPrice(fee);
+      }
+      const shortSummary = [discount ? discountLabel : '', fulfillment].filter(Boolean).join(' · ');
+      if (compactSummary.textContent !== shortSummary) compactSummary.textContent = shortSummary;
       const totalLabel = formatPrice(subtotal - discount + (goodsOnly ? 0 : fee ?? 0));
       if (orderTotalValue.textContent !== totalLabel) {
         orderTotalValue.textContent = totalLabel;
@@ -1889,6 +1912,12 @@
         clearSuggestions();
       }
     });
+    checkout.addEventListener('focusin', event => {
+      if (!mobileCheckout.matches || !event.target.matches('input, textarea, select')) return;
+      breakdown.setAttribute('aria-expanded', 'false');
+      requestAnimationFrame(revealActiveField);
+    });
+    if (window.ResizeObserver) new ResizeObserver(revealActiveField).observe(scroll);
     scroll.addEventListener('scroll', positionSuggestions);
     window.addEventListener('resize', positionSuggestions);
     mobileCheckout.addEventListener('change', () => { clearSuggestions(); render(); });
@@ -1897,7 +1926,10 @@
       syncCartViewport();
       revealActiveField();
     });
-    dialog.addEventListener('close', clearSuggestions);
+    dialog.addEventListener('close', () => {
+      breakdown.setAttribute('aria-expanded', 'false');
+      clearSuggestions();
+    });
     retryQuote?.addEventListener('click', () => { quoteInput = ''; render(); });
     contactChannel.addEventListener('change', () => { contactHandle.value = ''; });
     checkout.addEventListener('change', render);

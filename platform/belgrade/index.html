@@ -46,11 +46,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261213-menu">
+  <link rel="stylesheet" href="shop.css?v=20261213-cart2">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261213-menu" defer></script>
+  <script src="shop.js?v=20261213-cart2" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -816,16 +816,19 @@
         <h3 class="belgrade-summary-title" data-copy="summaryTitle">Сумма заказа</h3>
         <div class="belgrade-cart-summary" aria-live="polite">
           <p class="belgrade-checkout-delivery" hidden></p>
-          <button class="belgrade-breakdown-toggle" type="button" aria-expanded="false" aria-controls="belgrade-costs">
-            <span data-copy="breakdown">Расчёт суммы</span><svg class="belgrade-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
-          </button>
           <div class="belgrade-cart-breakdown">
             <div id="belgrade-costs">
               <p><span class="belgrade-subtotal-label"></span><strong class="belgrade-cart-subtotal"></strong></p>
               <p class="belgrade-cart-discount-row" hidden><span></span><strong class="belgrade-cart-discount"></strong></p>
               <p class="belgrade-fee-row" hidden><span></span><strong><del class="belgrade-cart-standard-fee" hidden></del> <span class="belgrade-cart-fee"></span></strong></p>
             </div>
-            <p class="belgrade-cart-total-row"><span></span><strong class="belgrade-cart-total"></strong></p>
+            <p class="belgrade-cart-total-row">
+              <span></span><strong class="belgrade-cart-total"></strong>
+              <button class="belgrade-breakdown-toggle" type="button" aria-expanded="false" aria-controls="belgrade-costs" data-accessible="breakdown" aria-label="Расчёт суммы">
+                <svg class="belgrade-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+              </button>
+              <span class="belgrade-compact-summary"></span>
+            </p>
           </div>
         </div>
         <p class="belgrade-checkout-error" role="alert" hidden></p>
