@@ -647,16 +647,22 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 #belgrade-shop .reference-hero { container-type: inline-size; background: #faf4eb; overflow: hidden; }
 #belgrade-shop .reference-split { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); align-items: stretch; gap: 16px; }
 #belgrade-shop .reference-pitch {
-  position: relative; z-index: 1; align-self: center; padding-block: 36px 30px;
+  position: relative; z-index: 1; align-self: center; padding-block: 44px 30px;
   translate: clamp(0px, (100cqw - 820px) * .09, 64px) 0;
 }
-#belgrade-shop .reference-pitch h1 { font: bold clamp(30px, 3.95vw, 50px)/1.06 Georgia, serif; letter-spacing: -.035em; }
-#belgrade-shop .reference-hero-delivery {
-  display: block; margin-top: .12em; font-size: .82em; font-weight: 400; font-style: italic;
-  color: var(--shop-accent); line-height: 1.12; text-wrap: balance;
+#belgrade-shop .reference-byline {
+  display: flex; align-items: center; gap: 11px; color: #a93610;
+  font-size: 14px; font-weight: 600; line-height: 1.45; margin-bottom: 14px;
 }
-#belgrade-shop .reference-subtitle { max-width: 39ch; margin-top: 18px; }
-#belgrade-shop .reference-subtitle strong { display: block; margin-bottom: 6px; color: #285638; font-size: 1.05em; }
+#belgrade-shop .reference-byline::before { content: ""; width: 32px; height: 1px; background: currentColor; }
+#belgrade-shop .reference-pitch h1 {
+  font: 400 min(3.83vw,49px)/1.09 Georgia,serif; letter-spacing: -.043em;
+}
+#belgrade-shop .reference-hero-delivery { display: block; }
+#belgrade-shop .reference-subtitle {
+  max-width: 475px; font-size: 16px; line-height: 1.56; color: #302c26; margin-top: 18px; text-wrap: balance;
+}
+#belgrade-shop .reference-subtitle b { font-weight: 600; }
 #belgrade-shop .reference-photo {
   --portrait-width: clamp(300px, 45cqw, 640px);
   --portrait-edge: min(-28px, (1180px - 100cqw) / 2);
@@ -681,11 +687,10 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   mask-image: linear-gradient(to right,transparent,#000 7%), var(--counter-fade);
   mask-composite: add;
 }
-#belgrade-shop .reference-benefits { display: flex; gap: clamp(12px, 3vw, 36px); list-style: none; margin: 15px 0 0; padding: 0; }
-#belgrade-shop .reference-benefits li { display: grid; justify-items: center; gap: 6px; text-align: center; max-width: 13ch; font-weight: 600; font-size: 12px; line-height: 1.3; }
+#belgrade-shop .reference-benefits { display: flex; gap: clamp(12px, 3vw, 36px); list-style: none; margin: 24px 0 0; padding: 0; }
+#belgrade-shop .reference-benefits li { display: grid; justify-items: center; gap: 6px; text-align: center; max-width: 13ch; color: #24221e; font-weight: 500; font-size: 13px; line-height: 1.4; }
 #belgrade-shop .reference-benefits svg { display: block; width: 30px; height: 30px; color: var(--shop-accent); }
-#belgrade-shop .reference-benefits li:first-child,
-#belgrade-shop .reference-benefits li:first-child svg { color: #285638; font-weight: 700; }
+#belgrade-shop .reference-benefits li:first-child svg { color: #285638; }
 @media (min-width: 561px) and (max-width: 1080px) {
   #belgrade-shop .reference-photo::before { display: none; }
   #belgrade-shop .reference-photo img { mask-image: linear-gradient(to right,transparent,#000 20%); }
@@ -693,13 +698,12 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   #belgrade-shop .reference-benefits li { font-size: clamp(11px, 1.75vw, 12px); align-content: start; }
   #belgrade-shop .reference-benefits span { white-space: pre-line; }
 }
-#belgrade-shop .reference-pickup { display: inline-block; margin: 14px 0 0 12px; font-weight: 600; font-size: 13px; text-underline-offset: 4px; }
+#belgrade-shop .reference-pickup { display: inline-block; margin: 14px 0 0 12px; font-weight: 500; font-size: 13px; text-underline-offset: 4px; }
 @media (max-width: 1000px) {
   #belgrade-shop .reference-pickup { display: none; }
 }
 @media (min-width: 1081px) {
-  #belgrade-shop .reference-subtitle { max-width: 43ch; font-size: 17px; line-height: 1.5; }
-  #belgrade-shop .reference-benefits li { align-content: start; max-width: 16ch; gap: 7px; font-size: 14px; line-height: 18px; }
+  #belgrade-shop .reference-benefits li { align-content: start; max-width: 16ch; gap: 7px; }
   #belgrade-shop .reference-benefits span { white-space: pre-line; }
   #belgrade-shop .reference-benefits svg { width: 32px; height: 32px; }
 }
@@ -726,7 +730,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 #belgrade-shop .reference-author .belgrade-social svg { display: block; width: 22px; height: 22px; }
 #belgrade-shop .reference-menu-link {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-block-start: 26px; padding: 8px 14px;
-  border-radius: 6px; background: var(--shop-accent); color: white; font-weight: 700; text-align: center; text-decoration: none;
+  border-radius: 6px; background: var(--shop-accent); color: white; font-weight: 600; text-align: center; text-decoration: none;
 }
 #belgrade-shop .reference-menu-link:hover { background: #a92805; }
 #belgrade-shop details p { clear: both; }
@@ -858,9 +862,13 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   #belgrade-shop .belgrade-languages button { width: 36px; min-height: 40px; font-size: 11px; }
   #belgrade-shop .belgrade-languages button[aria-pressed="true"] { background-clip: content-box; padding-block: 4px; }
   #belgrade-shop .reference-split { grid-template-columns: minmax(0,1fr); gap: 0; }
-  #belgrade-shop .reference-pitch { padding-block: 23px 18px; }
-  #belgrade-shop .reference-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-  #belgrade-shop .reference-benefits li { max-width: none; align-content: start; }
+  #belgrade-shop .reference-pitch { padding-block: 36px 18px; }
+  #belgrade-shop .reference-pitch h1 { font-size: clamp(27px,8.45vw,42px); }
+  #belgrade-shop .reference-byline { font-size: 13px; margin-bottom: 10px; }
+  #belgrade-shop .reference-subtitle { font-size: 15px; line-height: 1.5; margin-top: 12px; }
+  #belgrade-shop .reference-menu-link { margin-top: 18px; min-height: 48px; width: 100%; }
+  #belgrade-shop .reference-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 17px; }
+  #belgrade-shop .reference-benefits li { max-width: none; align-content: start; font-size: 12px; }
   #belgrade-shop .reference-benefits span { white-space: pre-line; }
   #belgrade-shop .reference-photo {
     --portrait-headroom: 24px;
@@ -886,7 +894,11 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   #belgrade-shop .reference-social-list a { width: 44px; height: 44px; }
 }
 
-@media (max-width: 760px) {
+@media (min-width: 561px) and (max-width: 760px) {
+  #belgrade-shop .reference-byline { font-size: 12px; gap: 6px; margin-bottom: 10px; }
+  #belgrade-shop .reference-byline::before { width: 14px; }
+  #belgrade-shop .reference-subtitle { font-size: 14px; margin-top: 12px; }
+  #belgrade-shop .reference-menu-link { width: 100%; font-size: 12px; padding-inline: 6px; }
 }
 
 @media (max-width: 510px) {
@@ -895,7 +907,6 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 @media (max-width: 360px) {
   #belgrade-shop .belgrade-cart-qty { gap: 4px; }
   #belgrade-shop .belgrade-cart-item { column-gap: 6px; }
-  #belgrade-shop .reference-benefits li { font-size: 11px; }
 }
 
 #belgrade-shop .belgrade-photo-switch:not([hidden]) {
@@ -1219,11 +1230,6 @@ html:has(.belgrade-cart-bar:not([hidden])) { scroll-padding-bottom: 105px; }
   }
   #belgrade-shop .reference-photo img { mask-image: linear-gradient(to right, transparent, #000 34%); }
   #belgrade-shop .reference-pitch { translate: none; padding-block: 44px 26px; }
-  #belgrade-shop .reference-pitch h1 { font-size: clamp(42px, 4vw, 52px); font-weight: 400; }
-  #belgrade-shop .reference-subtitle { max-width: 48ch; }
-  #belgrade-shop .reference-subtitle strong {
-    color: #ba370a; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 9px;
-  }
   #belgrade-shop .reference-menu-link, #belgrade-shop .belgrade-actions .belgrade-add-to-cart {
     border-radius: 5px; background: #cf3904;
   }
