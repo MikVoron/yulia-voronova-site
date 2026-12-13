@@ -96,7 +96,7 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-product {
   display: flex; flex-direction: column; border: 1px solid var(--shop-border);
-  position: relative; border-radius: 18px; overflow: hidden; background: white;
+  position: relative; border-radius: 5px; overflow: hidden; background: white;
 }
 #belgrade-shop .belgrade-product[hidden] { display: none; }
 #belgrade-shop .belgrade-product-photos {
@@ -175,12 +175,12 @@ body { margin: 0; }
 #belgrade-shop .belgrade-cart-dialog {
   --cart-green: #29563a;
   --cart-line: #e6e1d8;
-  --shop-ink: #29241e;
+  --shop-ink: #151515;
   --shop-subtle: #625c53;
   --shop-tint: #f7f3eb;
   width: min(500px, 100%); max-width: none; max-height: calc(100dvh - 24px); padding: 0; overflow: hidden;
-  border: 0; border-radius: 24px; background: #fffefb; color: var(--shop-ink);
-  font: 15px/1.38 "Segoe UI", system-ui, sans-serif;
+  border: 0; border-radius: 5px; background: white; color: var(--shop-ink);
+  font: 15px/1.38 Montserrat, system-ui, sans-serif;
 }
 #belgrade-shop .belgrade-cart-dialog [hidden] { display: none; }
 #belgrade-shop .belgrade-cart-dialog [data-checkout-method] label:has(:focus-visible) { outline: 2px solid var(--cart-green); outline-offset: 3px; }
@@ -219,7 +219,7 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-cart-progress button {
   flex: 1; min-height: 44px; padding: 4px 0 8px; border: 0; background: transparent; position: relative;
-  color: #70695f; font: 600 13px/1.2 "Segoe UI", system-ui, sans-serif; text-align: start;
+  color: #70695f; font: 600 13px/1.2 Montserrat, system-ui, sans-serif; text-align: start;
   counter-increment: checkout;
 }
 #belgrade-shop .belgrade-cart-progress button::before { content: counter(checkout) ". "; }
@@ -271,8 +271,8 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-cart-total-row .belgrade-cart-total { font-size: 22px; font-weight: 700; white-space: nowrap; }
 #belgrade-shop .belgrade-cart-navigation button {
-  width: 100%; justify-content: center; min-height: 52px; border-radius: 15px;
-  font: 700 16px/1.3 "Segoe UI", system-ui, sans-serif; background: var(--shop-accent);
+  width: 100%; justify-content: center; min-height: 52px; border-radius: 5px;
+  font: 700 16px/1.3 Montserrat, system-ui, sans-serif; background: var(--shop-accent);
 }
 #belgrade-shop .belgrade-cart-navigation button:disabled { background: #ffe5d7; }
 #belgrade-shop .belgrade-checkout-arrow { margin-inline-start: 4px; font-size: 19px; }
@@ -281,7 +281,7 @@ body { margin: 0; }
 #belgrade-shop .belgrade-checkout fieldset legend { margin: 6px 0; font-weight: 700; }
 #belgrade-shop .belgrade-checkout [data-checkout-method] label {
   display: grid; align-items: center; grid-template-columns: 74px minmax(0, 1fr) 22px; gap: 10px;
-  font-weight: 400; padding: 17px 13px 17px 9px; border: 1px solid #ded8cf; border-radius: 20px; background: white;
+  font-weight: 400; padding: 17px 13px 17px 9px; border: 1px solid #ded8cf; border-radius: 6px; background: white;
   font-size: 14px; cursor: pointer; scroll-margin-top: 4px;
 }
 #belgrade-shop [data-checkout-method] label + label { margin-top: 12px; }
@@ -328,7 +328,7 @@ body { margin: 0; }
 }
 #belgrade-shop .belgrade-checkout :is(input:not([type="radio"],[type="checkbox"]), textarea, select) {
   min-width: 0; width: 100%; min-height: 45px; padding: 8px 12px; color: inherit; background: white;
-  border: 1px solid #cfc9bf; border-radius: 11px; font: 400 16px/1.35 "Segoe UI", system-ui, sans-serif;
+  border: 1px solid #cfc9bf; border-radius: 5px; font: 400 16px/1.35 Montserrat, system-ui, sans-serif;
 }
 #belgrade-shop .belgrade-checkout label .belgrade-field-icon + :is(input,select) { padding-left: 40px; }
 #belgrade-shop .belgrade-checkout label.belgrade-checkout-consent {
@@ -505,7 +505,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 @container (max-height: 680px) {
   #belgrade-shop .belgrade-breakdown-toggle {
     display: flex; align-items: center; gap: 6px; padding: 0; background: none; border: none;
-    color: var(--cart-green); font: 600 13px/1.3 "Segoe UI", system-ui, sans-serif; cursor: pointer;
+    color: var(--cart-green); font: 600 13px/1.3 Montserrat, system-ui, sans-serif; cursor: pointer;
   }
   #belgrade-shop .belgrade-breakdown-toggle svg { width: 16px; }
   #belgrade-shop .belgrade-breakdown-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -542,15 +542,15 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 }
 #belgrade-shop details { border-top: 1px solid var(--shop-border); }
 #belgrade-shop summary { min-height: 44px; padding-block: 11px; color: #47392e; font-size: 14px; font-weight: 600; cursor: pointer; }
-#belgrade-shop :is(.belgrade-card-body, .belgrade-faq) > details > summary {
+#belgrade-shop .belgrade-card-body > details > summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 24px;
   align-items: center;
   gap: 10px;
   list-style: none;
 }
-#belgrade-shop :is(.belgrade-card-body, .belgrade-faq) > details > summary::-webkit-details-marker { display: none; }
-#belgrade-shop :is(.belgrade-card-body, .belgrade-faq) > details > summary::after {
+#belgrade-shop .belgrade-card-body > details > summary::-webkit-details-marker { display: none; }
+#belgrade-shop .belgrade-card-body > details > summary::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -560,11 +560,11 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   transform: translateY(-2px) rotate(45deg);
   transition: transform 160ms ease;
 }
-#belgrade-shop :is(.belgrade-card-body, .belgrade-faq) > details[open] > summary::after {
+#belgrade-shop .belgrade-card-body > details[open] > summary::after {
   transform: translateY(2px) rotate(225deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  #belgrade-shop :is(.belgrade-card-body, .belgrade-faq) > details > summary::after { transition: none; }
+  #belgrade-shop .belgrade-card-body > details > summary::after { transition: none; }
 }
 #belgrade-shop details p { font-size: 13px; color: var(--shop-subtle); margin-block: 6px 9px; }
 #belgrade-shop .belgrade-nutrition p { margin-block-start: 0; }
@@ -574,11 +574,6 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 }
 #belgrade-shop .belgrade-nutrition dl div + div { border-top: 1px solid var(--shop-border); }
 #belgrade-shop .belgrade-nutrition dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#belgrade-shop .belgrade-faq { max-width: 820px; padding-block: clamp(24px, 5vw, 52px); }
-#belgrade-shop .belgrade-faq h2 { font-size: clamp(28px, 4vw, 36px); margin-block-end: 16px; }
-#belgrade-shop .belgrade-faq details:last-child { border-block-end: 1px solid var(--shop-border); }
-#belgrade-shop .belgrade-faq summary { font-size: 15px; padding-block: 14px; }
-#belgrade-shop .belgrade-faq details p { font-size: 15px; margin-block: 0 16px; }
 @media (max-width: 760px) {
   #belgrade-shop .belgrade-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
   #belgrade-shop .belgrade-shop-logo { grid-row: span 2; width: 52px; height: 52px; }
@@ -711,7 +706,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 @media (min-width: 1230px) {
   #belgrade-shop .reference-benefits span { white-space: normal; }
 }
-#belgrade-shop .reference-bio { padding: 18px 22px; margin-top: 12px; background: #faf4eb; border-radius: 14px; }
+#belgrade-shop .reference-bio { padding: 18px 22px; margin-top: 12px; border-block: 1px solid var(--shop-border); }
 #belgrade-shop .reference-author { display: inline-block; position: relative; border: 0; }
 #belgrade-shop .reference-author summary {
   display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 0;
@@ -735,18 +730,91 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 }
 #belgrade-shop .reference-menu-link:hover { background: #a92805; }
 #belgrade-shop details p { clear: both; }
-#belgrade-shop .reference-info {
-  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 20px 8px;
-  margin-top: 3px; margin-bottom: 22px; background: #faf4eb; border-radius: 14px;
+/* Match the menu and SmartPlate author section. */
+#belgrade-shop .kitchen-service, #belgrade-shop .belgrade-faq {
+  display: grid; grid-template-columns: 38% minmax(0,1fr); column-gap: 6%;
+  padding-block: clamp(30px,4vw,50px); align-items: start;
 }
-#belgrade-shop .reference-info > div { display: flex; align-items: flex-start; gap: clamp(16px,2.2vw,28px); padding-inline: clamp(16px,2.4vw,34px); }
-#belgrade-shop .reference-info > div + div { border-inline-start: 1px solid #d9cec2; }
-#belgrade-shop .reference-info > div > svg { flex: none; width: 38px; height: 38px; color: #e8400a; }
-#belgrade-shop .reference-info p { margin-top: 4px; font-size: 13px; }
-#belgrade-shop .reference-info .belgrade-delivery-promo {
-  width: fit-content; max-width: 100%; margin-block: 8px; padding: 5px 10px;
-  border: 1px solid #e2c999; border-radius: 8px; background: #fff0d2;
-  color: #704518; font-weight: 700; line-height: 1.4;
+#belgrade-shop .kitchen-service figure img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+#belgrade-shop .kitchen-service figcaption { font-size: 13px; color: var(--shop-subtle); margin-top: 12px; }
+#belgrade-shop .kitchen-service figcaption strong {
+  display: block; font: 700 19px/1.3 'Playfair Display', Georgia, serif; color: var(--shop-ink); margin-bottom: 4px;
+}
+#belgrade-shop :is(.kitchen-service,.belgrade-faq) h2 {
+  font: 400 clamp(36px,3.4vw,46px)/1.12 Georgia,serif; letter-spacing: -.04em;
+}
+#belgrade-shop .kitchen-service h2 { margin-bottom: 26px; }
+#belgrade-shop .k-method { padding-bottom: 14px; display: flow-root; }
+#belgrade-shop .k-method + .k-method { border-top: 1px solid var(--shop-border); padding-top: 18px; }
+#belgrade-shop .k-art { float: right; width: 97px; margin: 0 0 6px 14px; --mid: #efeee8; }
+#belgrade-shop .k-method h3 { min-height: 0; font-size: 24px; line-height: 1.22; margin-bottom: 8px; }
+#belgrade-shop .k-method > p { color: #424242; text-wrap: pretty; }
+#belgrade-shop .k-method :is([data-delivery-promo],strong) { color: var(--shop-ink); font-weight: 600; }
+#belgrade-shop .k-method details { border: 0; }
+#belgrade-shop .k-method summary {
+  list-style: none; width: fit-content; max-width: 100%; color: var(--shop-accent); text-decoration: underline; text-underline-offset: 4px;
+}
+#belgrade-shop .k-method summary::-webkit-details-marker { display: none; }
+#belgrade-shop .k-method summary::after {
+  content: ''; display: inline-block; margin: 0 4px 3px 12px; width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+#belgrade-shop .k-method details[open] summary::after { transform: rotate(225deg); margin-bottom: 0; }
+#belgrade-shop .k-method details p { font-size: 14px; }
+#belgrade-shop .k-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 3px; }
+#belgrade-shop .k-links :is(a,button:not([hidden])) {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--shop-accent);
+  font: 600 14px/1.4 Montserrat,system-ui,sans-serif; text-decoration: underline; text-underline-offset: 4px;
+  border: 0; background: none; padding: 0; cursor: pointer;
+}
+#belgrade-shop .k-icon {
+  flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+#belgrade-shop #belgrade-how-to-order {
+  border-left: 2px solid var(--shop-accent); background: #f6f5f0; padding: 14px 18px; font-size: 14px; color: #454545;
+}
+#belgrade-shop #belgrade-how-to-order h3 { min-height: 0; font: 600 15px/1.5 Montserrat,system-ui,sans-serif; margin-bottom: 4px; }
+#belgrade-shop .belgrade-faq { border-top: 1px solid var(--shop-border); grid-template-rows: auto 1fr; }
+#belgrade-shop .k-support { margin-top: 20px; max-width: 36ch; color: #454545; }
+#belgrade-shop .k-support .k-links { margin-top: 14px; }
+#belgrade-shop .k-support .k-links a:first-child {
+  padding-inline: 16px; background: var(--shop-accent); color: white; text-decoration: none; font-weight: 700;
+}
+#belgrade-shop .k-links :is(a,button):hover { filter: brightness(.85); }
+#belgrade-shop .k-questions { grid-column: 2; grid-row: 1 / 3; }
+#belgrade-shop .k-questions details:last-child { border-bottom: 1px solid var(--shop-border); }
+#belgrade-shop .k-questions details:first-child { border-top: none; }
+#belgrade-shop .k-questions details:first-child summary { padding-top: 5px; }
+#belgrade-shop .k-questions summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  list-style: none; color: var(--shop-ink); font-size: 16px; padding-block: 19px;
+}
+#belgrade-shop .k-questions summary::-webkit-details-marker { display: none; }
+#belgrade-shop .k-questions summary::after { content: '+'; font: 22px/1 Arial,sans-serif; }
+#belgrade-shop .k-questions details[open] summary::after { content: '−'; }
+#belgrade-shop .k-questions :is(details[open] summary,summary:hover) { color: var(--shop-accent); }
+#belgrade-shop .k-questions details p { font-size: 15px; margin: 0 20px 20px 0; line-height: 1.65; }
+@media (prefers-reduced-motion: no-preference) {
+  #belgrade-shop :is(.k-method,.k-questions) details[open] p { animation: belgrade-enter .22s ease-out; }
+}
+@media (max-width: 1000px) {
+  #belgrade-shop .k-art { width: 75px; }
+  #belgrade-shop .k-method h3 { font-size: 21px; }
+  #belgrade-shop .k-links { column-gap: 15px; }
+  #belgrade-shop .k-links :is(a,button:not([hidden])) { font-size: 13px; }
+}
+@media (max-width: 800px) {
+  #belgrade-shop .kitchen-service, #belgrade-shop .belgrade-faq { display: flex; flex-direction: column; align-items: stretch; padding-block: 24px; }
+  #belgrade-shop :is(.kitchen-service,.belgrade-faq) h2 { font-size: clamp(28px,8.1vw,38px); }
+  #belgrade-shop .kitchen-service h2 { margin-bottom: 20px; }
+  #belgrade-shop .k-method h3 { min-height: 52px; display: flex; align-items: center; }
+  #belgrade-shop .k-method > p, #belgrade-shop .k-questions details p { font-size: 14px; }
+  #belgrade-shop .kitchen-service figure { order: 1; display: grid; grid-template-columns: 30% 1fr; gap: 15px; align-items: center; margin-top: 22px; }
+  #belgrade-shop .kitchen-service figcaption { margin: 0; }
+  #belgrade-shop .kitchen-service figcaption strong { font-size: 16px; }
+  #belgrade-shop .k-questions { margin-top: 18px; }
+  #belgrade-shop .k-questions summary { font-size: 15px; padding-block: 15px; }
+  #belgrade-shop .k-support { max-width: none; }
 }
 #belgrade-shop .reference-footer { background: linear-gradient(110deg,#262626,#222); color: white; }
 #belgrade-shop .reference-footer-grid { display: grid; grid-template-columns: 1.18fr .82fr 1fr auto; align-items: start; padding-block: 28px 30px; gap: clamp(14px,2.3vw,28px); font-size: 12px; line-height: 1.4; }
@@ -819,9 +887,6 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 }
 
 @media (max-width: 760px) {
-  #belgrade-shop .reference-info { grid-template-columns: minmax(0,1fr); padding: 2px 16px; }
-  #belgrade-shop .reference-info > div { gap: 16px; padding: 16px 2px; }
-  #belgrade-shop .reference-info > div + div { border-inline-start: 0; border-block-start: 1px solid #d9cec2; }
 }
 
 @media (max-width: 510px) {
@@ -835,7 +900,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 
 #belgrade-shop .belgrade-photo-switch:not([hidden]) {
   display: flex; grid-column: 1 / -1; width: fit-content; max-width: 100%; margin: 6px 0 0 auto;
-  padding: 4px; border-radius: 28px; background: #f4efe8;
+  padding: 4px; border-radius: 4px; background: #f4f3f0;
 }
 @media (min-width: 901px) {
   #belgrade-shop .belgrade-catalog { padding-top: 30px; }
@@ -851,7 +916,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
   #belgrade-shop .belgrade-photo-switch:not([hidden]) { grid-column: 3; grid-row: 1 / 3; margin-top: 0; }
 }
 #belgrade-shop .belgrade-photo-switch button {
-  flex: 1 0 auto; min-height: 42px; padding: 0 18px; border-radius: 24px; border: 0;
+  flex: 1 0 auto; min-height: 42px; padding: 0 18px; border-radius: 5px; border: 0;
   background: transparent; font: 600 14px Montserrat, sans-serif; color: #594e43; cursor: pointer;
 }
 #belgrade-shop .belgrade-photo-switch [aria-pressed="true"] {
@@ -874,7 +939,7 @@ html:has(#belgrade-cart-dialog[open]) { overflow: hidden; }
 #belgrade-shop .belgrade-frozen .belgrade-product-photos figure:first-of-type { opacity: 0; }
 #belgrade-shop .belgrade-interactive .belgrade-product-diet {
   position: absolute; top: 12px; left: 12px; margin: 0; padding: 5px 10px; border: 0;
-  border-radius: 22px; background: #fffcf4f5; pointer-events: none;
+  border-radius: 3px; background: #ffffffed; pointer-events: none;
 }
 #belgrade-shop .belgrade-more {
   min-height: 44px; padding: 5px 0; border: 0; background: transparent; color: var(--shop-accent);
@@ -888,8 +953,8 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
 #belgrade-shop .belgrade-info-dialog {
   --dish-line: #e8e3dc; --dish-muted: #676358; --dish-green: #26543b;
   width: min(1080px,95vw); max-width: none; max-height: none; padding: 0; margin: auto;
-  background: white; border: 0; border-radius: 20px; overflow: hidden;
-  color: #231f19; font: 15px/1.5 "Segoe UI",system-ui,sans-serif; box-shadow: 0 30px 80px #150b0429;
+  background: white; border: 0; border-radius: 8px; overflow: hidden;
+  color: var(--shop-ink); font: 15px/1.5 Montserrat,system-ui,sans-serif; box-shadow: 0 30px 80px #150b0429;
 }
 #belgrade-shop .belgrade-info-dialog::backdrop { background: #201a1494; backdrop-filter: blur(4px); }
 #belgrade-shop .belgrade-info-dialog [hidden] { display: none; }
@@ -923,11 +988,11 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
 #belgrade-shop .dish-viewer::backdrop { background: #171410eb; }
 #belgrade-shop .dish-viewer img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-out; }
 #belgrade-shop :is(.dish-switch,.dish-panel .belgrade-cooking-methods) {
-  display: flex; align-items: center; gap: 0; padding: 4px; border-radius: 30px; background: #f4f1eb;
+  display: flex; align-items: center; gap: 0; padding: 4px; border-radius: 5px; background: #f4f3f0;
   font-size: 13px; width: max-content; max-width: 100%; flex-wrap: nowrap;
 }
 #belgrade-shop :is(.dish-switch,.dish-panel .belgrade-cooking-methods) button {
-  border-radius: 24px; min-height: 34px; padding: 0 15px; color: #655e52;
+  border-radius: 5px; min-height: 34px; padding: 0 15px; color: #655e52;
 }
 #belgrade-shop :is(.dish-switch,.dish-panel .belgrade-cooking-methods) [aria-pressed=true] {
   background: white; box-shadow: 0 1px 5px #48331418; color: #211f1c;
@@ -961,10 +1026,10 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
   border-top: 1px solid var(--dish-line); padding-top: 20px;
 }
 #belgrade-shop .dish-nutrition strong { font: 700 22px/1.1 Georgia,serif; letter-spacing: -.03em; }
-#belgrade-shop .dish-facts { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 15px 0 18px; border-radius: 12px; background: #faf7f2; }
+#belgrade-shop .dish-facts { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 15px 0 18px; border-radius: 4px; background: #faf7f2; }
 #belgrade-shop .dish-facts div { display: flex; flex-direction: column-reverse; justify-content: end; text-align: center; position: relative; padding: 13px 2px 12px; }
 #belgrade-shop .dish-facts div + div:not(:last-child)::before { content: ""; position: absolute; left: 0; top: 25%; height: 50%; border-left: 1px solid #e7e1d8; }
-#belgrade-shop .dish-facts div:last-child { color: var(--dish-green); background: #e7f1e5; border-radius: 12px; }
+#belgrade-shop .dish-facts div:last-child { color: var(--dish-green); background: #e7f1e5; border-radius: 4px; }
 #belgrade-shop .dish-facts dd { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 #belgrade-shop .dish-facts dd span { font-size: 12px; font-weight: 600; letter-spacing: 0; }
 #belgrade-shop .dish-facts dt { font-size: 13px; color: var(--dish-muted); margin-top: 3px; }
@@ -1063,8 +1128,10 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
   #belgrade-shop .dish-qty button { width: 31px; }
   #belgrade-shop .dish-pack { gap: 7px; font-size: 12px; }
   #belgrade-shop .dish-pack > span + span { padding-left: 7px; }
-  #belgrade-shop .dish-facts { grid-template-columns: 1.24fr .87fr .84fr 1fr 1.05fr; }
-  #belgrade-shop .dish-facts dt { font-size: 10px; }
+  #belgrade-shop .dish-facts { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  #belgrade-shop .dish-facts div:first-child { grid-column: 1 / -1; flex-direction: row; gap: 10px; justify-content: center; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--dish-line); }
+  #belgrade-shop .dish-facts div:nth-child(2)::before { content: none; }
+  #belgrade-shop .dish-facts dt { font-size: 11px; }
   #belgrade-shop .dish-facts dd { font-size: 17px; }
   #belgrade-shop :is(.dish-switch,.dish-panel .belgrade-cooking-methods) button { padding-inline: 8px; }
   #belgrade-shop .dish-scroll h2 { font-size: 27px; }
@@ -1072,7 +1139,8 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
 }
 
 #belgrade-shop .belgrade-actions [hidden] { display: none; }
-#belgrade-shop .belgrade-actions .belgrade-add-to-cart, #belgrade-shop .reference-menu-link { border-radius: 11px; }
+#belgrade-shop .reference-menu-link { border-radius: 11px; }
+#belgrade-shop .belgrade-actions .belgrade-add-to-cart { border-radius: 4px; }
 #belgrade-shop .belgrade-actions .belgrade-cart-qty {
   margin-inline-start: auto; border-radius: 12px; background: #faede5; color: #9f2e0b; font-weight: 700;
 }
@@ -1081,7 +1149,7 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
 #belgrade-shop .belgrade-cart-bar:not([hidden]) {
   position: fixed; z-index: 190; left: 50%; translate: -50% 0; bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: min(520px, 94%); min-height: 56px; padding: 12px 17px; border: 0; border-radius: 17px;
+  width: min(520px, 94%); min-height: 56px; padding: 12px 17px; border: 0; border-radius: 6px;
   color: white; background: #27442e; box-shadow: 0 6px 28px #20160030; cursor: pointer; font: inherit; text-align: start;
 }
 #belgrade-shop .belgrade-cart-bar small { display: block; color: #e1eadc; text-wrap: balance; }
@@ -1162,7 +1230,6 @@ html:has(.belgrade-cart-bar:not([hidden])) { scroll-padding-bottom: 105px; }
   #belgrade-shop .reference-menu-link { padding: 15px 20px; margin-inline-end: 12px; }
   #belgrade-shop .reference-pickup { margin-inline-start: 0; }
   #belgrade-shop .reference-menu-link::after { content: " ⟶"; margin-left: 16px; }
-  #belgrade-shop .belgrade-product { border-radius: 10px; }
 }
 
 @media (min-width: 1500px) {
@@ -1184,7 +1251,7 @@ html:has(.belgrade-cart-bar:not([hidden])) { scroll-padding-bottom: 105px; }
 /* Keep the empty cart and the receipt compact. */
 @media (min-width: 960px) and (min-height: 560px) and (pointer: fine) {
   #belgrade-shop .belgrade-cart-dialog:has(.belgrade-cart-progress:not([hidden])) {
-    width: min(970px, 95vw); border-radius: 16px;
+    width: min(970px, 95vw); border-radius: 8px;
   }
   #belgrade-shop .belgrade-cart-frame:has(.belgrade-cart-progress:not([hidden])) {
     --cart-padding: 32px;
@@ -1198,7 +1265,7 @@ html:has(.belgrade-cart-bar:not([hidden])) { scroll-padding-bottom: 105px; }
   #belgrade-shop .belgrade-cart-footer:not([hidden]) {
     align-self: start; max-height: calc(100dvh - 190px); overflow-y: auto;
     margin: 24px 28px 24px 0; padding: 24px; gap: 18px;
-    background: #faf8f4; border: 1px solid #eae6db; border-radius: 12px; box-shadow: none;
+    background: #f6f5f0; border: 0; border-left: 2px solid var(--shop-accent); box-shadow: none;
   }
   #belgrade-shop .belgrade-summary-title { display: block; min-height: 0; font: 400 26px/1.2 Georgia, serif; }
   #belgrade-shop .belgrade-checkout-delivery:not([hidden]) { margin-bottom: 14px; background: #fff; }

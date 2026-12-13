@@ -46,11 +46,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261213-product">
+  <link rel="stylesheet" href="shop.css?v=20261213-editorial">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261213-product" defer></script>
+  <script src="shop.js?v=20261213-editorial" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -496,66 +496,81 @@
       </details> — <span data-copy="bio">семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.</span>
     </div>
   </div>
-  <section class="belgrade-wrap reference-info" id="belgrade-fulfillment">
-    <div id="belgrade-how-to-order">
-      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="6" width="24" height="22" rx="3"/>
-        <path d="M10 3v6m12-6v6M4 13h24"/>
-      </svg>
-      <div><strong data-copy="preorder">Наличие и сроки</strong><p data-copy="preorderText">Готовые упаковки отмечены в каталоге. Если товара нет в наличии, готовим под заказ. Заказы до 14:00 обычно готовы на следующий день после подтверждения.</p></div>
-    </div>
+  <section class="belgrade-wrap kitchen-service" id="belgrade-fulfillment" aria-labelledby="service-heading">
+    <figure>
+      <img src="images/red-lentil-cutlets-frozen.webp" width="720" height="1279" loading="lazy" decoding="async" alt="">
+      <figcaption><strong data-copy="frozenName">Котлеты из красной чечевицы</strong><span data-copy="frozenCaption">Так выглядит замороженная порция в вакуумной упаковке.</span></figcaption>
+    </figure>
     <div>
-      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M6 24H2V7h18v17H12m8-13h5l5 6v7h-4m-6-7h10"/>
-        <circle cx="9" cy="24" r="3"/><circle cx="23" cy="24" r="3"/>
-      </svg>
-      <div>
-        <strong data-copy="delivery">Доставка по Белграду</strong>
-        <p class="belgrade-delivery-promo" data-delivery-promo hidden></p>
-        <p data-copy="deliveryText">От 5 000 RSD — бесплатно. Для заказов на меньшую сумму согласуем стоимость доставки после получения адреса.</p>
+      <p class="belgrade-eyebrow" data-copy="title">Кухня Юлии Вороновой</p>
+      <h2 id="service-heading" data-copy="fulfillment">Доставка и самовывоз</h2>
+      <div class="k-method">
+        <svg class="k-art" viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#scooter"/><image href="kitchen-logo.webp" x="33.02" y="21.37" width="38.74" height="38.74"/></svg>
+        <h3 data-copy="delivery">Доставка по Белграду</h3>
+        <p data-delivery-promo hidden></p>
+        <p data-copy="deliveryText">Стоимость зависит от адреса. Проверьте её при оформлении.</p>
+        <details>
+          <summary data-copy="checkFee">Как узнать стоимость доставки?</summary>
+          <p data-copy="feeHelp">В корзине выберите доставку и укажите адрес. Если стоимость не появится сразу, мы проверим адрес и согласуем сумму с вами до подтверждения заказа.</p>
+        </details>
       </div>
-    </div>
-    <div>
-      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M26 13c0 5.6-10 15-10 15S6 18.6 6 13a10 10 0 1 1 20 0Z"/>
-        <circle cx="16" cy="13" r="3.5"/>
-      </svg>
-      <div><strong data-copy="pickup">Самовывоз</strong><p data-copy="pickupText">Бесплатно. Белград, Сараевская улица, 36. Время выдачи сообщим после подтверждения заказа.</p></div>
+      <div class="k-method">
+        <svg class="k-art" viewBox="0 0 180 125" aria-hidden="true"><use href="order-art.svg?v=1#cooler"/><image href="kitchen-logo.webp" x="54" y="54" width="45" height="45"/></svg>
+        <h3 data-copy="freePickup">Бесплатный самовывоз</h3>
+        <p><strong lang="sr-Latn" id="pickup-address">Sarajevska 36, Beograd</strong><br><span data-copy="pickupTime">Время выдачи сообщим после подтверждения заказа.</span></p>
+        <div class="k-links">
+          <a href="https://www.google.com/maps/search/?api=1&amp;query=Sarajevska%2036%2C%20Beograd%2C%20Serbia" rel="noopener" target="_blank"><svg class="k-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg><span data-copy="mapLink">На карте</span></a>
+          <button id="copy-address" type="button" hidden><svg class="k-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM4 16V3h12"/></svg><span aria-live="polite" data-copy="copyAddress">Скопировать адрес</span></button>
+        </div>
+      </div>
+      <div id="belgrade-how-to-order">
+        <h3 data-copy="preorder">Когда будет готов заказ?</h3>
+        <p data-copy="preorderText">Наличие указано в меню. Если оформить предзаказ до 14:00, он обычно готов на следующий день после подтверждения.</p>
+      </div>
     </div>
   </section>
 
   <section class="belgrade-wrap belgrade-faq" id="belgrade-faq" aria-labelledby="belgrade-faq-title">
     <h2 id="belgrade-faq-title" data-copy="faqTitle">Частые вопросы</h2>
-    <details>
-      <summary data-copy="faqVarietyQuestion">Подойдут ли растительные котлеты тем, кто ест мясо?</summary>
-      <p data-copy="faqVarietyAnswer">Да, их можно взять на пробу, чтобы разнообразить привычное меню. Например, подать нутовые котлеты с грибами на ужин с овощами или любимым гарниром.</p>
-    </details>
-    <details>
-      <summary data-copy="faqPlantBasedQuestion">Какие котлеты подойдут для поста и веганского меню?</summary>
-      <p data-copy="faqPlantBasedAnswer">В меню есть нутовые котлеты с грибами, котлеты из нута и батата, из красной чечевицы, из зелёной чечевицы с рисом и фалафель из красной чечевицы. В составе этих пяти позиций нет мяса, яиц и молочных продуктов. При приготовлении используем оливковое масло.</p>
-    </details>
-    <details>
-      <summary data-copy="faqTasteQuestion">Какой вкус у растительных котлет?</summary>
-      <p data-copy="faqTasteAnswer">У котлет из нута и батата — лёгкая сладость, у нутовых с шампиньонами — насыщенный вкус с тонкой ореховой ноткой. У чечевичных котлет мягкий, нежный вкус, а карри и петрушка делают фалафель ароматным и пряным.</p>
-    </details>
-    <details>
-      <summary data-copy="faqPhotosQuestion">Фото в карточках товаров настоящие?</summary>
-      <p data-copy="faqPhotosAnswer">Да. На всех карточках — настоящие фотографии наших блюд. Все фото сделаны без использования ИИ.</p>
-    </details>
-    <details>
-      <summary data-copy="faqFulfillmentQuestion">Когда можно получить заказ в Белграде и где его забрать?</summary>
-      <p data-copy="faqFulfillmentAnswer">Упаковки в наличии и позиции под заказ отмечены в каталоге. Если оформить предзаказ до 14:00, он обычно готов на следующий день после подтверждения. Доставляем по Белграду. Адрес бесплатного самовывоза — Белград, Сараевская улица, 36. Время выдачи сообщим после подтверждения заказа.</p>
-    </details>
-    <details>
-      <summary data-copy="faqCustomOrderQuestion">Можно ли заказать блюдо, которого нет в каталоге?</summary>
-      <p><span data-copy="faqCustomOrderIntro">Кухня пока работает в тестовом режиме, и в каталоге представлена только часть блюд. По предварительному согласованию можем приготовить блюдо</span> <a href="https://plate.voronova.online/" target="_blank" rel="noopener" data-copy="faqCustomOrderRecipes">по рецепту «Умной тарелки»</a><span data-copy="faqCustomOrderDetails">, в том числе без заморозки. Чтобы обсудить индивидуальный заказ,</span> <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener" data-copy="faqCustomOrderContact">напишите Юле в Telegram</a>.</p>
-    </details>
-    <details>
-      <summary data-copy="faqContactQuestion">Куда написать, если остались вопросы?</summary>
-      <p><span data-copy="faqContactIntro">Если что-то непонятно в приготовлении или есть другой вопрос,</span> <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener" data-copy="faqContactLink">напишите в Telegram</a> <span data-copy="faqContactOr">или</span> <a href="https://voronova.online/kitchen-chat.html" referrerpolicy="no-referrer" data-support-open="kitchen" data-copy="faqContactChat">в чат на сайте</a><span data-copy="faqContactAnswer"> — Юля ответит лично.</span></p>
-    </details>
+    <div class="k-questions">
+      <details open>
+        <summary data-copy="faqPackQuestion">В каком виде я получу заказ?</summary>
+        <p data-copy="faqPackAnswer">Котлеты и фалафель уже сформованы, заморожены и упакованы в вакуумные пакеты. В карточке блюда можно посмотреть фото упаковки и открыть пошаговую инструкцию по приготовлению.</p>
+      </details>
+      <details>
+        <summary data-copy="faqMixQuestion">Можно ли собрать набор из разных вкусов?</summary>
+        <p><span data-copy="faqMixAnswer">Да, можно сочетать любые блюда из меню.</span> <span data-mix-discount hidden></span></p>
+      </details>
+      <details>
+        <summary data-copy="faqPlantBasedQuestion">Какие котлеты подойдут для поста и веганского меню?</summary>
+        <p data-copy="faqPlantBasedAnswer">В меню есть нутовые котлеты с грибами, котлеты из нута и батата, из красной чечевицы, из зелёной чечевицы с рисом и фалафель из красной чечевицы. В составе этих пяти позиций нет мяса, яиц и молочных продуктов. При приготовлении используем оливковое масло.</p>
+      </details>
+      <details>
+        <summary data-copy="faqTasteQuestion">Какой вкус у растительных котлет?</summary>
+        <p data-copy="faqTasteAnswer">У котлет из нута и батата — лёгкая сладость, у нутовых с шампиньонами — насыщенный вкус с тонкой ореховой ноткой. У чечевичных котлет мягкий, нежный вкус, а карри и петрушка делают фалафель ароматным и пряным.</p>
+      </details>
+      <details>
+        <summary data-copy="faqVarietyQuestion">Подойдут ли растительные котлеты тем, кто ест мясо?</summary>
+        <p data-copy="faqVarietyAnswer">Да, их можно взять на пробу, чтобы разнообразить привычное меню. Например, подать нутовые котлеты с грибами на ужин с овощами или любимым гарниром.</p>
+      </details>
+      <details>
+        <summary data-copy="faqPhotosQuestion">Фото в карточках товаров настоящие?</summary>
+        <p data-copy="faqPhotosAnswer">Да. На всех карточках — настоящие фотографии наших блюд. Все фото сделаны без использования ИИ.</p>
+      </details>
+      <details>
+        <summary data-copy="faqCustomOrderQuestion">Можно ли заказать блюдо, которого нет в каталоге?</summary>
+        <p><span data-copy="faqCustomOrderIntro">Кухня пока работает в тестовом режиме, и в каталоге представлена только часть блюд. По предварительному согласованию можем приготовить блюдо</span> <a href="https://plate.voronova.online/" target="_blank" rel="noopener" data-copy="faqCustomOrderRecipes">по рецепту «Умной тарелки»</a><span data-copy="faqCustomOrderDetails">, в том числе без заморозки. Чтобы обсудить индивидуальный заказ,</span> <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener" data-copy="faqCustomOrderContact">напишите Юле в Telegram</a>.</p>
+      </details>
+    </div>
+    <div class="k-support">
+      <p data-copy="askKitchen">Хотите уточнить состав или спросить о доставке? Юлия ответит лично.</p>
+      <div class="k-links">
+        <a href="https://voronova.online/kitchen-chat.html" referrerpolicy="no-referrer" data-support-open="kitchen"><svg class="k-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-12 8l-6 2 1-6a9 9 0 1 1 17-4M8 10h8M8 14h5"/></svg><span data-copy="writeYulia">Написать Юлии</span></a>
+        <a href="https://t.me/VoronovaKitchen_Belgrade" target="_blank" rel="noopener"><svg class="k-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11 22 3l-4 18-8-6-4 2 1-4Z M7 13l9-5-6 7"/></svg>Telegram</a>
+      </div>
+    </div>
   </section>
-  </main>
+
   <footer class="reference-footer">
     <div class="belgrade-wrap reference-footer-grid">
       <a class="reference-footer-identity" href="https://plate.voronova.online/" target="_blank" rel="noopener">

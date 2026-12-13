@@ -174,7 +174,7 @@
       "quoteUnavailable": "По этому адресу доставка недоступна. Выберите самовывоз.",
       "quoteChanged": "Тариф изменился. Проверьте новые условия доставки перед отправкой.",
       "deliveryZoneText": "Стоимость зависит от адреса. Проверьте её при оформлении.",
-      "deliveryPromotionText": "Условия акции зависят от адреса и от того, первый ли это заказ на него. Проверьте стоимость при оформлении.",
+      "deliveryPromotionText": "Для некоторых адресов акция действует только на первый заказ.",
       "checkoutConsent": "Согласен на использование моих контактных данных для обработки заказа.",
       "checkoutSubmit": "Отправить заказ",
       "checkoutPreview": "Тестовое оформление. Используйте вымышленные контакты.",
@@ -206,13 +206,27 @@
       "stockPacks": { "one": "упаковка", "few": "упаковки", "other": "упаковок" },
       "stockPreorder": "Под заказ",
       "stockUnavailable": "Временно недоступно",
-      "preorder": "Наличие и сроки",
-      "preorderText": "Готовые упаковки отмечены в каталоге. Если товара нет в наличии, готовим под заказ. Заказы до 14:00 обычно готовы на следующий день после подтверждения.",
+      "preorder": "Когда будет готов заказ?",
+      "preorderText": "Наличие указано в меню. Если оформить предзаказ до 14:00, он обычно готов на следующий день после подтверждения.",
       "delivery": "Доставка по Белграду",
       "deliveryText": "От 5 000 RSD — бесплатно. Для заказов на меньшую сумму согласуем стоимость доставки после получения адреса.",
       "pickup": "Самовывоз",
       "pickupText": "Бесплатно. Белград, Сараевская улица, 36. Время выдачи сообщим после подтверждения заказа.",
       "fulfillment": "Доставка и самовывоз",
+      "frozenCaption": "Так выглядит замороженная порция в вакуумной упаковке.",
+      "frozenName": "Котлеты из красной чечевицы",
+      "checkFee": "Как узнать стоимость доставки?",
+      "feeHelp": "В корзине выберите доставку и укажите адрес. Если стоимость не появится сразу, мы проверим адрес и согласуем сумму с вами до подтверждения заказа.",
+      "mapLink": "На карте",
+      "copyAddress": "Скопировать адрес",
+      "addressCopied": "Адрес скопирован",
+      "manualCopy": "Скопируйте выделенный адрес",
+      "faqPackQuestion": "В каком виде я получу заказ?",
+      "faqPackAnswer": "Котлеты и фалафель уже сформованы, заморожены и упакованы в вакуумные пакеты. В карточке блюда можно посмотреть фото упаковки и открыть пошаговую инструкцию по приготовлению.",
+      "faqMixQuestion": "Можно ли собрать набор из разных вкусов?",
+      "faqMixAnswer": "Да, можно сочетать любые блюда из меню.",
+      "askKitchen": "Хотите уточнить состав или спросить о доставке? Юлия ответит лично.",
+      "writeYulia": "Написать Юлии",
       "faqTitle": "Частые вопросы",
       "faqVarietyQuestion": "Подойдут ли растительные котлеты тем, кто ест мясо?",
       "faqVarietyAnswer": "Да, их можно взять на пробу, чтобы разнообразить привычное меню. Например, подать нутовые котлеты с грибами на ужин с овощами или любимым гарниром.",
@@ -222,19 +236,11 @@
       "faqTasteAnswer": "У котлет из нута и батата — лёгкая сладость, у нутовых с шампиньонами — насыщенный вкус с тонкой ореховой ноткой. У чечевичных котлет мягкий, нежный вкус, а карри и петрушка делают фалафель ароматным и пряным.",
       "faqPhotosQuestion": "Фото в карточках товаров настоящие?",
       "faqPhotosAnswer": "Да. На всех карточках — настоящие фотографии наших блюд. Все фото сделаны без использования ИИ.",
-      "faqFulfillmentQuestion": "Когда можно получить заказ в Белграде и где его забрать?",
-      "faqFulfillmentAnswer": "Упаковки в наличии и позиции под заказ отмечены в каталоге. Если оформить предзаказ до 14:00, он обычно готов на следующий день после подтверждения. Доставляем по Белграду. Адрес бесплатного самовывоза — Белград, Сараевская улица, 36. Время выдачи сообщим после подтверждения заказа.",
       "faqCustomOrderQuestion": "Можно ли заказать блюдо, которого нет в каталоге?",
       "faqCustomOrderIntro": "Кухня пока работает в тестовом режиме, и в каталоге представлена только часть блюд. По предварительному согласованию можем приготовить блюдо",
       "faqCustomOrderRecipes": "по рецепту «Умной тарелки»",
       "faqCustomOrderDetails": ", в том числе без заморозки. Чтобы обсудить индивидуальный заказ,",
       "faqCustomOrderContact": "напишите Юле в Telegram",
-      "faqContactQuestion": "Куда написать, если остались вопросы?",
-      "faqContactIntro": "Если что-то непонятно в приготовлении или есть другой вопрос,",
-      "faqContactLink": "напишите в Telegram",
-      "faqContactOr": "или",
-      "faqContactChat": "в чат на сайте",
-      "faqContactAnswer": " — Юля ответит лично.",
       "telegram": "Написать Кухне в Telegram",
       "telegramKitchenChannel": "Подписаться на новости кухни",
       "kitchenChat": "Задать вопрос кухне",
@@ -414,7 +420,7 @@
       "quoteUnavailable": "Dostava na ovu adresu nije dostupna. Izaberite lično preuzimanje.",
       "quoteChanged": "Tarifa se promenila. Proverite nove uslove dostave pre slanja.",
       "deliveryZoneText": "Cena zavisi od adrese. Proverite je prilikom poručivanja.",
-      "deliveryPromotionText": "Uslovi akcije zavise od adrese i od toga da li je to prva porudžbina na toj adresi. Proverite cenu prilikom poručivanja.",
+      "deliveryPromotionText": "Za neke adrese akcija važi samo za prvu porudžbinu.",
       "checkoutConsent": "Saglasan sam da se moji kontakt podaci koriste za obradu porudžbine.",
       "checkoutSubmit": "Pošalji porudžbinu",
       "checkoutPreview": "Probna porudžbina. Koristite izmišljene kontakt podatke.",
@@ -446,13 +452,27 @@
       "stockPacks": { "one": "pakovanje", "few": "pakovanja", "other": "pakovanja" },
       "stockPreorder": "Po porudžbini",
       "stockUnavailable": "Trenutno nedostupno",
-      "preorder": "Dostupnost i rokovi",
-      "preorderText": "Pakovanja na stanju označena su u ponudi. Ako proizvoda nema, pripremamo ga po porudžbini. Porudžbine do 14 časova obično su spremne narednog dana nakon potvrde.",
+      "preorder": "Kada će porudžbina biti spremna?",
+      "preorderText": "Dostupnost je označena u ponudi. Ako naručite do 14 časova, jela po porudžbini obično su spremna narednog dana nakon potvrde.",
       "delivery": "Dostava u Beogradu",
       "deliveryText": "Besplatno za porudžbine od 5.000 RSD. Za manje porudžbine dogovaramo cenu dostave nakon što dobijemo adresu.",
       "pickup": "Lično preuzimanje",
       "pickupText": "Besplatno. Beograd, Sarajevska 36. Vreme preuzimanja javićemo nakon potvrde porudžbine.",
       "fulfillment": "Dostava i preuzimanje",
+      "frozenCaption": "Ovako izgleda zamrznuta porcija u vakuumskom pakovanju.",
+      "frozenName": "Pljeskavice od crvenog sočiva",
+      "checkFee": "Kako da proverim cenu dostave?",
+      "feeHelp": "U korpi izaberite dostavu i unesite adresu. Ako se cena ne prikaže odmah, proverićemo adresu i dogovoriti cenu sa vama pre potvrde porudžbine.",
+      "mapLink": "Na mapi",
+      "copyAddress": "Kopiraj adresu",
+      "addressCopied": "Adresa je kopirana",
+      "manualCopy": "Kopirajte označenu adresu",
+      "faqPackQuestion": "Kako su proizvodi upakovani?",
+      "faqPackAnswer": "Pljeskavice i falafel su već oblikovani, zamrznuti i vakuumski upakovani. Uz svako jelo možete pogledati fotografiju pakovanja i detaljno uputstvo za pripremu.",
+      "faqMixQuestion": "Mogu li da kombinujem različite ukuse?",
+      "faqMixAnswer": "Da, možete kombinovati sva jela iz ponude.",
+      "askKitchen": "Imate pitanja o sastojcima ili dostavi? Julija će vam lično odgovoriti.",
+      "writeYulia": "Pišite Juliji",
       "faqTitle": "Česta pitanja",
       "faqVarietyQuestion": "Da li su biljne pljeskavice za one koji jedu meso?",
       "faqVarietyAnswer": "Da, možete ih probati da biste uneli malo raznovrsnosti u svakodnevni jelovnik. Recimo, poslužite pljeskavice od leblebija i šampinjona za večeru uz povrće ili omiljeni prilog.",
@@ -462,19 +482,11 @@
       "faqTasteAnswer": "Pljeskavice od leblebija i batata blago su slatke, a one od leblebija i šampinjona imaju pun ukus s blagom orašastom notom. Pljeskavice od sočiva imaju blag i nežan ukus, a falafel je aromatičan i začinjen karijem i peršunom.",
       "faqPhotosQuestion": "Da li su fotografije proizvoda stvarne?",
       "faqPhotosAnswer": "Da. Sve fotografije proizvoda prikazuju naša stvarna jela i snimljene su bez upotrebe veštačke inteligencije.",
-      "faqFulfillmentQuestion": "Kada i gde mogu da preuzmem porudžbinu u Beogradu?",
-      "faqFulfillmentAnswer": "U ponudi je označeno šta je na stanju, a šta se priprema po porudžbini. Ako poručite proizvod koji se priprema po porudžbini do 14 časova, obično je spreman narednog dana nakon potvrde. Dostavljamo u Beogradu. Lično preuzimanje je besplatno na adresi Sarajevska 36, Beograd. Vreme preuzimanja javićemo nakon potvrde porudžbine.",
       "faqCustomOrderQuestion": "Mogu li da naručim jelo koje nije u katalogu?",
       "faqCustomOrderIntro": "Kuhinja je još u probnom radu i u katalogu je samo deo ponude. Po prethodnom dogovoru možemo da pripremimo jelo",
       "faqCustomOrderRecipes": "po receptu sa platforme „Umnaja tarelka“",
       "faqCustomOrderDetails": ", i bez zamrzavanja. Ako želite da se dogovorimo o posebnoj porudžbini,",
       "faqCustomOrderContact": "pišite Juliji na Telegramu",
-      "faqContactQuestion": "Kome mogu da pišem ako imam još pitanja?",
-      "faqContactIntro": "Ako imate pitanje o pripremi ili vas zanima nešto drugo,",
-      "faqContactLink": "pišite na Telegramu",
-      "faqContactOr": "ili",
-      "faqContactChat": "u četu na sajtu",
-      "faqContactAnswer": " — Julija će vam lično odgovoriti.",
       "telegram": "Pišite kuhinji na Telegramu",
       "telegramKitchenChannel": "Pratite novosti iz kuhinje",
       "kitchenChat": "Postavite pitanje kuhinji",
@@ -648,7 +660,7 @@
       "quoteUnavailable": "Delivery to this address is unavailable. Please choose pickup.",
       "quoteChanged": "The delivery rate has changed. Review the new terms before submitting.",
       "deliveryZoneText": "The fee depends on your address. Check it at checkout.",
-      "deliveryPromotionText": "The offer depends on your address and whether it’s the first order there. Check your delivery fee at checkout.",
+      "deliveryPromotionText": "At some addresses the offer applies only to the first order.",
       "checkoutConsent": "I agree to the use of my contact details to process my order.",
       "checkoutSubmit": "Submit order",
       "checkoutPreview": "Test checkout. Use fictional contact details.",
@@ -686,13 +698,27 @@
       "stockPacks": { "one": "pack", "other": "packs" },
       "stockPreorder": "Made to order",
       "stockUnavailable": "Temporarily unavailable",
-      "preorder": "Availability and preparation times",
-      "preorderText": "Ready packs are marked in the catalogue. If an item is out of stock, we make it to order. Orders placed by 14:00 are usually ready the next day after confirmation.",
+      "preorder": "When will my order be ready?",
+      "preorderText": "Availability is shown on the menu. Preorders placed by 2 pm are usually ready the day after confirmation.",
       "delivery": "Belgrade delivery",
       "deliveryText": "Free delivery on orders of 5,000 RSD or more. For smaller orders, we’ll agree the delivery fee once we have your address.",
       "pickup": "Pickup",
       "pickupText": "Free pickup at Sarajevska 36, Belgrade. We’ll share the pickup time after confirming your order.",
       "fulfillment": "Delivery and pickup",
+      "frozenCaption": "This is what a frozen, vacuum-packed portion looks like.",
+      "frozenName": "Red lentil patties",
+      "checkFee": "How do I check the delivery fee?",
+      "feeHelp": "Select delivery in your cart and enter your address. If the fee isn’t shown right away, we’ll check your address and agree on the fee with you before confirming the order.",
+      "mapLink": "View map",
+      "copyAddress": "Copy address",
+      "addressCopied": "Address copied",
+      "manualCopy": "Copy the selected address",
+      "faqPackQuestion": "How is my order packed?",
+      "faqPackAnswer": "The patties and falafel are already shaped, frozen and vacuum-packed. Open a dish to see a photo of the package and step-by-step cooking instructions.",
+      "faqMixQuestion": "Can I mix and match flavours?",
+      "faqMixAnswer": "Yes, you can combine any dishes on the menu.",
+      "askKitchen": "Questions about ingredients or delivery? Yulia will reply personally.",
+      "writeYulia": "Message Yulia",
       "faqTitle": "Frequently asked questions",
       "faqVarietyQuestion": "Are plant-based patties a good choice if I eat meat?",
       "faqVarietyAnswer": "Yes, they’re an easy way to add variety to your usual meals. Try serving chickpea and mushroom patties for dinner with vegetables or your favourite side.",
@@ -702,19 +728,11 @@
       "faqTasteAnswer": "The chickpea and sweet potato patties are slightly sweet, while the chickpea and mushroom patties have a rich flavour with a subtle nutty note. The lentil patties have a mild, delicate flavour, and curry and parsley make the falafel fragrant and spiced.",
       "faqPhotosQuestion": "Are the product photos real?",
       "faqPhotosAnswer": "Yes. All product photos show our actual dishes and were taken without using AI.",
-      "faqFulfillmentQuestion": "When can I get my order in Belgrade and where can I pick it up?",
-      "faqFulfillmentAnswer": "The catalogue shows which packs are in stock and which are made to order. If you place a preorder by 14:00, it’s usually ready the next day after confirmation. We deliver in Belgrade. Free pickup is available at Sarajevska 36, Belgrade. We’ll share the pickup time after confirming your order.",
       "faqCustomOrderQuestion": "Can I order a dish that isn’t in the catalog?",
       "faqCustomOrderIntro": "The kitchen is still in its trial phase, so the catalog shows only some of the dishes we can make. By prior arrangement, we can prepare dishes from",
       "faqCustomOrderRecipes": "SmartPlate recipes",
       "faqCustomOrderDetails": ", with unfrozen options available as well. To discuss a custom order,",
       "faqCustomOrderContact": "message Yulia on Telegram",
-      "faqContactQuestion": "Who can I contact if I have a question?",
-      "faqContactIntro": "If you have a question about cooking or anything else,",
-      "faqContactLink": "message us on Telegram",
-      "faqContactOr": "or",
-      "faqContactChat": "in the chat on our site",
-      "faqContactAnswer": " — Yulia will reply in person.",
       "telegram": "Message the kitchen on Telegram",
       "telegramKitchenChannel": "Subscribe to kitchen updates",
       "kitchenChat": "Ask the kitchen a question",
@@ -1049,6 +1067,29 @@
       });
     }));
   });
+  const copyAddress = root.querySelector('#copy-address');
+  const address = root.querySelector('#pickup-address');
+  const copyLabel = copyAddress.querySelector('span');
+  let copyTimer;
+  copyAddress.hidden = false;
+  copyAddress.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(address.textContent);
+      copyLabel.textContent = copy[document.documentElement.lang].addressCopied;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copyLabel.textContent = copy[document.documentElement.lang].manualCopy;
+    }
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copyLabel.textContent = copy[document.documentElement.lang].copyAddress;
+    }, 3000);
+  });
+
   const accessibleLabels = root.querySelectorAll('[data-accessible]');
   const cart = root.querySelector('.reference-cart');
   const renderCart = root.hasAttribute('data-cart-enabled') ? initializeCart() : null;
@@ -1120,6 +1161,7 @@
     const orderingNotice = root.querySelector('.belgrade-ordering-notice');
     const orderingStatus = root.querySelector('[data-ordering-status]');
     const menuLink = root.querySelector('.reference-menu-link');
+    const mixDiscount = root.querySelector('[data-mix-discount]');
     const discountHint = root.querySelector('.belgrade-discount-hint');
     const cartBar = root.querySelector('.belgrade-cart-bar');
     const cartSummary = cartBar.querySelector('b');
@@ -1528,8 +1570,10 @@
       const discountLabel = goodsDiscount ? text.goodsDiscount.replace('{percent}', goodsDiscount.percent) : '';
       discountHint.hidden = !goodsDiscount || !orderingOpen;
       let saving = '';
+      mixDiscount.hidden = discountHint.hidden;
       if (!discountHint.hidden) {
         discountHint.textContent = text.deal.replace('{percent}', goodsDiscount.percent).replace('{packs}', goodsDiscount.minPacks);
+        mixDiscount.textContent = discountHint.textContent;
         saving = discount ? discountLabel + ' · −' + formatPrice(discount)
           : text.remaining.replace('{percent}', goodsDiscount.percent).replace('{packs}', formatPacks(goodsDiscount.minPacks - units));
       }
@@ -1608,7 +1652,7 @@
         deliveryText = !deliverySelected ? text.pickupText : quote?.kind === 'quoted'
           ? text.checkoutDeliveryFee + ' · ' + formatPrice(quote.deliveryFeeRsd)
           : quoteMessages[quote?.kind] ?? text.quotePrompt;
-      } else deliveryInfo.textContent = text.deliveryText;
+      } else deliveryInfo.textContent = loadingCatalogue || catalogUnavailable ? text.deliveryZoneText : text.deliveryText;
       let promotionCopy = '';
       if (useQuote && quote?.kind === 'quoted') {
         if (quote.freeDeliveryThrough && fee === 0) {
