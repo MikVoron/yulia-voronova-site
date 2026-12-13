@@ -46,11 +46,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261213-hero">
+  <link rel="stylesheet" href="shop.css?v=20261213-menu">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261213-hero" defer></script>
+  <script src="shop.js?v=20261213-menu" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -608,7 +608,16 @@
   </footer>
 
   <template id="belgrade-info-template">
-    <button class="belgrade-more" type="button" data-copy="more" aria-haspopup="dialog">Состав, КБЖУ и приготовление</button>
+    <button class="card-preview" type="button">
+      <img alt="" width="40" height="40" loading="lazy">
+      <span></span>
+    </button>
+    <div class="card-fibre"><strong></strong> <span></span></div>
+    <div class="card-links">
+      <button class="belgrade-more" type="button" data-copy="cardDetails" aria-haspopup="dialog">Состав и КБЖУ</button>
+      <button class="card-cook" type="button" data-copy="cardCook" aria-haspopup="dialog">Как готовить</button>
+    </div>
+    <div class="card-price"><small data-copy="packPrice">за упаковку</small></div>
     <dialog class="belgrade-info-dialog">
       <div class="dish-frame">
         <button class="dish-round dish-close" type="button" data-accessible="closeCart" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>

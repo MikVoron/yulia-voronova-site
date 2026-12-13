@@ -58,7 +58,10 @@
       "deal": "Скидка {percent}% от {packs} упаковок · вкусы можно сочетать",
       "remaining": "До скидки {percent}% ещё {packs}",
       "extraPacks": "Под заказ ещё {packs}",
-      "stockLastPack": "1 упаковка в наличии · ещё можно под заказ",
+      "cardDetails": "Состав и КБЖУ",
+      "cardCook": "Как готовить",
+      "cardFibre": "{grams} г клетчатки",
+      "stockLastPack": "1 уп. в наличии, ещё — под заказ",
       "checking": "Проверяем наличие…",
       "menuRest": " из нута и чечевицы, фалафель и куриные котлеты с красной чечевицей. Всё уже сформовано и заморожено. Остаётся приготовить дома.",
       "tasteMushroom": "Шампиньоны и тонкая ореховая нотка",
@@ -303,7 +306,10 @@
       "deal": "{percent}% popusta od {packs} pakovanja · kombinujte ukuse",
       "remaining": "Za {percent}% popusta još {packs}",
       "extraPacks": "Još po porudžbini · {packs}",
-      "stockLastPack": "1 pakovanje na stanju · još po porudžbini",
+      "cardDetails": "Sastav i kalorije",
+      "cardCook": "Priprema",
+      "cardFibre": "{grams} g vlakana",
+      "stockLastPack": "1 pak. na stanju, više po porudžbini",
       "checking": "Proveravamo dostupnost…",
       "menuRest": " od leblebija i sočiva, falafel i pileće pljeskavice s crvenim sočivom. Sve je već oblikovano i zamrznuto. Samo ih pripremite kod kuće.",
       "tasteMushroom": "Šampinjoni i blaga orašasta nota",
@@ -542,7 +548,10 @@
       "deal": "{percent}% off {packs}+ packs · mix and match flavours",
       "remaining": "For {percent}% off, add {packs}",
       "extraPacks": "Made to order · {packs}",
-      "stockLastPack": "1 pack in stock · more made to order",
+      "cardDetails": "Ingredients & nutrition",
+      "cardCook": "Cooking",
+      "cardFibre": "{grams} g fibre",
+      "stockLastPack": "1 pack in stock, more made to order",
       "checking": "Checking availability…",
       "menuRest": " made with chickpeas or lentils, falafel, and chicken patties with red lentils. Everything is shaped and frozen, ready to cook at home.",
       "tasteMushroom": "Mushrooms with a subtle nutty flavour",
@@ -835,11 +844,41 @@
   const productDetails = new Map();
 
   const infoPanels = new Map();
+  // Handle a horizontal swipe without also activating the tap target.
+  function bindPhotoGestures(target, swipe, tap) {
+    let start;
+    let swiped = false;
+    target.addEventListener('pointerdown', event => {
+      if (!event.isPrimary) return;
+      start = event;
+      swiped = false;
+      target.setPointerCapture(event.pointerId);
+    });
+    target.addEventListener('pointercancel', () => { start = null; });
+    target.addEventListener('pointerup', event => {
+      if (start?.pointerId !== event.pointerId) return;
+      const dx = Math.abs(event.clientX - start.clientX);
+      const dy = Math.abs(event.clientY - start.clientY);
+      start = null;
+      swiped = dx > 36 && dx > dy * 1.5;
+      if (swiped) swipe();
+    });
+    target.addEventListener('click', event => {
+      if (!swiped || event.detail === 0) tap();
+    });
+  }
+
   function setupProductInfo(card) {
     const photos = card.querySelector('.belgrade-product-photos');
     const actions = card.querySelector('.belgrade-actions');
     const content = root.querySelector('#belgrade-info-template').content.cloneNode(true);
     const more = content.querySelector('.belgrade-more');
+    const cook = content.querySelector('.card-cook');
+    const preview = content.querySelector('.card-preview');
+    const fibre = content.querySelector('.card-fibre');
+    const cardPrice = content.querySelector('.card-price');
+    cardPrice.prepend(actions.querySelector('.belgrade-price'));
+    actions.prepend(cardPrice);
     const sheet = content.querySelector('dialog');
     const title = sheet.querySelector('h2');
     title.id = 'info-' + card.dataset.productId;
@@ -851,7 +890,10 @@
     heading.id = 'product-' + card.dataset.productId;
     photoButton.setAttribute('aria-labelledby', heading.id);
     more.setAttribute('aria-describedby', heading.id);
-    photos.append(photoButton);
+    cook.setAttribute('aria-describedby', heading.id);
+    preview.setAttribute('aria-describedby', heading.id);
+    photoButton.className = 'card-photo';
+    photos.append(photoButton, preview);
     const get = selector => sheet.querySelector(selector);
     const diet = card.querySelector('.belgrade-product-diet');
     const taste = card.querySelector('.belgrade-taste');
@@ -876,6 +918,10 @@
     const values = [...facts.querySelectorAll('dd')].map(dd => ({
       node: dd.firstChild, value: Number.parseFloat(dd.firstChild.textContent)
     }));
+    // Snapshot the per-piece value before the dialog switches to per-pack totals.
+    const fibreGrams = facts.querySelector('[data-copy="nutritionFiber"]').nextElementSibling.firstChild.textContent.trim();
+    fibre.querySelector('span').dataset.copy = unit.dataset.copy;
+    pack.after(fibre);
     get('.dish-nutrition').after(facts);
     // Keep the existing translated nodes and preparation method controls.
     for (const [i, section] of [ingredients, cooking].entries()) {
@@ -889,7 +935,21 @@
     const blur = get('.dish-blur');
     const viewer = get('.dish-viewer');
     const full = viewer.querySelector('img');
-    const imagePair = photos.querySelectorAll('img');
+    const imagePair = photos.querySelectorAll('figure img');
+    function setCardPhoto(frozen) {
+      const text = copy[document.documentElement.lang];
+      const thumb = preview.querySelector('img');
+      const source = imagePair[frozen ? 0 : 1].src;
+      if (thumb.src !== source) thumb.src = source;
+      photos.classList.toggle('is-frozen', frozen);
+      preview.querySelector('span').textContent = frozen ? text.plated : text.packaged;
+      imagePair.forEach((image, index) => image.parentElement.setAttribute('aria-hidden', String(index !== Number(frozen))));
+    }
+    function flipCard() {
+      setCardPhoto(!photos.classList.contains('is-frozen'));
+      syncPhotoSwitch();
+    }
+    preview.addEventListener('click', flipCard);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     function reveal(element) {
       if (!reducedMotion.matches) {
@@ -942,21 +1002,8 @@
       viewer.showModal();
     }
     get('.dish-zoom').addEventListener('click', zoom);
-    let start;
-    let swiped = false;
     photo.draggable = false;
-    photo.addEventListener('pointerdown', event => {
-      swiped = false;
-      start = event;
-    });
-    photo.addEventListener('pointercancel', () => { start = null; });
-    photo.addEventListener('pointerup', event => {
-      if (!start || start.pointerId !== event.pointerId) return;
-      swiped = Math.abs(event.clientX - start.clientX) > 50 && Math.abs(event.clientY - start.clientY) < 40;
-      if (swiped) selectView(Number(!photo.classList.contains('is-frozen')), true);
-      start = null;
-    });
-    photo.addEventListener('click', () => { if (!swiped) zoom(); });
+    bindPhotoGestures(photo, () => selectView(Number(!photo.classList.contains('is-frozen')), true), zoom);
     viewer.addEventListener('click', () => viewer.close());
     get('.dish-close').addEventListener('click', () => sheet.close());
 
@@ -980,6 +1027,11 @@
       refreshPurchase?.();
     }
     infoPanels.set(card, {
+      setCardPhoto,
+      refreshCard(language) {
+        fibre.querySelector('strong').textContent = copy[language].cardFibre.replace('{grams}', fibreGrams);
+        setCardPhoto(photos.classList.contains('is-frozen'));
+      },
       refresh() { if (sheet.open) syncDetails(); },
       connect(state, add) {
         const quantity = get('.dish-qty');
@@ -1022,16 +1074,17 @@
         footer.hidden = false;
       }
     });
-    function showInfo() {
-      selectView(Number(grid.classList.contains('belgrade-frozen')));
+    function showInfo(panel = 0) {
+      selectView(Number(photos.classList.contains('is-frozen')));
       selectUnit(0);
-      selectPanel(0);
       syncDetails();
       sheet.showModal();
       get('.dish-scroll').scrollTop = get('.dish-frame').scrollTop = 0;
+      selectPanel(panel, panel === 1);
     }
-    more.addEventListener('click', showInfo);
-    photoButton.addEventListener('click', showInfo);
+    more.addEventListener('click', () => showInfo());
+    cook.addEventListener('click', () => showInfo(1));
+    bindPhotoGestures(photoButton, flipCard, () => showInfo());
     sheet.addEventListener('click', event => {
       if (event.target !== sheet) return;
       const rect = sheet.getBoundingClientRect();
@@ -1042,14 +1095,22 @@
 
   const photoSwitch = root.querySelector('.belgrade-photo-switch');
   const grid = root.querySelector('.belgrade-grid');
+  const photoOptions = photoSwitch.querySelectorAll('button');
+  function syncPhotoSwitch() {
+    const visible = cards.filter(card => !card.hidden);
+    photoOptions.forEach((option, index) => {
+      const active = visible.every(card =>
+        card.querySelector('.belgrade-product-photos').classList.contains('is-frozen') === (index === 1));
+      option.setAttribute('aria-pressed', String(active));
+    });
+  }
   if (typeof HTMLDialogElement !== 'undefined' && HTMLDialogElement.prototype.showModal) {
     cards.forEach(setupProductInfo);
     grid.classList.add('belgrade-interactive');
     photoSwitch.hidden = false;
-    const options = photoSwitch.querySelectorAll('button');
-    options.forEach((option, index) => option.addEventListener('click', () => {
-      grid.classList.toggle('belgrade-frozen', index === 1);
-      options.forEach(button => button.setAttribute('aria-pressed', String(button === option)));
+    photoOptions.forEach((option, index) => option.addEventListener('click', () => {
+      for (const panel of infoPanels.values()) panel.setCardPhoto(index === 1);
+      syncPhotoSwitch();
     }));
   }
   const labels = root.querySelectorAll('[data-copy]');
@@ -1130,6 +1191,7 @@
       if (image.getAttribute('src') !== details.photo) image.src = details.photo;
       card.querySelector('[data-copy=weight]').textContent = copy[language].packWeight.replace('{weight}', details.weightGrams);
     }
+    infoPanels.get(card)?.refreshCard(language);
   }
 
   function formatPromotionDate(date, language) {
@@ -1797,6 +1859,7 @@
         for (const product of catalogue.values()) product.orderable = false;
       }
       loadingCatalogue = false;
+      syncPhotoSwitch();
       render();
     }
 
