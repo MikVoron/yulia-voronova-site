@@ -1768,7 +1768,10 @@
       const eligible = fulfillmentOptions.filter(radio => !radio.disabled);
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
       summaryNote.hidden = step !== 1 || !orderingOpen || !eligible.some(radio => radio.value === 'delivery');
-      summaryNote.textContent = !zonedDelivery && subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
+      const promoBanner = freeDeliveryPromotionThrough
+        ? text.promotionBanner.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+      summaryNote.textContent = promoBanner || (!zonedDelivery && subtotal >= freeDeliveryAt
+        ? text.cartFreeDelivery : text.deliveryZoneText);
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
       const useQuote = zonedDelivery && deliverySelected;
       stages.forEach((button, index) => {
@@ -1811,8 +1814,7 @@
       let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
       if (deliveryPromotion) {
         deliveryPromotion.hidden = !freeDeliveryPromotionThrough;
-        deliveryPromotion.textContent = freeDeliveryPromotionThrough
-          ? text.promotionBanner.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+        deliveryPromotion.textContent = promoBanner;
       }
       if (zonedDelivery) {
         deliveryInfo.textContent = freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
@@ -1856,7 +1858,7 @@
       const goodsOnly = step === 1 || !eligible.length;
       orderTotalValue.previousElementSibling.textContent = goodsOnly || (mobile && fee === null)
         ? text.goodsTotal : fee === null ? text.withoutDelivery : text.cartTotal;
-      let fulfillment = '';
+      let fulfillment = mobile && !summaryNote.hidden ? promoBanner : '';
       if (mobile && !feeRow.hidden) {
         if (!deliverySelected) fulfillment = text.freePickup;
         else if (fee === null) fulfillment = text.deliveryToConfirm;
