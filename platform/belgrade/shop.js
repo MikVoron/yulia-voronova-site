@@ -56,7 +56,8 @@
       "packaged": "В упаковке",
       "more": "Состав, КБЖУ и приготовление",
       "deal": "Скидка {percent}% от {packs} упаковок · вкусы можно сочетать",
-      "remaining": "До скидки {percent}% ещё {packs}",
+      "remaining": "Ещё {packs} до скидки {percent}%",
+      "openCart": "Открыть корзину",
       "extraPacks": "Под заказ ещё {packs}",
       "cardDetails": "Состав и КБЖУ",
       "cardCook": "Как готовить",
@@ -310,6 +311,7 @@
       "more": "Sastav, nutritivne vrednosti i priprema",
       "deal": "{percent}% popusta od {packs} pakovanja · kombinujte ukuse",
       "remaining": "Za {percent}% popusta još {packs}",
+      "openCart": "Otvori korpu",
       "extraPacks": "Još po porudžbini · {packs}",
       "cardDetails": "Sastav i kalorije",
       "cardCook": "Priprema",
@@ -557,6 +559,7 @@
       "more": "Ingredients, nutrition and cooking",
       "deal": "{percent}% off {packs}+ packs · mix and match flavours",
       "remaining": "For {percent}% off, add {packs}",
+      "openCart": "Open cart",
       "extraPacks": "Made to order · {packs}",
       "cardDetails": "Ingredients & nutrition",
       "cardCook": "Cooking",
@@ -1243,8 +1246,10 @@
     const mixDiscount = root.querySelector('[data-mix-discount]');
     const discountHint = root.querySelector('.belgrade-discount-hint');
     const cartBar = root.querySelector('.belgrade-cart-bar');
-    const cartSummary = cartBar.querySelector('b');
-    const cartSaving = cartBar.querySelector('small');
+    const cartSummary = cartBar.querySelector('small');
+    const cartOffer = cartBar.querySelector('.cart-bar-offer');
+    const cartSaving = cartBar.querySelector('.cart-bar-saving');
+    const cartTrack = cartBar.querySelector('.cart-bar-track');
     const cartAmount = cartBar.querySelector('strong');
     let loadingCatalogue = Boolean(endpoint);
     let catalogueVersion = 0;
@@ -1720,19 +1725,35 @@
         ? Math.round(subtotal * goodsDiscount.percent / 100) : 0;
       const discountLabel = goodsDiscount ? text.goodsDiscount.replace('{percent}', goodsDiscount.percent) : '';
       discountHint.hidden = !goodsDiscount || !orderingOpen;
-      let saving = '';
       mixDiscount.hidden = discountHint.hidden;
+      cartOffer.hidden = discountHint.hidden;
       if (!discountHint.hidden) {
         discountHint.textContent = text.deal.replace('{percent}', goodsDiscount.percent).replace('{packs}', goodsDiscount.minPacks);
         mixDiscount.textContent = discountHint.textContent;
-        saving = discount ? discountLabel + ' · −' + formatPrice(discount)
-          : text.remaining.replace('{percent}', goodsDiscount.percent).replace('{packs}', formatPacks(goodsDiscount.minPacks - units));
+        const { minPacks, percent } = goodsDiscount;
+        cartOffer.classList.toggle('is-applied', discount > 0);
+        if (discount) {
+          const saving = discountLabel + ' · −' + formatPrice(discount);
+          if (cartSaving.textContent !== saving) cartSaving.textContent = saving;
+        } else {
+          const [before, after] = text.remaining.replace('{packs}', formatPacks(minPacks - units)).split('{percent}%');
+          const rate = percent + '%';
+          if (cartSaving.textContent !== before + rate + after) {
+            const highlight = document.createElement('b');
+            highlight.textContent = rate;
+            cartSaving.replaceChildren(before, highlight, after);
+          }
+        }
+        if (cartTrack.childElementCount !== minPacks) {
+          cartTrack.replaceChildren(...Array.from({ length: minPacks }, () => document.createElement('span')));
+        }
+        [...cartTrack.children].forEach((segment, index) => segment.classList.toggle('is-filled', index < units));
       }
       cartBar.hidden = units === 0;
-      const summary = text.cart + ' · ' + formatPacks(units);
+      const summary = formatPacks(units);
       if (cartSummary.textContent !== summary) cartSummary.textContent = summary;
-      if (cartSaving.textContent !== saving) cartSaving.textContent = saving;
-      cartAmount.textContent = formatPrice(subtotal - discount);
+      const amount = formatPrice(subtotal - discount);
+      if (cartAmount.textContent !== amount) cartAmount.textContent = amount;
       if (discountValue) {
         discountValue.previousElementSibling.textContent = discountLabel;
         discountValue.closest('p').hidden = discount === 0;
@@ -2174,6 +2195,7 @@
         const target = counter.hidden ? product.button :
           counter.querySelector(`[data-change="${delta}"]:enabled`) ?? counter.querySelector('button:enabled');
         target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
       product.card.querySelector('.belgrade-info-dialog')?.addEventListener('kitchen-view', () => {
         measure('view_item', new Map([[id, 1]]));

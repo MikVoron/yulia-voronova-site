@@ -144,17 +144,18 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261213-cart2">
+  <link rel="stylesheet" href="shop.css?v=20261214-cart3">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261213-catalog" defer></script>
+  <script src="shop.js?v=20261214-cart3" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
 </head>
 <body>
 <section id="belgrade-shop" data-cart-enabled data-order-endpoint="https://api.voronova.online/shop/belgrade/orders">
+  <div class="belgrade-storefront">
   <div class="belgrade-service">
     <span data-copy="city">Белград</span>
     <p class="belgrade-ordering-status" data-ordering-status role="status">Домашние полуфабрикаты</p>
@@ -677,6 +678,7 @@
     </div>
   </section>
 
+  </main>
   <footer class="reference-footer">
     <div class="belgrade-wrap reference-footer-grid">
       <a class="reference-footer-identity" href="https://plate.voronova.online/" target="_blank" rel="noopener">
@@ -711,6 +713,7 @@
       </div>
     </div>
   </footer>
+  </div>
 
   <template id="belgrade-info-template">
     <button class="card-preview" type="button">
@@ -778,8 +781,20 @@
     </dialog>
   </template>
   <button type="button" class="belgrade-cart-bar" aria-haspopup="dialog" aria-controls="belgrade-cart-dialog" hidden>
-    <span aria-live="polite" aria-atomic="true"><b></b><small></small></span>
-    <strong></strong>
+    <span class="cart-bar-inner" aria-live="polite" aria-atomic="true">
+      <span class="cart-bar-info">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+        <span><strong></strong><small></small></span>
+      </span>
+      <span class="cart-bar-offer" hidden>
+        <span class="cart-bar-saving"></span>
+        <span class="cart-bar-track" aria-hidden="true"></span>
+      </span>
+      <span class="cart-bar-action">
+        <span data-copy="openCart">Открыть корзину</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </span>
+    </span>
   </button>
   <dialog class="belgrade-cart-dialog ym-hide-content" id="belgrade-cart-dialog" aria-labelledby="belgrade-cart-title">
     <div class="belgrade-cart-frame">
