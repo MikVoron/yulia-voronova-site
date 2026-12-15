@@ -237,15 +237,22 @@ describe('auth/verify', () => {
 });
 
 describe('auth/refresh', () => {
+  it('returns an empty 204 only for an optional check without a cookie', async () => {
+    const res = await app.inject({ method: 'POST', url: '/auth/refresh?optional=1' });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
   it('returns 401 without refresh cookie', async () => {
     const res = await app.inject({ method: 'POST', url: '/auth/refresh' });
     expect(res.statusCode).toBe(401);
     expect(res.json().error).toContain('refresh');
   });
 
-  it('returns 401 with invalid refresh cookie', async () => {
+  it.each(['/auth/refresh', '/auth/refresh?optional=1'])('rejects invalid cookies on %s', async url => {
     const res = await app.inject({
-      method: 'POST', url: '/auth/refresh',
+      method: 'POST', url,
       cookies: { refreshToken: 'invalid-token-value' }
     });
     expect(res.statusCode).toBe(401);

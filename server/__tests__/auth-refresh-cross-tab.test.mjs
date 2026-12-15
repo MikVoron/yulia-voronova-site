@@ -154,21 +154,43 @@ describe('cross-tab refresh coordination', () => {
     expect(state.reloadCount()).toBe(0);
   });
 
-  it('keeps a plate visitor without an API session in guest mode', async () => {
-    let refreshCalls = 0;
+  it('checks a guest once without retrying or reading an empty response', async () => {
+    const requests = [];
+    let bodyRead = false;
     const state = loadAuth({
       locks: createLockManager(),
       BroadcastChannel: createBroadcastChannel(),
-      fetchWithTimeout: async () => {
-        refreshCalls += 1;
-        return { ok: false, status: 401 };
+      fetchWithTimeout: async (url, options) => {
+        requests.push({ url, options });
+        return { ok: true, status: 204, json() { bodyRead = true; } };
       },
       hostname: 'plate.voronova.online'
     });
 
     expect(await state.auth.waitForDomainSessionMigration()).toBe(false);
-    expect(refreshCalls).toBe(2);
+    expect(state.auth._startDomainSessionMigration()).toBeNull();
+    expect(requests).toEqual([{
+      url: 'https://api.example.test/auth/refresh?optional=1',
+      options: { method: 'POST', credentials: 'include' }
+    }]);
+    expect(bodyRead).toBe(false);
     expect(state.localStorage.getItem('hp_user')).toBe(null);
     expect(state.reloadCount()).toBe(0);
+  });
+
+  it('still retries a normal refresh once after a cookie rotation race', async () => {
+    const requests = [];
+    const state = loadAuth({
+      locks: createLockManager(),
+      BroadcastChannel: createBroadcastChannel(),
+      fetchWithTimeout: async url => {
+        requests.push(url);
+        if (requests.length === 1) return { ok: false, status: 401 };
+        return { ok: true, json: async () => ({ accessToken: 'rotated' }) };
+      }
+    });
+    expect(await state.auth.refreshToken()).toBe(true);
+    expect(requests).toEqual(Array(2).fill('https://api.example.test/auth/refresh'));
+    expect(state.auth.getToken()).toBe('rotated');
   });
 });

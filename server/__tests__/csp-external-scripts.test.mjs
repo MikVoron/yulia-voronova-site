@@ -55,8 +55,25 @@ describe('SmartPlate CSP script migration', () => {
   it('boots the SmartPlate GA4 tag without personal data parameters', () => {
     const analytics = fs.readFileSync(path.join(platformDir, 'google-analytics.js'), 'utf8');
     expect(analytics).toContain("var measurementId = 'G-L6V1GTCEHS';");
-    expect(analytics).toContain("window.gtag('config', measurementId, {");
-    expect(analytics).toContain('allow_google_signals: false');
+    for (const explicit of [false, true]) {
+      const window = {};
+      const document = {
+        currentScript: { hasAttribute: name => explicit && name === 'data-explicit-page-view' },
+        createElement: () => ({}),
+        head: { appendChild() {} }
+      };
+      vm.runInNewContext(analytics, { window, document });
+      const calls = window.dataLayer.map(args => Array.from(args));
+      expect(calls[0]).toEqual(['consent', 'default', {
+        ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+      }]);
+      expect(calls[2]).toEqual(['config', 'G-L6V1GTCEHS', {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        ...(explicit ? { send_page_view: false } : {})
+      }]);
+      expect(calls.slice(3)).toEqual(explicit ? [['event', 'page_view', { send_to: 'G-L6V1GTCEHS' }]] : []);
+    }
     expect(analytics).toContain("script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;");
     expect(analytics).not.toContain('user_id');
     expect(analytics).not.toContain('setUserProperties');

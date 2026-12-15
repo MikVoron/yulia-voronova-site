@@ -13,10 +13,17 @@
     window.gtag = window.gtag || function () {
         window.dataLayer.push(arguments);
     };
+    // Apply ad restrictions before the first automatic or explicit page view.
+    window.gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied'
+    });
     window.gtag('js', new Date());
     var explicitPageView = Boolean(tag && tag.hasAttribute('data-explicit-page-view'));
     var settings = {
-        allow_google_signals: false
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false
     };
     if (explicitPageView) settings.send_page_view = false;
     window.gtag('config', measurementId, settings);

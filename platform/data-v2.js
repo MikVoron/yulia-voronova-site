@@ -472,7 +472,7 @@ const Auth = {
         } catch {
             // Private mode may block storage. A single in-memory attempt is safe.
         }
-        this._domainSessionReady = this.refreshToken().then(ok => {
+        this._domainSessionReady = this.refreshToken({ optional: true }).then(ok => {
             if (ok && this.isLoggedIn()) {
                 location.reload();
                 return true;
@@ -523,15 +523,15 @@ const Auth = {
             // A failed notification must not invalidate a successful refresh.
         }
     },
-    refreshToken() {
+    refreshToken({ optional = false } = {}) {
         if (this._refreshInFlight) return this._refreshInFlight;
-        this._refreshInFlight = this._refreshWithCrossTabLock().finally(() => { this._refreshInFlight = null; });
+        this._refreshInFlight = this._refreshWithCrossTabLock(optional).finally(() => { this._refreshInFlight = null; });
         return this._refreshInFlight;
     },
     _sleep(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
     },
-    async _refreshWithCrossTabLock() {
+    async _refreshWithCrossTabLock(optional) {
         // Subscribe before waiting for the lock, otherwise a tab can miss the
         // winner's token while it is queued behind that winner.
         this._getRefreshChannel();
@@ -541,7 +541,7 @@ const Auth = {
             // token. Give that message one turn before rotating the cookie again.
             await this._sleep(80);
             if (this._lastCrossTabRefreshAt >= refreshStartedAt) return true;
-            return this._doRefresh();
+            return this._doRefresh(optional);
         };
         const locks = typeof navigator !== 'undefined' && navigator.locks;
         if (!locks || typeof locks.request !== 'function') return refresh();
@@ -551,28 +551,18 @@ const Auth = {
             return refresh();
         }
     },
-    async _doRefresh() {
+    async _doRefresh(optional) {
         try {
-            const res = await _fetchWithTimeout(
-                API_BASE + '/auth/refresh', { method: 'POST', credentials: 'include' }, 8000
-            );
-            if (!res.ok) {
-                // Cross-tab race: another tab may rotate the one-time refresh
-                // cookie while this request is in flight. Give the browser a
-                // moment to apply the newer cookie, then try once more.
-                if (res.status === 401) {
-                    await this._sleep(500);
-                    const retry = await _fetchWithTimeout(
-                        API_BASE + '/auth/refresh', { method: 'POST', credentials: 'include' }, 8000
-                    );
-                    if (!retry.ok) return false;
-                    const retryData = await retry.json();
-                    const retryApplied = this._applyRefreshResponse(retryData);
-                    if (retryApplied) this._announceRefresh(retryData);
-                    return retryApplied;
-                }
-                return false;
+            const url = API_BASE + '/auth/refresh' + (optional ? '?optional=1' : '');
+            const request = () => _fetchWithTimeout(url, { method: 'POST', credentials: 'include' }, 8000);
+            let res = await request();
+            // A missing cookie is normal on the first visit to the new domain.
+            // A rejected cookie can still be the result of a cross-tab rotation.
+            if (res.status === 401) {
+                await this._sleep(500);
+                res = await request();
             }
+            if (!res.ok || res.status === 204) return false;
             const data = await res.json();
             const applied = this._applyRefreshResponse(data);
             if (applied) this._announceRefresh(data);

@@ -277,6 +277,8 @@ async function authRoutes(fastify) {
   }, async (req, reply) => {
 
     const token = req.cookies.refreshToken;
+    // Only a first-visit session check can legitimately have no cookie.
+    if (!token && req.query.optional === '1') return reply.code(204).send();
     if (!token) return reply.status(401).send({ error: 'Нет refresh токена' });
     const tokenHash = hashToken(token);
     const newRefresh = generateRefreshToken();
