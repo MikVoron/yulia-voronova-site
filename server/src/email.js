@@ -794,6 +794,25 @@ function sendBelgradeOrderVerification(to, { locale, code }) {
   return sendBelgradeEmail(to, subject, heading(escHtml(code), subject, true) + paragraph(instructions), { locale, preheader: instructions });
 }
 
+function sendBelgradeDiscount(to, { value, terms, url, code, message }) {
+  const name = 'Кухня Юлии Вороновой';
+  const subject = value + ' на любимые блюда · ' + name;
+  const html = '<!doctype html><html lang="ru"><body style="margin:0;padding:20px 8px;background:#f5efe7">'
+    + '<div style="margin:auto;max-width:430px;border-radius:24px;background:#fffefa;text-align:center;color:#332018;font:16px/1.5 Arial,sans-serif">'
+    + '<div style="padding:24px"><img src="' + PLATFORM_URL + '/belgrade/kitchen-logo.webp" width="54" alt="">'
+    + '<div style="font-size:18px"><b>Умная <span style="color:#bc370f">тарелка</span></b> · ' + name + '</div>'
+    + '<div style="font:bold 54px Georgia;color:#bc370f;margin-top:22px">' + escHtml(value) + '</div>'
+    + '<strong style="font:bold 24px Georgia">на любимые блюда</strong>'
+    + '<p>' + escHtml(message).replace(/\r?\n/g, '<br>') + '</p>'
+    + '<img src="' + PLATFORM_URL + '/belgrade/yulia-writing.gif" width="245" style="max-width:100%" alt="С теплом, Ваша Юля 💚">'
+    + '<p style="font-size:14px;color:#725f54">' + escHtml(terms) + '</p></div>'
+    + '<div style="border-top:2px dashed #e8d6c7;padding:20px">Персональный код<br><b>' + escHtml(code) + '</b><br><br>'
+    + '<a style="display:inline-block;padding:15px;background:#bc370f;border-radius:12px;color:#fff;text-decoration:none" href="'
+    + escHtml(url) + '">Выбрать блюда со скидкой</a></div></div></body></html>';
+  return send(to, subject, html, { from: { name, address: process.env.SMTP_FROM || 'noreply@voronova.online' },
+    replyTo: 'hello@voronova.online' });
+}
+
 function sendBelgradeOrderMessage(to, { reference, locale, text, subject }) {
   if (!Object.hasOwn(BELGRADE_EMAIL_TEXT, locale)) locale = 'ru';
   const orderLabel = BELGRADE_EMAIL_TEXT[locale].orderNumber + reference;
@@ -827,6 +846,7 @@ function sendBelgradeOrderUpdate(to, subject, lines, id, locale = 'ru', orderUrl
 
 module.exports = {
   sendBelgradeOrderUpdate,
+  sendBelgradeDiscount,
   sendBelgradeOrderMessage,
   sendBelgradeOrderVerification,
   sendReviewDiscussionReply,

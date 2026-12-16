@@ -443,17 +443,33 @@
 
   function renderTotals(data, text, money) {
     const subtotal = data.subtotalRsd;
-    const discount = data.goodsDiscountRsd;
+    const personal = data.personalDiscountRsd || 0;
+    const discount = data.goodsDiscountRsd - personal;
+    const volumeRow = select('[data-discount]').closest('p');
+    let personalRow = select('[data-personal-row]');
+    if (personal && !personalRow) {
+      personalRow = document.createElement('p');
+      personalRow.className = 'save';
+      personalRow.setAttribute('data-personal-row','');
+      personalRow.append(document.createElement('span'), document.createElement('b'));
+      volumeRow.after(personalRow);
+    }
+    if (personalRow) {
+      personalRow.hidden = !personal;
+      personalRow.firstChild.textContent = ({ ru: 'Персональная скидка', en: 'Personal discount',
+        'sr-Latn': 'Lični popust' })[document.documentElement.lang] || text.discount;
+      personalRow.lastChild.textContent = '−' + money(personal);
+    }
     const fee = data.deliveryFeeRsd;
     const known = Number.isInteger(subtotal);
     const pending = data.totalRsd == null && known;
     select('.totals').hidden = data.status === 'cancelled';
     select('[data-subtotal-row]').hidden = !known;
-    if (known) select('[data-subtotal]').textContent = money(subtotal + (discount || 0));
+    if (known) select('[data-subtotal]').textContent = money(subtotal + (discount || 0) + personal);
     select('.save').hidden = !discount;
     if (discount) {
       select('[data-discount]').textContent = '−' + money(discount);
-      if (discount === Math.round((subtotal + discount) / 20)) select('.save span').textContent = text.discount + ' 5%';
+      if (discount === Math.round((subtotal + discount + personal) / 20)) select('.save span').textContent = text.discount + ' 5%';
     }
     select('[data-fee-label]').textContent = data.fulfillment === 'pickup' ? text.pickup : text.delivery;
     select('[data-fee]').textContent = fee === 0 ? text.free : money(fee);

@@ -156,6 +156,7 @@
         SCHEDULE_UNAVAILABLE: 'Это время больше нельзя подтвердить. Обновите заказ.'
     };
     let api;
+    const gifts = window.setupAdminDiscounts(section, (...args) => api(...args));
     let next = null;
     let loadVersion = 0;
     let filter = '';
@@ -677,6 +678,7 @@
         const email = article.querySelector('[data-order-email]');
         email.disabled = !order.email;
         email.addEventListener('click', () => openOrderEmail(order, article.querySelector('[data-order-email-status]')));
+        article.querySelector('[data-gift]').addEventListener('click', () => gifts.open(order));
         article.querySelector('[data-order-feedback-email]').addEventListener('click', () => openOrderEmail(order, null, true));
         showFeedbackStatus(article, order);
         article.querySelector('[data-order-contact-email]').textContent = order.email;
@@ -768,6 +770,9 @@
             const discount = article.querySelector('[data-order-discount]');
             discount.hidden = false;
             discount.querySelector('dd').textContent = formatPrice(order.goodsDiscountRsd);
+            if (order.personalDiscountRsd) {
+                discount.querySelector('dd').textContent += ' · персональная ' + formatPrice(order.personalDiscountRsd);
+            }
         }
         if (hasOffer) {
             const offer = article.querySelector('[data-order-delivery-offer]');
@@ -1605,6 +1610,7 @@
             for (const panel of kitchenPanels) panel.hidden = panel.dataset.kitchenPanel !== tab.dataset.kitchenTab;
             if (sales && !sales.hidden) void loadSales();
             else salesVersion++;
+            if (tab.dataset.kitchenTab === 'discounts') void gifts.load();
             if (!stock.hidden) void loadStock();
         });
     }
@@ -1715,6 +1721,7 @@
     window.AdminBelgrade = { refreshAttention, loadDeliverySchedule: setupDeliverySchedule(), load(fetchApi) {
         api = fetchApi;
         void loadOrdering();
+        if (!section.querySelector('#kitchen-discounts').hidden) void gifts.load();
         if (sales && !sales.hidden) void loadSales();
         if (!stock.hidden) void loadStock();
         if (productManagement?.open && !productManagement.parentElement.hidden) void loadProducts();

@@ -791,6 +791,12 @@ async function telegramRequest(token, method, body) {
   return data.result;
 }
 
+async function telegramGift(token, chatId, caption, replyMarkup, animation) {
+  await telegramRequest(token, 'sendAnimation', {
+    chat_id: chatId, animation, caption, reply_markup: replyMarkup
+  });
+}
+
 async function telegramSend(token, chatId, text, replyMarkup) {
   await telegramRequest(token, 'sendMessage', {
     chat_id: chatId, text, link_preview_options: { is_disabled: true }, reply_markup: replyMarkup
@@ -1030,4 +1036,4 @@ function startBelgradeNotifications(app) {
 }
 
 module.exports = { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer,
-  createDispatcher, startBelgradeNotifications, telegramSend };
+  createDispatcher, startBelgradeNotifications, telegramSend, telegramGift };

@@ -5,16 +5,17 @@ function fingerprint(secret, kind, value) {
 }
 
 // Called in a short transaction after the request ID has been locked and existing orders checked.
-async function checkOrderSubmission(client, { secret, requestId, ip, email, verificationCode }) {
+async function checkOrderSubmission(client, { secret, requestId, ip, email, verificationCode, forceVerification = false }) {
   await client.query('SELECT pg_advisory_xact_lock(171031, 1)');
   await client.query("DELETE FROM belgrade_order_submissions WHERE created_at <= clock_timestamp() - interval '10 minutes'");
 
   const emailHash = fingerprint(secret, 'email', email.toLowerCase());
-  const { rows: [submission] } = await client.query(`SELECT email_hash, email_failed, code_hash, failed_attempts
+  const { rows: [submission] } = await client.query(`SELECT challenged, email_hash, email_failed, code_hash, failed_attempts
     FROM belgrade_order_submissions WHERE request_id=$1`, [requestId]);
   const hashCode = code => fingerprint(secret, 'code', requestId + ':' + emailHash + ':' + code);
   if (submission) {
     if (submission.email_hash !== emailHash) return { status: 409, error: 'REQUEST_ALREADY_USED' };
+    if (forceVerification && !submission.challenged) return { status: 403, error: 'ORDER_VERIFICATION_EXPIRED' };
     if (!submission.code_hash) return null;
     if (submission.email_failed && !verificationCode) return { status: 503, error: 'ORDER_VERIFICATION_UNAVAILABLE' };
     if (submission.failed_attempts >= 5) return { status: 429, error: 'ORDER_RATE_LIMIT' };
@@ -36,7 +37,7 @@ async function checkOrderSubmission(client, { secret, requestId, ip, email, veri
     FROM belgrade_order_submissions`, [ipHash, emailHash]);
   if (recent.from_ip >= 6) return { status: 429, error: 'ORDER_RATE_LIMIT' };
 
-  const needsCode = recent.from_ip >= 2 || recent.total >= 8;
+  const needsCode = forceVerification || recent.from_ip >= 2 || recent.total >= 8;
   if (needsCode && (recent.to_recipient >= 1 || recent.emails_sent >= 8)) {
     return { status: 429, error: 'ORDER_RATE_LIMIT' };
   }

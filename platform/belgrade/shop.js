@@ -1388,6 +1388,7 @@
     const copyFallback = confirmation.querySelector('.belgrade-copy-fallback');
     const contactChannel = checkout.elements.contactChannel;
     const contactHandle = checkout.elements.contactHandle;
+    const gift = !endpoint ? null : window.setupKitchenGift?.({ checkout, endpoint, stepPanels, discountValue, render, root });
     const quantities = new Map();
     const addressFields = ['area', 'street', 'house'].map(part => ({
       part, input: checkout.elements['delivery' + part[0].toUpperCase() + part.slice(1)]
@@ -1802,7 +1803,9 @@
       cartBar.hidden = units === 0;
       const summary = formatPacks(units);
       if (cartSummary.textContent !== summary) cartSummary.textContent = summary;
-      const amount = formatPrice(subtotal - discount);
+      const personal = gift?.update({ step, units, subtotal, discount, formatPrice, submitting }) ?? { saving: 0 };
+      const net = subtotal - discount - personal.saving;
+      const amount = formatPrice(net);
       if (cartAmount.textContent !== amount) cartAmount.textContent = amount;
       if (discountValue) {
         discountValue.previousElementSibling.textContent = discountLabel;
@@ -1914,9 +1917,9 @@
         else if (fee === null) fulfillment = text.deliveryToConfirm;
         else fulfillment = fee === 0 ? text.deliveryFree : text.checkoutDeliveryFee + ' ' + formatPrice(fee);
       }
-      const shortSummary = [discount ? discountLabel : '', fulfillment].filter(Boolean).join(' · ');
+      const shortSummary = [discount ? discountLabel : '', personal.label, fulfillment].filter(Boolean).join(' · ');
       if (compactSummary.textContent !== shortSummary) compactSummary.textContent = shortSummary;
-      const totalLabel = formatPrice(subtotal - discount + (goodsOnly ? 0 : fee ?? 0));
+      const totalLabel = formatPrice(net + (goodsOnly ? 0 : fee ?? 0));
       if (orderTotalValue.textContent !== totalLabel) {
         orderTotalValue.textContent = totalLabel;
         if (dialog.open && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
@@ -1939,7 +1942,7 @@
       verification.closest('label').hidden = !verificationRequired;
       submit.hidden = step !== 3;
       submit.textContent = manualQuote ? text.quoteManualSubmit : text.checkoutSubmit;
-      submit.disabled = !canOrder || (useQuote && !quote?.key);
+      submit.disabled = !canOrder || gift?.blocked || (useQuote && !quote?.key);
       error.hidden = !errorLabel || (step !== 3 && errorLabel.startsWith('checkoutVerification'));
       error.textContent = errorLabel ? text[errorLabel] : '';
       confirmation.hidden = !successfulOrder;
@@ -2137,6 +2140,7 @@
         locale: document.documentElement.lang,
         items: [...quantities].map(([id, quantity]) => ({ id, quantity })),
         expectedSubtotalRsd: render(),
+        ...(gift?.payload && { gift: gift.payload }),
         name: fields.get('name'),
         email: fields.get('email'),
         phone: fields.get('phone'),
@@ -2147,6 +2151,7 @@
         ...(useQuote && { deliveryAddress: addressData(), deliveryQuoteKey: quote?.key }),
         contactConsent: fields.has('contactConsent')
       };
+      if (gift?.blocked) return;
       const signature = JSON.stringify(order);
       if (lastPayload && lastPayload !== signature) {
         errorLabel = 'checkoutFailed';
@@ -2176,6 +2181,7 @@
         const result = await response.json();
         if (response.ok) {
           successfulOrder = result;
+          gift?.reset();
           if (result.orderNumber) measure('order_created', quantities, result.fulfillment);
           lastPayload = null;
           requestId = requestEmail = null;
@@ -2195,7 +2201,11 @@
           lastPayload = null;
           verificationRequired = false;
           verification.value = '';
+          requestId = requestEmail = null;
           errorLabel = 'checkoutVerificationExpired';
+        } else if (response.status === 409 && result.error === 'DISCOUNT_INVALID') {
+          lastPayload = null;
+          gift?.failed();
         } else if (response.status === 429 || (response.status === 503 && result.error === 'ORDER_VERIFICATION_UNAVAILABLE')) {
           if (['ORDER_RATE_LIMIT', 'ORDER_VERIFICATION_UNAVAILABLE'].includes(result.error)) lastPayload = null;
           errorLabel = response.status === 429 ? 'checkoutRateLimit' : 'checkoutVerificationUnavailable';
@@ -2273,6 +2283,7 @@
       });
     }
     render();
+    gift?.start();
     void refreshCatalogue();
     if (endpoint) {
       const refreshVisibleCatalogue = () => {

@@ -1743,6 +1743,14 @@
         [data-courier-link] { width: 100%; }
         [data-order-action-status], [data-order-delivery-hours] { flex-basis: 100%; }
         [data-order-action-status]:empty { display: none; }
+        #kitchen-discounts form { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:15px 0; }
+        #kitchen-discounts :is(form,article) { background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;overflow-wrap:anywhere }
+        #kitchen-discounts :is(form,article) .wide { grid-column:1/-1; }
+        #kitchen-discounts label { display:grid;gap:5px;font-size:13px;min-width:0 }
+        #kitchen-discounts :is(input,select,textarea) {width:100%;min-width:0}
+        #kitchen-discounts article { display:grid;gap:9px;margin:10px 0; }
+        #kitchen-discounts [role=status] {white-space:pre-line;overflow-wrap:anywhere;font-weight:600;color:var(--text)}
+        #kitchen-discounts .gift-buttons {display:flex;gap:8px;flex-wrap:wrap}
         #sec-belgrade-orders [hidden] { display: none; }
         #sec-belgrade-orders { container: belgrade-orders / inline-size; }
         .belgrade-kitchen-header, .belgrade-kitchen-tabs, .belgrade-order-filters, .belgrade-order-tools,
@@ -2055,9 +2063,36 @@
         <nav class="belgrade-kitchen-tabs" aria-label="Разделы кухни">
             <button type="button" data-kitchen-tab="orders" aria-controls="belgrade-kitchen-orders" aria-pressed="true">Заказы</button>
             <button type="button" data-kitchen-tab="stock" aria-controls="belgrade-admin-stock" aria-pressed="false">Остатки</button>
+            <button type="button" data-kitchen-tab="discounts" aria-controls="kitchen-discounts" aria-pressed="false">Персональные скидки</button>
             <button type="button" data-kitchen-tab="sales" aria-controls="belgrade-sales" aria-pressed="false">Продажи</button>
             <button type="button" data-kitchen-tab="settings" aria-controls="belgrade-kitchen-settings" aria-pressed="false">Настройки</button>
         </nav>
+        <section id="kitchen-discounts" data-kitchen-panel="discounts" aria-label="Персональные скидки" hidden>
+            <div class="belgrade-kitchen-header"><h2>Персональные скидки</h2>
+                <button type="button" class="adm-btn" data-new>Создать скидку</button></div>
+            <p class="belgrade-order-meta">Можно ввести контакты вручную или нажать «Подарить скидку» в заказе. Скидка суммируется с 5% за четыре упаковки. Доставка рассчитывается до скидок.</p>
+            <form hidden>
+                <strong class="wide" data-source></strong>
+                <label>Имя<input class="adm-modal-input" name="name" maxlength="100" required></label>
+                <label>Почта<input class="adm-modal-input" type="email" name="email" maxlength="254" required></label>
+                <label>Телефон<input class="adm-modal-input" type="tel" name="phone" maxlength="30" required></label>
+                <label>Размер скидки<input class="adm-modal-input" type="number" name="amount" min="1" max="100" required></label>
+                <label>Единица<select name="kind" class="adm-modal-select"><option value="percent">Проценты</option><option value="rsd">Сумма в RSD</option></select></label>
+                <label>Действует по (Белград)<input type="date" class="adm-modal-input" name="expires" required></label>
+                <label>Сколько раз можно применить<input type="number" class="adm-modal-input" name="maxUses" value="1" min="1" max="10000" required></label>
+                <label class="wide">Сообщение от Юли<textarea name="message" rows="4" maxlength="800" required class="adm-modal-input"></textarea></label>
+                <p class="wide belgrade-order-meta">Подпись «С теплом, Ваша Юля» появится автоматически. Отправить карточку можно после создания.</p>
+                <div class="wide gift-buttons"><button type="submit" class="adm-btn adm-btn-confirm">Создать без отправки</button>
+                    <button type="button" class="adm-btn" data-cancel>Отмена</button></div>
+            </form>
+            <p role="status"></p>
+            <div data-list></div>
+            <div class="gift-buttons">
+              <button type="button" class="adm-btn" data-prev hidden>Назад</button>
+              <button type="button" class="adm-btn" data-refresh>Обновить</button>
+              <button type="button" class="adm-btn" data-next hidden>Далее</button>
+            </div>
+        </section>
         <section id="belgrade-sales" data-kitchen-panel="sales" aria-labelledby="belgrade-sales-title" hidden>
             <div class="belgrade-kitchen-header">
                 <h2 id="belgrade-sales-title">Продажи Кухни</h2>
@@ -2225,6 +2260,7 @@
                     <a class="adm-btn" data-order-phone>Позвонить</a>
                     <button class="adm-btn" type="button" data-order-email aria-haspopup="dialog">Написать на email</button>
                     <button class="adm-btn" type="button" data-order-feedback-email aria-haspopup="dialog" hidden>Спросить, как понравилось</button>
+                    <button class="adm-btn" type="button" data-gift>Подарить скидку</button>
                     <span class="belgrade-order-meta" data-order-contact-channel hidden></span>
                     <span class="belgrade-order-meta" data-order-telegram-linked hidden>Уведомления Telegram подключены</span>
                 </div>
@@ -3077,7 +3113,8 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261216-feedback"></script>
+<script src="admin-discounts.js?v=20261216"></script>
+<script src="admin-belgrade.js?v=20261216-discounts"></script>
 <script src="admin.js?v=20261208-order-reminders"></script>
 </body>
 </html>

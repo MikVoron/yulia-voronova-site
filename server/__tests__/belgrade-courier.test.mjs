@@ -24,6 +24,7 @@ const db = { query, pool: { connect: async () => ({ query, release() {} }) } };
 const config = { buyerEnabled: true, adminEnabled: true, adminChat: '-501',
   secret: 'local-test-webhook-secret-only-for-validation', username: 'TestKitchenBot' };
 const send = vi.fn(async () => ({ message_id: 100 }));
+const sendGiftTelegram = vi.fn(), sendGiftEmail = vi.fn();
 const sendFeedbackTelegram = vi.fn();
 const sendOrderMessage = vi.fn(async () => ({ messageId: '<test-order-message@example.com>' }));
 const sendOrderVerification = vi.fn(async () => {});
@@ -46,7 +47,7 @@ beforeAll(async () => {
   adminHeaders = { authorization: 'Bearer ' + generateAccessToken(admin) };
   app = Fastify();
   app.addHook('onRoute', createAdminRouteGuard(requireAdmin));
-  await app.register(registerAdmin, { database: db, telegramConfig: config, sendOrderMessage, sendFeedbackTelegram });
+  await app.register(registerAdmin, { database: db, telegramConfig: config, sendOrderMessage, sendFeedbackTelegram, sendGiftEmail, sendGiftTelegram });
   registerTelegramWebhook(app, { db, config, send });
   await app.ready();
   buyerApp = Fastify();
@@ -56,10 +57,12 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  sendGiftEmail.mockReset();
+  sendGiftTelegram.mockReset();
   send.mockReset().mockResolvedValue({ message_id: 100 });
   sendOrderMessage.mockReset().mockResolvedValue({ messageId: '<test-order-message@example.com>' });
   sendOrderVerification.mockReset().mockResolvedValue(undefined);
-  await pg.exec('TRUNCATE belgrade_shop_orders, belgrade_shop_courier_map_stops, belgrade_order_submissions CASCADE');
+  await pg.exec('TRUNCATE belgrade_personal_discounts, belgrade_shop_orders, belgrade_shop_courier_map_stops, belgrade_order_submissions CASCADE');
 });
 
 afterAll(async () => {
@@ -440,6 +443,68 @@ it('closes a feedback reminder exactly once by Telegram or by hand', async () =>
   }
   expect(sendOrderMessage).not.toHaveBeenCalled();
   expect((await app.inject({ url: ordersPath + '/attention', headers: adminHeaders })).json().feedback).toBe(0);
+});
+
+const discounts = '/admin/shop/belgrade/discounts';
+const issueGift = async (fields = {}, headers = adminHeaders) => app.inject({ method: 'POST', url: discounts, headers,
+  payload: { name: 'Buyer', email: 'Buyer@example.com', phone: '+381 63 7654321', message: 'Спасибо!', kind: 'percent',
+    amount: 10, expires: '2099-01-01', maxUses: 1, ...fields } });
+const previewGift = async payload => (await buyerApp.inject({ method: 'POST',
+  url: '/shop/belgrade/discount-preview', payload })).json().gift;
+const listGifts = async () => (await app.inject({ url: discounts, headers: adminHeaders })).json().discounts;
+
+it('stacks personal and volume discounts, rejects changed contacts, and spends once on commit', async () => {
+  expect((await issueGift({}, {})).statusCode).toBe(401);
+  expect((await issueGift({ expires: '2021-01-01' })).statusCode).toBe(400);
+  const { id, code } = (await issueGift()).json();
+  expect(await previewGift({ code })).toMatchObject({ id, amount: 10, remaining: 1 });
+  expect(await previewGift({ code })).toMatchObject({ remaining: 1 });
+  const payload = await pickupRequest(4);
+  const personal = Math.round(payload.expectedSubtotalRsd / 10);
+  payload.gift = { id, code, expectedRsd: personal };
+  expect((await submitOrder({ ...payload, phone: '12345678' })).statusCode).toBe(409);
+  expect((await submitOrder({ ...payload, gift: { id, code, expectedRsd: 1 } })).statusCode).toBe(409);
+  expect((await listGifts())[0].uses).toBe(0);
+  const result = await submitOrder(payload);
+  expect(result.statusCode).toBe(201);
+  const total = payload.expectedSubtotalRsd - personal - Math.round(payload.expectedSubtotalRsd / 20);
+  expect(result.json()).toMatchObject({ totalRsd: total, personalDiscountRsd: personal });
+  expect((await submitOrder(payload)).json().totalRsd).toBe(total);
+  expect(await previewGift({ code })).toBeNull();
+  expect((await submitOrder({ ...payload, requestId: randomUUID() })).statusCode).toBe(409);
+  expect((await listGifts())[0]).toMatchObject({ uses: 1, status: 'used' });
+});
+
+it('finds a promised fixed amount on return and requires confirmation of the email', async () => {
+  const { id } = (await issueGift({ kind: 'rsd', amount: 100, maxUses: 2 })).json();
+  const payload = await pickupRequest();
+  expect(await previewGift({ email: payload.email, phone: '111111111' })).toBeNull();
+  expect(await previewGift({ email: payload.email, phone: payload.phone })).toEqual({ id, kind: 'rsd', amount: 100 });
+  payload.gift = { id, expectedRsd: 100 };
+  expect((await submitOrder(payload)).json().error).toBe('ORDER_VERIFICATION_REQUIRED');
+  expect((await listGifts())[0].uses).toBe(0);
+  payload.verificationCode = sendOrderVerification.mock.calls[0][1].code;
+  expect((await submitOrder(payload)).json().totalRsd).toBe(payload.expectedSubtotalRsd-100);
+  expect((await listGifts())[0]).toMatchObject({ uses: 1, status: 'active' });
+});
+
+it('delivers a gift to the source order only on explicit admin action and retries failures', async () => {
+  const buyer = await order();
+  await query('UPDATE belgrade_shop_orders SET phone=$2 WHERE id=$1', [buyer.id, '+381637654321']);
+  const { id, code } = (await issueGift({ order: String(buyer.id) })).json();
+  const deliver = channel => app.inject({ method: 'POST', url: discounts + '/' + id + '/send',
+    headers: adminHeaders, payload: { channel } });
+  expect(sendGiftEmail).not.toHaveBeenCalled();
+  expect(sendGiftTelegram).not.toHaveBeenCalled();
+  sendGiftEmail.mockRejectedValueOnce(Error('offline'));
+  expect((await deliver('email')).statusCode).toBe(502);
+  expect((await deliver('email')).statusCode).toBe(200);
+  expect((await deliver('email')).statusCode).toBe(409);
+  expect((await deliver('telegram')).statusCode).toBe(200);
+  expect(sendGiftEmail).toHaveBeenLastCalledWith(buyer.email, expect.objectContaining({ code }));
+  expect(sendGiftTelegram).toHaveBeenCalledWith(config.token, 301, expect.stringContaining(code), expect.any(Object),
+    expect.stringContaining('/belgrade/yulia-writing.gif'));
+  expect((await listGifts())[0].telegramSent).toBeTruthy();
 });
 
 it('deletes the selected order and its dependents only after an authorized, current request', async () => {

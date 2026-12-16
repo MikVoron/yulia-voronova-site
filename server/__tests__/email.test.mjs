@@ -43,6 +43,17 @@ beforeEach(() => {
 });
 
 describe('email template escaping', () => {
+  it('sends an escaped Kitchen discount card with an animated signature and a personal link', async () => {
+    const url = 'https://plate.voronova.online/belgrade/#gift=ABC123';
+    await email.sendBelgradeDiscount('buyer@example.test', {
+      message: 'Анна, <script> & спасибо!', terms: 'До 2030', url, code: 'ABC123', value: '−10%'
+    });
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.from.name).toBe('Кухня Юлии Вороновой');
+    expect(mail.html).toContain('Анна, &lt;script&gt; &amp; спасибо!');
+    expect(mail.html).toContain('/belgrade/yulia-writing.gif');
+    expect(mail.html).toContain(url);
+  });
   it.each([
     ['ru', 'Кухня Юлии Вороновой', 'Открыть магазин'],
     ['sr-Latn', 'Kuhinja Julije Voronove', 'Otvori prodavnicu'],

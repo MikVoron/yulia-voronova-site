@@ -1,0 +1,37 @@
+dialog.kitchen-gift {
+  position:fixed; margin:auto; background:#fffefa; color:#332018; text-align:center;
+  width:min(430px,calc(100vw - 20px)); max-width:none; max-height:94dvh; padding:0;
+  border:1px solid #e6dacf; border-radius:26px; box-shadow:0 14px 45px #62321c25;
+  font:16px/1.5 "Segoe UI",sans-serif; overscroll-behavior:contain;
+}
+.kitchen-gift::backdrop {background:#2c211b87;backdrop-filter:blur(5px)}
+.kitchen-gift button {border:0; background:transparent; color:inherit; cursor:pointer; font:inherit}
+.kitchen-gift .gift-close {position:absolute;top:1px;right:2px;font-size:24px;width:40px;height:40px}
+.kitchen-gift header {display:flex;align-items:center;justify-content:center;gap:12px;padding:28px 10px 0;text-align:left}
+.kitchen-gift header b {font:700 23px/.98 "Segoe UI",sans-serif;letter-spacing:-.045em}
+.kitchen-gift header span {color:#d53a06}
+.kitchen-gift header strong {border-left:1px solid #d8cbbc;font:600 17px/1.24 "Segoe UI",sans-serif;padding:4px 0 4px 15px}
+.kitchen-gift section,.kitchen-gift footer {padding:22px clamp(16px,6vw,34px)}
+.kitchen-gift h2 {margin:0;font:bold 27px/1.1 Georgia,serif}
+.kitchen-gift h2 span {display:block;color:#bc370f;font:bold clamp(45px,18vw,84px)/1 Georgia,serif;letter-spacing:-.04em;margin-bottom:7px;overflow-wrap:anywhere}
+.kitchen-gift h2 span.fixed {font-size:clamp(30px,9vw,44px)}
+.kitchen-gift p {margin:20px auto 10px;max-width:340px;text-wrap:pretty;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}
+.kitchen-gift .gift-name {display:block;margin:10px auto 11px;width:min(245px,96%);padding:0}
+.kitchen-gift .gift-name img {display:block;width:100%;aspect-ratio:764/370}
+.kitchen-gift small,.kitchen-gift footer {font-size:14px;color:#725f54}
+.kitchen-gift footer {background:#fff8ef;border-top:2px dashed #e8d6c7;padding-top:16px}
+.kitchen-gift code {display:block;margin:1px 0 15px;letter-spacing:.04em;font:bold 18px/1.5 Consolas,monospace;overflow-wrap:anywhere}
+.kitchen-gift .gift-choose {border-radius:13px;background:#bc370f;color:white;width:100%;padding:15px 10px;font-weight:600;font-size:16px}
+#belgrade-shop .gift-check {grid-column:1/-1;font-size:14px;color:#36532c;overflow-wrap:anywhere}
+#belgrade-shop .gift-check :is(button,summary) {font:600 14px "Segoe UI",sans-serif;color:#95300d;background:none;border:0;cursor:pointer;padding:8px 0}
+#belgrade-shop .gift-check details div {display:flex;align-items:center;gap:10px}
+#belgrade-shop .gift-check input {min-width:0;flex:1;padding:10px;font-size:16px;border:1px solid #d2c8bc;border-radius:9px}
+#belgrade-shop .gift-check [data-retry] {margin-left:12px}
+#belgrade-shop .gift-banner {padding:10px;text-align:center;color:#36532c;background:#edf2e8;font-weight:600}
+@media(max-width:390px) {
+  .kitchen-gift header {gap:8px;padding-top:35px}
+  .kitchen-gift header b {font-size:18px}
+  .kitchen-gift header img {width:46px;height:46px}
+  .kitchen-gift header strong {font-size:14px;padding-left:10px}
+  .kitchen-gift code {font-size:16px}
+}
