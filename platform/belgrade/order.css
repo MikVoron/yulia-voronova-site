@@ -15,7 +15,6 @@ button:focus-visible,select:focus-visible,input:focus,textarea:focus{outline:3px
 .row,.head,.orderRow,.totals p,.cardTitle,.pair{justify-content:space-between;gap:12px}
 .wrap{width:min(1080px,100% - 64px);margin:auto}
 header{background:#fff;border-bottom:1px solid var(--border);position:relative}
-header:after{content:'';position:absolute;height:43px;width:100%;left:0;top:100%;background:url('../images/holiday-colorful.webp') center top/1440px 100% repeat-x;pointer-events:none}
 .head{height:87px}
 .brand{gap:12px;font-weight:700;line-height:1.05}
 .brand img{width:58px;height:58px}
@@ -160,7 +159,6 @@ h1{font-size:30px}
 .pill{min-height:38px;padding:0 9px}
 .tools{gap:6px}
 .lang{font-size:11px;height:31px;width:28px;border-radius:7px}
-header:after{height:33px;background-image:url('../images/holiday-colorful-mobile.webp');background-size:390px 100%}
 .hero{padding:18px 17px 17px}
 .status{min-height:105px}
 .intro h2{font-size:28px;line-height:1.06;margin:8px 0}
