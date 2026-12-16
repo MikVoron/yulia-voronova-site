@@ -1827,6 +1827,8 @@
         :is(#belgrade-order-email-dialog, #belgrade-order-delete-dialog) { margin: auto; width: calc(100% - 32px); color: var(--text); }
         :is(#belgrade-order-email-dialog, #belgrade-order-delete-dialog)::backdrop { background: rgba(21,19,15,.42); backdrop-filter: blur(8px); }
         #belgrade-order-email-dialog { max-width: 560px; }
+        #belgrade-order-email-dialog .adm-modal-actions { flex-wrap: wrap; }
+        #belgrade-order-email-dialog select { max-width: 100%; }
         #belgrade-order-email-dialog textarea { resize: vertical; }
         #belgrade-order-email-dialog [data-email-recipient] { overflow-wrap: anywhere; }
         [data-email-error], [data-delete-error] { color: var(--red); }
@@ -2972,7 +2974,15 @@
 <dialog class="adm-modal" id="belgrade-order-email-dialog" aria-labelledby="belgrade-order-email-title">
     <form>
         <h2 class="adm-modal-title" id="belgrade-order-email-title"><span data-email-purpose>Письмо по заказу</span> <span data-email-order></span></h2>
-        <p class="adm-modal-field belgrade-order-meta">Кому <strong data-email-recipient></strong></p>
+        <div class="adm-modal-field" data-feedback-field hidden>
+            <label class="adm-modal-label" for="kitchen-feedback-channel">Как запросить отзыв?</label>
+            <select class="adm-modal-input" id="kitchen-feedback-channel">
+                <option value="email">Почта</option>
+                <option value="telegram">Telegram</option>
+                <option value="manual">Уже спросил</option>
+            </select>
+        </div>
+        <p class="adm-modal-field belgrade-order-meta" data-email-recipient></p>
         <div class="adm-modal-field" data-email-subject-field hidden>
             <label class="adm-modal-label" for="belgrade-order-email-subject">Тема письма</label>
             <input class="adm-modal-input" id="belgrade-order-email-subject" type="text" maxlength="160" required disabled>
@@ -3067,7 +3077,7 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-belgrade.js?v=20261213-sales"></script>
+<script src="admin-belgrade.js?v=20261216-feedback"></script>
 <script src="admin.js?v=20261208-order-reminders"></script>
 </body>
 </html>

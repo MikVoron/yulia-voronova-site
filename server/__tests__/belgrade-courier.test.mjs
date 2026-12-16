@@ -24,6 +24,7 @@ const db = { query, pool: { connect: async () => ({ query, release() {} }) } };
 const config = { buyerEnabled: true, adminEnabled: true, adminChat: '-501',
   secret: 'local-test-webhook-secret-only-for-validation', username: 'TestKitchenBot' };
 const send = vi.fn(async () => ({ message_id: 100 }));
+const sendFeedbackTelegram = vi.fn();
 const sendOrderMessage = vi.fn(async () => ({ messageId: '<test-order-message@example.com>' }));
 const sendOrderVerification = vi.fn(async () => {});
 const admin = { id: randomUUID(), email: 'admin@example.com', role: 'admin' };
@@ -45,7 +46,7 @@ beforeAll(async () => {
   adminHeaders = { authorization: 'Bearer ' + generateAccessToken(admin) };
   app = Fastify();
   app.addHook('onRoute', createAdminRouteGuard(requireAdmin));
-  await app.register(registerAdmin, { database: db, telegramConfig: config, sendOrderMessage });
+  await app.register(registerAdmin, { database: db, telegramConfig: config, sendOrderMessage, sendFeedbackTelegram });
   registerTelegramWebhook(app, { db, config, send });
   await app.ready();
   buyerApp = Fastify();
@@ -414,6 +415,31 @@ it('reminds admins seven days after handover and only clears a reminder after ma
   });
   expect((await submit(pickup.id)).json()).toEqual({ error: 'FEEDBACK_EMAIL_ALREADY_SENT' });
   expect(sendOrderMessage).toHaveBeenCalledTimes(2);
+});
+
+it('closes a feedback reminder exactly once by Telegram or by hand', async () => {
+  const submit = (id, channel, payload = {}) => app.inject({ method: 'POST', headers: adminHeaders,
+    url: ordersPath + '/' + id + '/feedback-' + channel, payload });
+  for (const chat of [null, 301]) {
+    const { id } = await order({ status: 'completed', chat });
+    await query(`INSERT INTO belgrade_shop_order_events (order_id, order_version, actor_id, status, created_at)
+      VALUES ($1,1,$2,'completed',now()-interval '8 days')`, [id, admin.id]);
+    const telegram = () => submit(id, 'telegram', { text: ' Feedback? ', chat_id: 999 });
+    if (!chat) {
+      expect((await telegram()).statusCode).toBe(409);
+      expect((await submit(id, 'manual')).json().feedbackOtherChannel).toBe('manual');
+      expect(sendFeedbackTelegram).not.toHaveBeenCalled();
+    } else {
+      sendFeedbackTelegram.mockRejectedValueOnce(new Error('blocked'));
+      expect((await telegram()).statusCode).toBe(502);
+      expect((await telegram()).json().feedbackOtherChannel).toBe('telegram');
+      expect(sendFeedbackTelegram).toHaveBeenLastCalledWith(config.token, 301, 'Feedback?', expect.any(Object));
+    }
+    expect((await submit(id, 'email', { subject: 'Test', text: 'test' })).statusCode).toBe(409);
+    expect((await submit(id, 'manual')).statusCode).toBe(409);
+  }
+  expect(sendOrderMessage).not.toHaveBeenCalled();
+  expect((await app.inject({ url: ordersPath + '/attention', headers: adminHeaders })).json().feedback).toBe(0);
 });
 
 it('deletes the selected order and its dependents only after an authorized, current request', async () => {

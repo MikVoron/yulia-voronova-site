@@ -1,5 +1,5 @@
 const { requireAdmin } = require('../middleware');
-const { enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer, telegramConfig } = require('../belgrade-notifications');
+const { enqueue, enqueueScheduleConfirmation, enqueueScheduleOffer, telegramConfig, telegramSend } = require('../belgrade-notifications');
 const { issueCourierInvite } = require('../belgrade-courier');
 const { checkOrderProducts, validDate, scheduleIsUpcoming, scheduleDateField, scheduleTimeField, deliveryHours,
   withinDeliveryHours, deliveryPreferenceAvailable, deliveryDateRequired, deliveryDateOptions,
@@ -43,7 +43,7 @@ const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", cr
   left(fulfillment_time::text, 5) AS "fulfillmentTime",
   left(fulfillment_time_end::text, 5) AS "fulfillmentTimeEnd",
   telegram_chat_id IS NOT NULL AS "telegramLinked", telegram_username AS "telegramUsername"`;
-const feedbackEmailDue = `o.status = 'completed' AND o.feedback_email_sent_at IS NULL AND btrim(o.email) <> ''
+const feedbackEmailDue = `o.status = 'completed' AND o.feedback_email_sent_at IS NULL AND o.feedback_other_at IS NULL AND btrim(o.email) <> ''
   AND COALESCE(
     (SELECT c.handover_reported_at FROM belgrade_shop_couriers c WHERE c.order_id = o.id),
     (SELECT e.created_at FROM belgrade_shop_order_events e WHERE e.order_id = o.id AND e.status = 'completed'
@@ -193,6 +193,8 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     const result = await db.query(`SELECT ${orderColumns}, o.tracking_token AS "trackingToken", o.contact_channel AS "contactChannel",
       o.contact_handle AS "contactHandle",
       COALESCE((${feedbackEmailDue}), false) AS "feedbackEmailDue", o.feedback_email_sent_at AS "feedbackEmailSentAt",
+      o.feedback_other_at AS "feedbackOtherAt", o.feedback_other_channel AS "feedbackOtherChannel",
+      ${config.buyerEnabled ? 'TRUE' : 'FALSE'} AND o.telegram_chat_id IS NOT NULL AS "feedbackTelegramAvailable",
       (SELECT jsonb_build_object('reason', e.cancellation_reason) FROM belgrade_shop_order_events e
         WHERE o.status='cancelled' AND e.order_id=o.id AND e.status='cancelled' AND e.actor_id IS NULL
         ORDER BY e.order_version DESC LIMIT 1) AS "buyerCancellation",
@@ -307,34 +309,59 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     return result;
   });
 
-  fastify.post(path + '/:id/feedback-email', {
-    ...orderEmailOptions,
-    schema: {
-      params: objectSchema({ id: idSchema }),
-      body: objectSchema({ text: emailText, subject: { ...stringField(160), pattern: '\\S' } })
-    }
-  }, async (request, reply) => {
+  const feedbackBodies = {
+    email: objectSchema({ text: emailText, subject: { ...stringField(160), pattern: '\\S' } }),
+    telegram: objectSchema({ text: { ...emailText, maxLength: 4096 } }),
+    manual: objectSchema({})
+  };
+  for (const [channel, body] of Object.entries(feedbackBodies)) {
+    fastify.post(path + '/:id/feedback-' + channel, {
+      ...orderEmailOptions, schema: { params: objectSchema({ id: idSchema }), body }
+    }, (request, reply) => submitFeedback(request, reply, channel));
+  }
+
+  async function submitFeedback(request, reply, channel) {
     reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
     if (/[\x00-\x1f\x7f]/.test(request.body.subject)) return reply.code(400).send({ error: 'INVALID_EMAIL_SUBJECT' });
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
-      const { rows: [order] } = await client.query(`SELECT public_code, email, locale, feedback_email_sent_at,
+      const { rows: [order] } = await client.query(`SELECT public_code, email, locale, telegram_chat_id, feedback_email_sent_at, feedback_other_at,
         (${feedbackEmailDue}) AS due FROM belgrade_shop_orders o WHERE id = $1 FOR NO KEY UPDATE`, [id]);
-      if (!order || !order.due || !validOrderEmail(order.email?.trim())) {
+      if (!order || !order.due || (channel === 'email' && !validOrderEmail(order.email?.trim()))) {
         await client.query('ROLLBACK');
         if (!order) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
-        if (order.feedback_email_sent_at) return reply.code(409).send({ error: 'FEEDBACK_EMAIL_ALREADY_SENT' });
+        if (order.feedback_email_sent_at || order.feedback_other_at) return reply.code(409).send({ error: 'FEEDBACK_EMAIL_ALREADY_SENT' });
         if (!order.due) return reply.code(409).send({ error: 'FEEDBACK_EMAIL_NOT_DUE' });
         return reply.code(409).send({ error: 'INVALID_ORDER_EMAIL' });
       }
-      const { rows: [saved] } = await client.query(`UPDATE belgrade_shop_orders SET feedback_email_sent_at = clock_timestamp()
-        WHERE id = $1 RETURNING feedback_email_sent_at AS "feedbackEmailSentAt"`, [id]);
-      const result = await sendEmail(request, order, request.body.subject.trim());
-      if (!result) {
+      if (channel === 'telegram' && (!config.buyerEnabled || !order.telegram_chat_id)) {
         await client.query('ROLLBACK');
-        return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+        return reply.code(409).send({ error: 'FEEDBACK_TELEGRAM_UNAVAILABLE' });
+      }
+      const { rows: [saved] } = channel === 'email'
+        ? await client.query(`UPDATE belgrade_shop_orders SET feedback_email_sent_at = clock_timestamp()
+            WHERE id = $1 RETURNING feedback_email_sent_at AS "feedbackEmailSentAt"`, [id])
+        : await client.query(`UPDATE belgrade_shop_orders SET feedback_other_at = clock_timestamp(), feedback_other_channel = $2
+            WHERE id = $1 RETURNING feedback_other_at AS "feedbackOtherAt", feedback_other_channel AS "feedbackOtherChannel"`, [id, channel]);
+      let result;
+      if (channel === 'email') {
+        result = await sendEmail(request, order, request.body.subject.trim());
+        if (!result) {
+          await client.query('ROLLBACK');
+          return reply.code(502).send({ error: 'ORDER_EMAIL_SEND_FAILED' });
+        }
+      } else if (channel === 'telegram') {
+        const label = { ru: 'Ответить Юлии', en: 'Reply to Yulia', 'sr-Latn': 'Odgovorite Juliji' };
+        try {
+          await (options.sendFeedbackTelegram ?? telegramSend)(config.token, order.telegram_chat_id, request.body.text.trim(), {
+            inline_keyboard: [[{ text: label[order.locale] ?? label.ru, url: 'https://t.me/VoronovaKitchen_Belgrade' }]]
+          });
+        } catch {
+          await client.query('ROLLBACK');
+          return reply.code(502).send({ error: 'FEEDBACK_TELEGRAM_FAILED' });
+        }
       }
       await client.query('COMMIT');
       return { ...result, ...saved };
@@ -344,7 +371,7 @@ module.exports = async function belgradeShopAdmin(fastify, options) {
     } finally {
       client.release();
     }
-  });
+  }
 
   fastify.post(path + '/:id/courier-invite', {
     preHandler: requireAdmin,
