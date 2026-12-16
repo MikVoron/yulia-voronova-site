@@ -79,10 +79,14 @@
       "oven": "В духовке",
       "panOven": "На сковороде и в духовке",
       "pan": "На сковороде",
+      "pattyNote": "Растительные котлеты отличаются по консистенции от мясных и ведут себя по-другому при приготовлении.",
+      "pattyVideoTitle": "Как жарить на сковороде",
+      "pattyVideoExample": "На примере нутовых котлет",
+      "pattyVideoError": "Не удалось загрузить видео. Закройте окно, чтобы вернуться к инструкции.",
       "patties": [
         "Разогрейте сковороду с небольшим количеством масла.",
         "Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.",
-        "Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.",
+        "Поэтому очень аккуратно переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2\u00a0минут до полной готовности.",
         "Готовая котлета должна легко прокалываться вилкой или зубочисткой."
       ],
       "falafelOven": [
@@ -333,10 +337,14 @@
       "oven": "U rerni",
       "panOven": "U tiganju i rerni",
       "pan": "U tiganju",
+      "pattyNote": "Biljne pljeskavice imaju drugačiju teksturu od mesnih i drugačije se ponašaju tokom prženja.",
+      "pattyVideoTitle": "Kako pržiti u tiganju",
+      "pattyVideoExample": "Na primeru pljeskavica od leblebija",
+      "pattyVideoError": "Video nije moguće učitati. Zatvorite prozor da biste se vratili na uputstvo.",
       "patties": [
         "Zagrejte tiganj s malo ulja.",
         "Stavite zamrznute pljeskavice i pržite oko 2 minuta dok ne porumene.",
-        "Okrenite pljeskavice, poklopite tiganj i pržite još oko 2 minuta dok ne budu potpuno pečene.",
+        "Zato veoma pažljivo okrenite pljeskavice, poklopite tiganj i pržite još oko 2 minuta dok ne budu potpuno pečene.",
         "Viljuška ili čačkalica treba lako da prođe kroz pečenu pljeskavicu."
       ],
       "falafelOven": [
@@ -581,10 +589,14 @@
       "oven": "In the oven",
       "panOven": "In a pan and oven",
       "pan": "In a frying pan",
+      "pattyNote": "Plant-based patties have a different texture from meat patties and behave differently as they cook.",
+      "pattyVideoTitle": "How to pan-fry patties",
+      "pattyVideoExample": "Shown with chickpea patties",
+      "pattyVideoError": "The video could not be loaded. Close this window to return to the instructions.",
       "patties": [
         "Heat a frying pan with a little oil.",
         "Add the frozen patties and fry for about 2 minutes until golden.",
-        "Turn the patties over, cover the pan and cook for about 2 more minutes until cooked through.",
+        "So turn the patties over very carefully, cover the pan and cook for about 2 more minutes until cooked through.",
         "A fork or toothpick should slide easily into a cooked patty."
       ],
       "falafelOven": [
@@ -886,6 +898,36 @@
     });
   }
 
+  // One player for all four cards. Attach the media only on a user gesture.
+  const pattyDialog = root.querySelector('#patty-video');
+  if (pattyDialog?.dataset.src && typeof pattyDialog.showModal === 'function') {
+    const player = pattyDialog.querySelector('video');
+    const error = pattyDialog.querySelector('[role="status"]');
+    pattyDialog.querySelector('button').addEventListener('click', () => pattyDialog.close());
+    pattyDialog.addEventListener('close', () => {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    });
+    player.addEventListener('error', () => {
+      if (!pattyDialog.open) return;
+      player.hidden = true;
+      error.hidden = false;
+    });
+    for (const list of root.querySelectorAll('[data-cooking="patties"]')) {
+      const button = root.querySelector('#patty-video-button').content.firstElementChild.cloneNode(true);
+      button.addEventListener('click', () => {
+        error.hidden = true;
+        player.hidden = false;
+        pattyDialog.showModal();
+        player.src = pattyDialog.dataset.src;
+        // Native controls remain available if the browser blocks playback.
+        player.play().catch(() => {});
+      });
+      list.before(button);
+    }
+  }
+
   function setupProductInfo(card) {
     const photos = card.querySelector('.belgrade-product-photos');
     const actions = card.querySelector('.belgrade-actions');
@@ -920,6 +962,11 @@
     const nutrition = card.querySelector('.belgrade-nutrition');
     const cooking = card.querySelector('[data-cooking]').closest('details');
     const panels = sheet.querySelectorAll('.dish-panel');
+    if (cooking.querySelector('.patty-watch')) {
+      sheet.addEventListener('close', () => {
+        if (pattyDialog.open) pattyDialog.close();
+      });
+    }
     const unit = nutrition.querySelector('p');
     const unitButton = get('.dish-units button');
     unitButton.dataset.copy = unit.dataset.copy;
@@ -1208,7 +1255,10 @@
     card.querySelector('.belgrade-ingredients').textContent = localized?.ingredients ?? ingredients;
     card.querySelectorAll('[data-cooking]').forEach(list => {
       const steps = copy[language][list.dataset.cooking];
-      [...list.children].forEach((item, index) => { item.textContent = steps[index]; });
+      [...list.children].forEach((item, index) => {
+        const action = item.querySelector('[data-patty-action]') || item;
+        action.textContent = steps[index];
+      });
     });
     if (details) {
       if (image.getAttribute('src') !== details.photo) image.src = details.photo;

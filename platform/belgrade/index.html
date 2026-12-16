@@ -144,11 +144,11 @@
   }
   </script>
   <link rel="icon" href="kitchen-logo.webp">
-  <link rel="stylesheet" href="shop.css?v=20261214-cart3">
+  <link rel="stylesheet" href="shop.css?v=20261216-patties">
   <link rel="stylesheet" href="../jivo-chat-modal.css?v=20261030-jivo">
   <link rel="stylesheet" href="../holiday-garland.css?v=20261209">
   <link rel="stylesheet" href="../holiday-hat.css?v=20261209">
-  <script src="shop.js?v=20261214-delivery" defer></script>
+  <script src="shop.js?v=20261216-patties" defer></script>
   <script src="../jivo-chat-modal.js?v=20261205-header-chat" defer></script>
   <script src="/google-analytics.js?v=20261130-belgrade-pageview" data-production-only data-explicit-page-view defer></script>
   <script src="/metrika.js?v=20261130-pageviews" data-production-only data-pageview-only defer></script>
@@ -303,7 +303,10 @@
             <ol class="belgrade-cooking" data-cooking="patties">
               <li>Разогрейте сковороду с небольшим количеством масла.</li>
               <li>Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.</li>
-              <li>Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.</li>
+              <li><div>
+                <aside class="patty-note" data-copy="pattyNote">Растительные котлеты отличаются по консистенции от мясных и ведут себя по-другому при приготовлении.</aside>
+                <span data-patty-action>Поэтому очень аккуратно переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2&nbsp;минут до полной готовности.</span>
+              </div></li>
               <li>Готовая котлета должна легко прокалываться вилкой или зубочисткой.</li>
             </ol>
           </details>
@@ -353,7 +356,10 @@
             <ol class="belgrade-cooking" data-cooking="patties">
               <li>Разогрейте сковороду с небольшим количеством масла.</li>
               <li>Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.</li>
-              <li>Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.</li>
+              <li><div>
+                <aside class="patty-note" data-copy="pattyNote">Растительные котлеты отличаются по консистенции от мясных и ведут себя по-другому при приготовлении.</aside>
+                <span data-patty-action>Поэтому очень аккуратно переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2&nbsp;минут до полной готовности.</span>
+              </div></li>
               <li>Готовая котлета должна легко прокалываться вилкой или зубочисткой.</li>
             </ol>
           </details>
@@ -403,7 +409,10 @@
             <ol class="belgrade-cooking" data-cooking="patties">
               <li>Разогрейте сковороду с небольшим количеством масла.</li>
               <li>Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.</li>
-              <li>Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.</li>
+              <li><div>
+                <aside class="patty-note" data-copy="pattyNote">Растительные котлеты отличаются по консистенции от мясных и ведут себя по-другому при приготовлении.</aside>
+                <span data-patty-action>Поэтому очень аккуратно переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2&nbsp;минут до полной готовности.</span>
+              </div></li>
               <li>Готовая котлета должна легко прокалываться вилкой или зубочисткой.</li>
             </ol>
           </details>
@@ -453,7 +462,10 @@
             <ol class="belgrade-cooking" data-cooking="patties">
               <li>Разогрейте сковороду с небольшим количеством масла.</li>
               <li>Выложите замороженные котлеты и обжарьте их около 2 минут до золотистой корочки.</li>
-              <li>Переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2 минут до полной готовности.</li>
+              <li><div>
+                <aside class="patty-note" data-copy="pattyNote">Растительные котлеты отличаются по консистенции от мясных и ведут себя по-другому при приготовлении.</aside>
+                <span data-patty-action>Поэтому очень аккуратно переверните котлеты, накройте сковороду крышкой и продолжайте обжаривать ещё около 2&nbsp;минут до полной готовности.</span>
+              </div></li>
               <li>Готовая котлета должна легко прокалываться вилкой или зубочисткой.</li>
             </ol>
           </details>
@@ -714,6 +726,24 @@
     </div>
   </footer>
   </div>
+
+  <template id="patty-video-button">
+    <button type="button" class="patty-watch" aria-haspopup="dialog" aria-controls="patty-video">
+      <span class="patty-thumbnail" aria-hidden="true"></span>
+      <span><strong data-copy="pattyVideoTitle">Как жарить на сковороде</strong>
+        <small data-copy="pattyVideoExample">На примере нутовых котлет</small></span>
+    </button>
+  </template>
+  <!-- Set data-src to the published clip URL to enable all four cards. -->
+  <dialog id="patty-video" data-src="" aria-labelledby="patty-video-title" aria-describedby="patty-video-example">
+    <div class="patty-video-heading">
+      <div><strong id="patty-video-title" data-copy="pattyVideoTitle">Как жарить на сковороде</strong>
+        <small id="patty-video-example" data-copy="pattyVideoExample">На примере нутовых котлет</small></div>
+      <button type="button" autofocus data-accessible="closeCart" aria-label="Закрыть">×</button>
+    </div>
+    <video controls playsinline preload="none" aria-labelledby="patty-video-title"></video>
+    <p role="status" hidden data-copy="pattyVideoError">Не удалось загрузить видео. Закройте окно, чтобы вернуться к инструкции.</p>
+  </dialog>
 
   <template id="belgrade-info-template">
     <button class="card-preview" type="button">

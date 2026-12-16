@@ -1184,6 +1184,47 @@ html:has(.belgrade-info-dialog[open]) { overflow: hidden; }
   border-radius: 50%; font-size: 14px; line-height: 27px; font-weight: 700; text-align: center;
 }
 #belgrade-shop .dish-panel .belgrade-cooking-methods { margin-bottom: 18px; }
+#belgrade-shop .patty-note {
+  margin-bottom: 10px; padding: 2px 0 2px 14px; border-left: 3px solid #ce4b21;
+  color: #7b3017; font: italic 19px/1.35 Georgia, serif; text-wrap: pretty;
+}
+#belgrade-shop .dish-panel .patty-watch {
+  display: flex; align-items: center; text-align: left; gap: 12px; width: 100%;
+  margin: 1px 0 19px; padding: 8px 13px 8px 8px; border-radius: 9px;
+  background: #faf6ef; border: 1px solid #ede3d6; color: #241e18;
+  font-size: 15px; line-height: 1.35; letter-spacing: -.02em;
+}
+#belgrade-shop .patty-watch:hover { box-shadow: 0 0 0 2px #c7320877; }
+#belgrade-shop .patty-watch::after { content: "›"; margin-left: auto; color: #ab390e; font: 26px/1 Georgia, serif; }
+#belgrade-shop .patty-thumbnail {
+  display: grid; place-items: center; flex: none; width: 84px; height: 63px; border-radius: 6px;
+  background: linear-gradient(#0002,#0002), url("/images/recipes/cutlets-chickpea-mushroom-dill/cutlets-chickpea-mushroom-dill-12.webp") center 48% / cover;
+}
+#belgrade-shop .patty-thumbnail::before, #belgrade-shop .patty-thumbnail::after { content: ""; grid-area: 1 / 1; }
+#belgrade-shop .patty-thumbnail::before { background: white; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 1px 8px #0002; }
+#belgrade-shop .patty-thumbnail::after { margin-left: 3px; border: solid transparent; border-width: 6px 0 6px 10px; border-left-color: var(--shop-accent); }
+#belgrade-shop :is(.patty-watch, #patty-video) small {
+  display: block; font-size: 13px; font-weight: 500; letter-spacing: -.01em; margin-top: 3px; color: #6a5949;
+}
+#patty-video {
+  width: min(640px, 95vw); max-height: 95dvh; padding: 0; margin: auto; border: 0; border-radius: 10px;
+  color: #241e18; font: 15px/1.4 Montserrat, system-ui, sans-serif;
+}
+#patty-video::backdrop { background: #19140ecc; }
+#patty-video .patty-video-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 12px 18px; }
+#patty-video button { flex: none; width: 44px; height: 44px; font-size: 26px; border: 0; border-radius: 50%; background: #faf6ef; color: inherit; cursor: pointer; }
+#patty-video video:not([hidden]) { display: block; width: 100%; max-height: calc(95dvh - 100px); background: black; }
+#patty-video p { padding: 18px; }
+@media (max-width: 795px) {
+  #belgrade-shop .dish-panel .patty-watch { gap: 9px; padding: 7px 9px 7px 7px; font-size: 14px; margin-bottom: 16px; }
+  #belgrade-shop .patty-thumbnail { width: 73px; height: 60px; }
+  #belgrade-shop :is(.patty-watch, #patty-video) small { font-size: 12px; }
+}
+@media (max-width: 370px) {
+  #belgrade-shop .patty-watch::after { display: none; }
+  #belgrade-shop .patty-thumbnail { width: 60px; }
+  #belgrade-shop .dish-panel .patty-watch { font-size: 13px; }
+}
 #belgrade-shop .dish-footer { border-top: 1px solid var(--dish-line); padding: 14px 36px 22px; background: white; flex: none; }
 #belgrade-shop .dish-stock { font-size: 13px; color: var(--dish-muted); margin-bottom: 10px; }
 #belgrade-shop .dish-buy { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
