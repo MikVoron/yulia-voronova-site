@@ -903,6 +903,12 @@
   if (pattyDialog?.dataset.src && typeof pattyDialog.showModal === 'function') {
     const player = pattyDialog.querySelector('video');
     const error = pattyDialog.querySelector('[role="status"]');
+    const { src: mp4, webm } = pattyDialog.dataset;
+    function playVideo(source) {
+      player.src = source;
+      // Native controls remain available if the browser blocks playback.
+      player.play().catch(() => {});
+    }
     pattyDialog.querySelector('button').addEventListener('click', () => pattyDialog.close());
     pattyDialog.addEventListener('close', () => {
       player.pause();
@@ -911,6 +917,10 @@
     });
     player.addEventListener('error', () => {
       if (!pattyDialog.open) return;
+      if (webm && player.getAttribute('src') === mp4) {
+        playVideo(webm);
+        return;
+      }
       player.hidden = true;
       error.hidden = false;
     });
@@ -920,9 +930,8 @@
         error.hidden = true;
         player.hidden = false;
         pattyDialog.showModal();
-        player.src = pattyDialog.dataset.src;
-        // Native controls remain available if the browser blocks playback.
-        player.play().catch(() => {});
+        const supportsMP4 = player.canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"');
+        playVideo(supportsMP4 || !webm ? mp4 : webm);
       });
       list.before(button);
     }
