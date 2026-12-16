@@ -748,6 +748,57 @@ it('returns street suggestions for a single letter in the chosen district', asyn
   expect(await suggestAddresses(db, importId, { field: 'street', area: 'Vračar', query: '' })).toEqual([]);
 });
 
+it('corrects only the third zone repeat rate for the December offer and leaves standard fees intact', async () => {
+  const sql = readFileSync(new URL('../ops/belgrade-free-delivery-dec2026.sql', import.meta.url), 'utf8')
+    .replace('now()', "TIMESTAMPTZ '2026-12-16 12:00:00+01'")
+    .replace('BEGIN;', '').replace('COMMIT;', '');
+  await query('BEGIN');
+  try {
+    await query("UPDATE belgrade_delivery_zones SET state='active'");
+    await query('UPDATE belgrade_delivery_promotion SET enabled=true');
+    await pg.exec(sql);
+    await pg.exec(sql);
+    const { rows: [promotion] } = await query('SELECT rates, version FROM belgrade_delivery_promotion');
+    expect(promotion.version).toBe(2);
+    expect(Object.values(promotion.rates)).toEqual(Array(3).fill({ first: 0, repeat: 0 }));
+    const { rows } = await query('SELECT fee_rsd FROM belgrade_delivery_zones ORDER BY display_order');
+    expect(rows.map(row => row.fee_rsd)).toEqual([300, 450, 600]);
+  } finally {
+    await query('ROLLBACK');
+  }
+});
+
+it('advertises all orders only for a citywide promotion and observes Belgrade midnight and extensions', async () => {
+  let now = new Date('2026-12-31T22:59:59Z');
+  const shop = Fastify();
+  await shop.register(registerShop, { database: db, enabled: true, telegramConfig: config,
+    zonedDelivery: true, addressImportId: 'a'.repeat(64), now: () => now });
+  const catalog = async () => {
+    const response = await shop.inject({ url: '/shop/belgrade/catalog' });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+  await query('BEGIN');
+  try {
+    await query("UPDATE belgrade_delivery_zones SET state='active'");
+    await query(`UPDATE belgrade_delivery_promotion SET enabled=true, starts_on='2026-12-01', ends_on='2026-12-31',
+      rates=(SELECT jsonb_object_agg(id, jsonb_build_object('first',0,'repeat',300)) FROM belgrade_delivery_zones)`);
+    expect(await catalog()).toMatchObject({ freeDeliveryPromotionThrough: '2026-12-31', freeDeliveryAllOrders: false });
+    await query(`UPDATE belgrade_delivery_promotion SET rates=(
+      SELECT jsonb_object_agg(id, jsonb_build_object('first',0,'repeat',0)) FROM belgrade_delivery_zones)`);
+    expect(await catalog()).toMatchObject({ freeDeliveryPromotionThrough: '2026-12-31', freeDeliveryAllOrders: true });
+    now = new Date('2026-12-31T23:00:00Z');
+    const expired = await catalog();
+    expect(expired).not.toHaveProperty('freeDeliveryPromotionThrough');
+    expect(expired).not.toHaveProperty('freeDeliveryAllOrders');
+    await query("UPDATE belgrade_delivery_promotion SET ends_on='2027-01-15'");
+    expect(await catalog()).toMatchObject({ freeDeliveryPromotionThrough: '2027-01-15', freeDeliveryAllOrders: true });
+  } finally {
+    await query('ROLLBACK');
+    await shop.close();
+  }
+});
+
 it('quotes zero for a known free zone without requiring first or repeat order history', async () => {
   const date = '2026-12-05';
   const promotion = { id: randomUUID(), enabled: true, startsOn: '2026-11-29', endsOn: '2026-12-31',

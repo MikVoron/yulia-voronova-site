@@ -792,7 +792,10 @@ async function telegramRequest(token, method, body) {
 }
 
 async function telegramGift(token, chatId, caption, replyMarkup, animation) {
+  const emphasis = 'В знак благодарности буду рада сделать для вас скидку';
+  const offset = caption.indexOf(emphasis);
   await telegramRequest(token, 'sendAnimation', {
+    ...(offset >= 0 && { caption_entities: [{ type: 'bold', offset, length: emphasis.length }] }),
     chat_id: chatId, animation, caption, reply_markup: replyMarkup
   });
 }

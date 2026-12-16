@@ -26,7 +26,15 @@
     modal.querySelector('h2 span').textContent = '−' + value(gift);
     if (gift.kind === 'rsd') modal.querySelector('h2 span').className = 'fixed';
     if (gift.remaining > 1) modal.querySelector('h2').lastChild.textContent = 'на любимые блюда';
-    modal.querySelector('p').textContent = gift.message;
+    const emphasis = 'В знак благодарности буду рада сделать для вас скидку';
+    const note = modal.querySelector('p');
+    const start = gift.message.indexOf(emphasis);
+    if (start < 0) note.textContent = gift.message;
+    else {
+      const bold = document.createElement('strong');
+      bold.textContent = emphasis;
+      note.append(gift.message.slice(0, start), bold, gift.message.slice(start + emphasis.length));
+    }
     modal.querySelector('code').textContent = code;
     const until = new Intl.DateTimeFormat('ru', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(gift.expires));
     modal.querySelector('small').textContent = 'До ' + until + ' · ' + (gift.remaining === 1 ? 'На один заказ' : 'Осталось применений: ' + gift.remaining);

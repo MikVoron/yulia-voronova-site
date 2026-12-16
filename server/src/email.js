@@ -803,7 +803,7 @@ function sendBelgradeDiscount(to, { value, terms, url, code, message }) {
     + '<div style="font-size:18px"><b>Умная <span style="color:#bc370f">тарелка</span></b> · ' + name + '</div>'
     + '<div style="font:bold 54px Georgia;color:#bc370f;margin-top:22px">' + escHtml(value) + '</div>'
     + '<strong style="font:bold 24px Georgia">на любимые блюда</strong>'
-    + '<p>' + escHtml(message).replace(/\r?\n/g, '<br>') + '</p>'
+    + '<p>' + escHtml(message).replace('В знак благодарности буду рада сделать для вас скидку', '<strong>$&</strong>').replace(/\r?\n/g, '<br>') + '</p>'
     + '<img src="' + PLATFORM_URL + '/belgrade/yulia-writing.gif" width="245" style="max-width:100%" alt="С теплом, Ваша Юля 💚">'
     + '<p style="font-size:14px;color:#725f54">' + escHtml(terms) + '</p></div>'
     + '<div style="border-top:2px dashed #e8d6c7;padding:20px">Персональный код<br><b>' + escHtml(code) + '</b><br><br>'

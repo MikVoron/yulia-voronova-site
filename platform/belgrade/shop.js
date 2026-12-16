@@ -149,6 +149,9 @@
       "cartEmpty": "Пока здесь ничего нет",
       "promotionFirst": "Первая доставка — бесплатно",
       "promotionAllOrders": "Бесплатная доставка до {date} включительно",
+      "allOrdersText": "Акция действует на все заказы.",
+      "addressPrompt": "Укажите район, улицу и дом.",
+      "addressReview": "Проверим адрес и свяжемся с вами до подтверждения заказа.",
       "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
       "promotionRepeat": "Повторная доставка — {price}",
       "promotionAddressReview": "Проверим, действует ли бесплатная доставка по вашему адресу. Если доставка платная, согласуем сумму до подтверждения заказа.",
@@ -224,7 +227,7 @@
       "pickupText": "Бесплатно. Белград, Сараевская улица, 36. Время выдачи сообщим после подтверждения заказа.",
       "fulfillment": "Доставка и самовывоз",
       "frozenCaption": "Так выглядит замороженная порция в вакуумной упаковке.",
-      "frozenName": "Котлеты из красной чечевицы",
+      "frozenName": "Котлеты из нута и батата",
       "checkFee": "Как узнать стоимость доставки?",
       "feeHelp": "В корзине выберите доставку и укажите адрес. Если стоимость не появится сразу, мы проверим адрес и согласуем сумму с вами до подтверждения заказа.",
       "mapLink": "На карте",
@@ -407,6 +410,9 @@
       "cartEmpty": "Ovde još nema ničega",
       "promotionFirst": "Prva dostava je besplatna",
       "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
+      "allOrdersText": "Akcija važi za sve porudžbine.",
+      "addressPrompt": "Unesite deo grada, ulicu i kućni broj.",
+      "addressReview": "Proverićemo adresu i javiti vam se pre potvrde porudžbine.",
       "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
       "promotionRepeat": "Ponovna dostava — {price}",
       "promotionAddressReview": "Proverićemo da li je dostava na vašu adresu besplatna. Ako se naplaćuje, dogovorićemo cenu pre potvrde porudžbine.",
@@ -482,7 +488,7 @@
       "pickupText": "Besplatno. Beograd, Sarajevska 36. Vreme preuzimanja javićemo nakon potvrde porudžbine.",
       "fulfillment": "Dostava i preuzimanje",
       "frozenCaption": "Ovako izgleda zamrznuta porcija u vakuumskom pakovanju.",
-      "frozenName": "Pljeskavice od crvenog sočiva",
+      "frozenName": "Pljeskavice od leblebija i batata",
       "checkFee": "Kako da proverim cenu dostave?",
       "feeHelp": "U korpi izaberite dostavu i unesite adresu. Ako se cena ne prikaže odmah, proverićemo adresu i dogovoriti cenu sa vama pre potvrde porudžbine.",
       "mapLink": "Na mapi",
@@ -659,6 +665,9 @@
       "cartEmpty": "There’s nothing here yet",
       "promotionFirst": "First delivery is free",
       "promotionAllOrders": "Free delivery through {date}",
+      "allOrdersText": "This offer applies to all orders.",
+      "addressPrompt": "Enter the district, street and house number.",
+      "addressReview": "We’ll check the address and contact you before confirming your order.",
       "promotionBanner": "Free delivery in eligible zones through {date}",
       "promotionRepeat": "Repeat delivery — {price}",
       "promotionAddressReview": "We’ll check whether delivery to your address is free. If there’s a fee, we’ll agree it with you before confirming your order.",
@@ -740,7 +749,7 @@
       "pickupText": "Free pickup at Sarajevska 36, Belgrade. We’ll share the pickup time after confirming your order.",
       "fulfillment": "Delivery and pickup",
       "frozenCaption": "This is what a frozen, vacuum-packed portion looks like.",
-      "frozenName": "Red lentil patties",
+      "frozenName": "Chickpea and sweet potato patties",
       "checkFee": "How do I check the delivery fee?",
       "feeHelp": "Select delivery in your cart and enter your address. If the fee isn’t shown right away, we’ll check your address and agree on the fee with you before confirming the order.",
       "mapLink": "View map",
@@ -1289,6 +1298,7 @@
     let goodsDiscount = null;
     let zonedDelivery = false;
     let freeDeliveryPromotionThrough = null;
+    let freeDeliveryAllOrders = false;
     let addressSuggestions = false;
     let quote = null;
     let quoteInput = '';
@@ -1376,6 +1386,8 @@
     const retryQuote = footer.querySelector('.belgrade-quote-retry');
     const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
     const deliveryPromotion = root.querySelector('[data-delivery-promo]');
+    const feeHelp = root.querySelector('[data-delivery-fee-help]');
+    const deliveryHint = checkout.querySelector('[data-copy="deliveryHint"]');
     const checkoutDelivery = footer.querySelector('.belgrade-checkout-delivery');
     const destination = checkout.querySelector('.belgrade-checkout-destination');
     const back = dialog.querySelector('.belgrade-checkout-back');
@@ -1830,8 +1842,9 @@
       const eligible = fulfillmentOptions.filter(radio => !radio.disabled);
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
       summaryNote.hidden = step !== 1 || !orderingOpen || !eligible.some(radio => radio.value === 'delivery');
+      const promoTemplate = freeDeliveryAllOrders ? text.promotionAllOrders : text.promotionBanner;
       const promoBanner = freeDeliveryPromotionThrough
-        ? text.promotionBanner.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+        ? promoTemplate.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
       summaryNote.textContent = promoBanner || (!zonedDelivery && subtotal >= freeDeliveryAt
         ? text.cartFreeDelivery : text.deliveryZoneText);
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
@@ -1878,17 +1891,23 @@
         deliveryPromotion.hidden = !freeDeliveryPromotionThrough;
         deliveryPromotion.textContent = promoBanner;
       }
+      feeHelp.hidden = freeDeliveryAllOrders;
+      deliveryHint.textContent = freeDeliveryAllOrders ? promoBanner : text.deliveryHint;
       if (zonedDelivery) {
-        deliveryInfo.textContent = freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
+        deliveryInfo.textContent = freeDeliveryAllOrders ? text.allOrdersText
+          : freeDeliveryPromotionThrough ? text.deliveryPromotionText : text.deliveryZoneText;
+        const prompt = freeDeliveryAllOrders ? text.addressPrompt : text.quotePrompt;
         const quoteMessages = {
-          loading: text.quoteLoading, incomplete: text.quotePrompt, error: text.quoteError,
-          manual: !reviewPromotion ? text.quoteManual : mobile ? text.mobileAddressReview : text.promotionAddressReview,
+          loading: freeDeliveryAllOrders ? text.checkoutFeeAddressReview : text.quoteLoading,
+          incomplete: prompt, error: text.quoteError,
+          manual: freeDeliveryAllOrders ? text.addressReview
+            : !reviewPromotion ? text.quoteManual : mobile ? text.mobileAddressReview : text.promotionAddressReview,
           unavailable: text.quoteUnavailable
         };
         fee = deliverySelected ? quote?.deliveryFeeRsd ?? null : 0;
         deliveryText = !deliverySelected ? text.pickupText : quote?.kind === 'quoted'
           ? text.checkoutDeliveryFee + ' · ' + formatPrice(quote.deliveryFeeRsd)
-          : quoteMessages[quote?.kind] ?? text.quotePrompt;
+          : quoteMessages[quote?.kind] ?? prompt;
       } else deliveryInfo.textContent = loadingCatalogue || catalogUnavailable ? text.deliveryZoneText : text.deliveryText;
       let promotionCopy = '';
       if (useQuote && quote?.kind === 'quoted') {
@@ -2007,7 +2026,16 @@
         catalogUnavailable = false;
         orderingOpen = result.orderingOpen === true;
         zonedDelivery = result.zonedDelivery === true && Boolean(zonedAddress && retryQuote);
-        freeDeliveryPromotionThrough = zonedDelivery && orderingOpen ? result.freeDeliveryPromotionThrough ?? null : null;
+        const through = zonedDelivery && orderingOpen ? result.freeDeliveryPromotionThrough ?? null : null;
+        const allOrders = Boolean(through) && result.freeDeliveryAllOrders === true;
+        if (through !== freeDeliveryPromotionThrough || allOrders !== freeDeliveryAllOrders) {
+          if (quote?.key && step === 3 && !submitting && !errorLabel && (!through || !allOrders)) {
+            errorLabel = 'quoteChanged';
+          }
+          quoteInput = '';
+        }
+        freeDeliveryPromotionThrough = through;
+        freeDeliveryAllOrders = allOrders;
         addressSuggestions = zonedDelivery && result.addressSuggestions === true;
         const channels = Array.isArray(result.contactChannels) ? result.contactChannels : [];
         for (const option of [...contactChannel.options].slice(1)) {
@@ -2043,6 +2071,7 @@
         orderingOpen = false;
         goodsDiscount = null;
         freeDeliveryPromotionThrough = null;
+        freeDeliveryAllOrders = false;
         for (const product of catalogue.values()) product.orderable = false;
       }
       loadingCatalogue = false;

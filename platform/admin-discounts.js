@@ -9,7 +9,7 @@ window.setupAdminDiscounts = function (section, api) {
     let page = 0, revision = 0, source, edited;
     function message() {
         if (!edited) fields.message.value = (fields.name.value.trim() ? fields.name.value.trim() + ', спасибо' : 'Спасибо') +
-            ', что выбираете мою кухню! Мне очень приятно готовить для вас. Дарю вам скидку на любимые блюда.';
+            ', что выбираете мою кухню! Мне очень приятно готовить для вас. В знак благодарности буду рада сделать для вас скидку на любимые блюда.';
     }
     fields.message.oninput = () => { edited = true; };
     fields.name.oninput = message;

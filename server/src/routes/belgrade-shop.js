@@ -186,17 +186,21 @@ async function belgradeShopRoutes(fastify, options) {
     const orderingOpen = status?.ordering_open === true;
     const promotion = orderingOpen && zonedDelivery && addressImportId ? await readPromotion(db) : null;
     const rates = activePromotionRates(promotion, belgradeDate.format(options.now?.() ?? new Date()));
-    let freeDeliveryPromotionThrough;
+    let deliveryPromotion;
     if (rates) {
       const { settings, zones } = await readConfig(db);
-      if (settings?.enabled && zones.some(({ id, state }) =>
-        state === 'active' && (rates[id]?.first === 0 || rates[id]?.repeat === 0))) {
-        freeDeliveryPromotionThrough = promotion.endsOn;
+      const active = zones.filter(zone => zone.state === 'active');
+      if (settings?.enabled && active.some(({ id }) => rates[id]?.first === 0 || rates[id]?.repeat === 0)) {
+        deliveryPromotion = {
+          freeDeliveryPromotionThrough: promotion.endsOn,
+          freeDeliveryAllOrders: active.every(({ id, feeRsd }) =>
+            feeRsd === 0 || (rates[id]?.first === 0 && rates[id]?.repeat === 0))
+        };
       }
     }
     return { orderingOpen, freeDeliveryAtRsd, goodsDiscount: { minPacks: 4, percent: 5 }, products: rows,
       contactChannels,
-      ...(freeDeliveryPromotionThrough && { freeDeliveryPromotionThrough }),
+      ...deliveryPromotion,
       ...(zonedDelivery && { zonedDelivery: true, addressSuggestions: Boolean(addressImportId) }) };
   });
 
