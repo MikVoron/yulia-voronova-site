@@ -62,7 +62,7 @@ window.setupAdminDiscounts = function (section, api) {
         meta.textContent = 'По ' + gift.expires.split('-').reverse().join('.') + ' · Применений ' + gift.uses + ' из ' + gift.maxUses;
         code.textContent = gift.code;
         details.querySelector('p').textContent = gift.email + ' · ' + gift.phone + ' · ' + gift.message;
-        const link = new URL('/belgrade/#gift=' + gift.code, location.origin).href;
+        const link = new URL('/belgrade/gift.html#gift=' + gift.code, location.origin).href;
         function button(label, run) {
             const b = document.createElement('button');
             b.className = 'adm-btn';
