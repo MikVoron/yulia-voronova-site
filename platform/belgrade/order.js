@@ -469,7 +469,8 @@
     select('.save').hidden = !discount;
     if (discount) {
       select('[data-discount]').textContent = '−' + money(discount);
-      if (discount === Math.round((subtotal + discount + personal) / 20)) select('.save span').textContent = text.discount + ' 5%';
+      if (data.promoLabel) select('.save span').textContent = data.promoLabel;
+      else if (discount === Math.round((subtotal + discount + personal) / 20)) select('.save span').textContent = text.discount + ' 5%';
     }
     select('[data-fee-label]').textContent = data.fulfillment === 'pickup' ? text.pickup : text.delivery;
     select('[data-fee]').textContent = fee === 0 ? text.free : money(fee);

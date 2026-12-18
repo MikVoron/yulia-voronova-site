@@ -37,7 +37,7 @@ const orderColumns = `id::text AS "orderNumber", public_code AS "publicCode", cr
   delivery_dispatched_at AS "deliveryDispatchedAt",
   delivery_fee_rsd AS "deliveryFeeRsd", fulfillment_date::text AS "fulfillmentDate",
   delivery_zone_name AS "deliveryZoneName", delivery_fee_source AS "deliveryFeeSource",
-  goods_discount_rsd AS "goodsDiscountRsd", personal_discount_rsd AS "personalDiscountRsd", standard_delivery_fee_rsd AS "standardDeliveryFeeRsd",
+  promo_label AS "promoLabel", goods_discount_rsd AS "goodsDiscountRsd", personal_discount_rsd AS "personalDiscountRsd", standard_delivery_fee_rsd AS "standardDeliveryFeeRsd",
   delivery_rate_reason AS "deliveryRateReason", delivery_visit AS "deliveryVisit",
   delivery_address_key IS NOT NULL AS "hasAddressHistory",
   delivery_offer_rsd AS "deliveryOfferRsd", delivery_agreed_at AS "deliveryAgreedAt",

@@ -1398,6 +1398,8 @@
     const cartTitle = dialog.querySelector('#belgrade-cart-title');
     const receiptNumber = confirmation.querySelector('.belgrade-receipt-number');
     const receiptAmount = confirmation.querySelector('.belgrade-receipt-amount');
+    const receiptPromo = document.createElement('p');
+    receiptAmount.before(receiptPromo);
     const telegramLink = dialog.querySelector('.belgrade-telegram-connect');
     const telegramLabel = telegramLink.querySelector('.belgrade-telegram-label');
     const telegramMobileLabel = telegramLink.querySelector('.belgrade-telegram-label-mobile');
@@ -1793,10 +1795,10 @@
       stepPanels[0].querySelector('h3').hidden = units === 0;
       footer.hidden = units === 0;
       subtotalValue.textContent = formatPrice(subtotal);
-      const discount = goodsDiscount && units >= goodsDiscount.minPacks
+      const discount = !gift?.promo && goodsDiscount && units >= goodsDiscount.minPacks
         ? Math.round(subtotal * goodsDiscount.percent / 100) : 0;
       const discountLabel = goodsDiscount ? text.goodsDiscount.replace('{percent}', goodsDiscount.percent) : '';
-      discountHint.hidden = !goodsDiscount || !orderingOpen;
+      discountHint.hidden = !!gift?.promo || !goodsDiscount || !orderingOpen;
       mixDiscount.hidden = discountHint.hidden;
       cartOffer.hidden = discountHint.hidden;
       if (!discountHint.hidden) {
@@ -1881,7 +1883,8 @@
       zonedAddress.disabled = !useQuote;
       const { area, street, house, apartment } = useQuote ? addressData() : {};
       scheduleQuote(step > 1 && useQuote && orderingOpen && subtotal && area && street && house
-        ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units } : null);
+        ? { area, street, house, apartment: quoteApartment, subtotalRsd: subtotal, packs: units,
+            ...(gift?.promo && { promo: gift.promo }) } : null);
       const mobile = mobileCheckout.matches;
       const manualQuote = useQuote && quote?.kind === 'manual';
       const reviewPromotion = manualQuote && (freeDeliveryPromotionThrough || quote.reason === 'promotion_address_review');
@@ -2002,6 +2005,8 @@
       telegramMobileLabel.textContent = text.checkoutFollowTelegram;
       if (successfulOrder) {
         receiptNumber.textContent = text.checkoutOrderNumber.replace('{number}', successfulOrder.orderNumber);
+        receiptPromo.hidden = !successfulOrder.promoLabel;
+        receiptPromo.textContent = successfulOrder.promoLabel ? successfulOrder.promoLabel + ' · −' + formatPrice(successfulOrder.goodsDiscountRsd) : '';
         receiptAmount.textContent = successfulOrder.totalRsd === null
           ? (zonedDelivery ? text.quoteManualReceipt : text.cartDeliveryPending)
           : text.cartTotal + ' · ' + formatPrice(successfulOrder.totalRsd);
@@ -2178,6 +2183,7 @@
         locale: document.documentElement.lang,
         items: [...quantities].map(([id, quantity]) => ({ id, quantity })),
         expectedSubtotalRsd: render(),
+        ...(gift?.promo && { promo: gift.promo }),
         ...(gift?.payload && { gift: gift.payload }),
         name: fields.get('name'),
         email: fields.get('email'),

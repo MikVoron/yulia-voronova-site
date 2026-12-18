@@ -57,8 +57,8 @@
     const box = document.createElement('div');
     box.className = 'gift-check';
     box.innerHTML = `<div role="status"></div><button type="button" data-clear hidden></button>
-      <button type="button" data-retry hidden></button><details><summary></summary>
-      <div><input maxlength="32" autocomplete="off" spellcheck="false" autocapitalize="characters">
+      <button type="button" data-retry hidden></button><small data-hint></small><details><summary></summary>
+      <div><input maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="off">
       <button type="button" data-apply></button></div></details>`;
     const input = box.querySelector('input');
     const status = box.querySelector('[role=status]');
@@ -78,7 +78,7 @@
     const url = new URL('discount-preview', new URL(endpoint, location.href));
     const key = 'kitchen-gift-v1';
     const copy = () => strings[document.documentElement.lang] || strings.ru;
-    let gift, code, timer, lastAttempt, checked, skipped, generation = 0, message = 0, saving = 0;
+    let subtotalRsd, gift, code, timer, lastAttempt, checked, skipped, generation = 0, message = 0, saving = 0;
     const contacts = () => ({ email: checkout.elements.email.value.trim().toLowerCase(), phone: checkout.elements.phone.value.replace(/[\s().+-]/g,'') });
     const identity = () => JSON.stringify(contacts());
     function remember(value) {
@@ -105,14 +105,14 @@
         if (!response.ok) throw Error();
         const result = await response.json();
         if (seq !== generation) return;
-        gift = result.gift;
+        gift = result.promo ? { ...result.promo, phrase: request.phrase, subtotal: request.subtotalRsd } : result.gift;
         code = gift && request.code;
-        checked = request.code ? null : JSON.stringify(request);
-        message = !gift && request.code ? 5 : 0;
+        checked = request.code || request.phrase ? null : JSON.stringify(request);
+        message = !gift && (request.code || request.phrase) ? 5 : 0;
         remember(code);
         if (gift) {
           details.open = false;
-          if (showCard) showGift(gift, code);
+          if (showCard && !gift.phrase) showGift(gift, code);
         }
       } catch {
         if (seq !== generation) return;
@@ -122,8 +122,9 @@
     }
     const manual = () => {
       const entered = input.value.replace(/[\s-]/g,'').toUpperCase();
-      if (!/^[A-F0-9]{20}$/.test(entered)) { message = 5; render(); return; }
-      void lookup({ code: entered });
+      const phrase = input.value.trim();
+      if (!phrase) { message = 5; render(); return; }
+      void lookup(/^[A-F0-9]{20}$/.test(entered) ? { code: entered } : { phrase, subtotalRsd });
     };
     apply.onclick = manual;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); manual(); } });
@@ -131,7 +132,7 @@
     retry.onclick = () => { if (lastAttempt) void lookup(lastAttempt.request, lastAttempt.showCard); };
     function detect() {
       if (!checkout.elements.contactConsent.checked) return;
-      if (code || (lastAttempt?.request.code && message) || skipped === identity() || checked === identity()) return;
+      if (gift?.phrase || lastAttempt?.request.phrase || code || (lastAttempt?.request.code && message) || skipped === identity() || checked === identity()) return;
       const pair = contacts();
       if (message === 4 && JSON.stringify(lastAttempt?.request) === identity()) return;
       generation++;
@@ -146,7 +147,7 @@
     for (const field of [checkout.elements.email, checkout.elements.phone]) {
       field.addEventListener('input', () => {
         if (message === 6 && code) message = 0;
-        if (code) { render(); return; }
+        if (code || gift?.phrase) { render(); return; }
         if (skipped && skipped !== identity()) skipped = null;
         if (!checkout.elements.contactConsent.checked) return;
         detect();
@@ -154,7 +155,7 @@
       });
     }
     checkout.elements.contactConsent.addEventListener('change', () => {
-      if (!checkout.elements.contactConsent.checked && !code && !lastAttempt?.request.code) reset();
+      if (!checkout.elements.contactConsent.checked && !code && !lastAttempt?.request.code && !lastAttempt?.request.phrase) reset();
     });
     return {
       start() {
@@ -163,16 +164,33 @@
         if (token || cached) void lookup({ code: token || cached }, !!token);
       },
       update({ step, units, subtotal, discount, formatPrice, submitting }) {
+        subtotalRsd = subtotal;
+        if (gift?.phrase && subtotal && subtotal !== gift.subtotal && !message && !submitting) {
+          queueMicrotask(() => {
+            if (gift?.phrase && subtotalRsd && subtotalRsd !== gift.subtotal && !message) {
+              void lookup({ phrase: gift.phrase, subtotalRsd });
+            }
+          });
+        }
         if (step === 3 && !submitting && !message) detect();
         const t = copy();
         const panel = stepPanels[step === 3 ? 2 : 0];
         if (box.parentElement !== panel) panel.append(box);
         box.hidden = !units;
-        const label = gift ? t[0] + ' ' + value(gift) : '';
-        saving = gift ? Math.min(subtotal - discount, gift.kind === 'rsd' ? gift.amount : Math.round(subtotal * gift.amount / 100)) : 0;
+        const label = gift?.phrase ? gift.label : gift ? t[0] + ' ' + value(gift) : '';
+        if (gift?.phrase) {
+          saving = gift.subtotal === subtotal ? gift.saving : Math.round(subtotal * gift.percent / 100);
+        } else {
+          saving = gift ? Math.min(subtotal - discount, gift.kind === 'rsd' ? gift.amount : Math.round(subtotal * gift.amount / 100)) : 0;
+        }
         row.hidden = !saving;
         row.firstChild.textContent = label;
         row.lastChild.textContent = '−' + formatPrice(saving);
+        const hint = box.querySelector('[data-hint]');
+        hint.hidden = !!gift;
+        hint.textContent = ({ en: 'Enter your promo phrase here, including phrases from Threads.',
+          'sr-Latn': 'Ovde unesite promo frazu, uključujući onu sa Threads-a.' })[document.documentElement.lang]
+          || 'Фразу из Threads введите здесь, в поле «Ввести код».';
         summary.textContent = t[1];
         input.setAttribute('aria-label', t[1]);
         apply.textContent = t[2];
@@ -188,9 +206,18 @@
         banner.textContent = message ? t[message] : '✓ ' + label;
         return { saving, label };
       },
-      get blocked() { return [4,5,6,8].includes(message); },
-      get payload() { return gift ? { id: gift.id, ...(code && { code }), expectedRsd: saving } : null; },
-      failed() { message = 6; remember(null); status.scrollIntoView({block:'center'}); },
+      get promo() { return gift?.phrase ? { phrase: gift.phrase, percent: gift.percent, expectedRsd: saving } : null; },
+      get blocked() { return (gift?.phrase && gift.subtotal !== subtotalRsd) || [4,5,6,8].includes(message); },
+      get payload() { return gift && !gift.phrase ? { id: gift.id, ...(code && { code }), expectedRsd: saving } : null; },
+      failed() {
+        if (gift?.phrase) {
+          reset();
+          details.open = true;
+          message = 5;
+        } else message = 6;
+        remember(null);
+        status.scrollIntoView({block:'center'});
+      },
       reset
     };
   };

@@ -2,9 +2,9 @@ window.setupAdminDiscounts = function (section, api) {
     const base = '/admin/shop/belgrade/discounts';
     const panel = section.querySelector('#kitchen-discounts');
     const find = selector => panel.querySelector(selector);
-    const form = find('form');
+    const form = find('[data-personal]');
     const fields = form.elements;
-    const status = find('[role=status]');
+    const status = find(':scope > [role=status]');
     const list = find('[data-list]');
     let page = 0, revision = 0, source, edited;
     function message() {
@@ -112,12 +112,49 @@ window.setupAdminDiscounts = function (section, api) {
         return article;
     }
 
+    const promoForm = find('[data-phrase]');
+    const feedback = promoForm.querySelector('[role=status]');
+    promoForm.onreset = () => { feedback.textContent = ''; promoForm.elements.phrase.readOnly = false; };
+    promoForm.onsubmit = async event => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(promoForm));
+        data.percent = Number(data.percent);
+        data.enabled = data.enabled === 'true';
+        const button = promoForm.querySelector('button');
+        button.disabled = true;
+        try {
+            await api(base + '/phrases', { method: 'POST', body: data });
+            promoForm.reset();
+            feedback.textContent = 'Фраза сохранена.';
+            await load();
+        } catch {
+            feedback.textContent = 'Не удалось сохранить. Проверьте фразу, название и процент.';
+        } finally { button.disabled = false; }
+    };
+    function phraseCard(data) {
+        const article = document.createElement('article');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'adm-btn';
+        button.textContent = 'Изменить';
+        button.onclick = () => {
+            promoForm.reset();
+            for (const key of ['phrase','label','percent','enabled']) promoForm.elements[key].value = String(data[key]);
+            promoForm.elements.phrase.readOnly = true;
+            promoForm.elements.label.focus();
+        };
+        article.append('«' + data.phrase + '» · ' + data.label + ' −' + data.percent + '% · ' +
+            (data.enabled ? 'Включена' : 'Отключена'), button);
+        return article;
+    }
+
     async function load(notice = '') {
         const version = ++revision;
         status.textContent = notice || 'Загрузка…';
         try {
             const data = await api(base + '?page=' + page);
             if (version !== revision) return;
+            find('[data-phrases]').replaceChildren(...(data.phrases || []).map(phraseCard));
             list.replaceChildren(...data.discounts.map(card));
             find('[data-next]').hidden = !data.more;
             find('[data-prev]').hidden = !page;

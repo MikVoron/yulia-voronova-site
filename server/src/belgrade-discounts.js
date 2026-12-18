@@ -19,14 +19,31 @@ const base = '/admin/shop/belgrade/discounts';
 const shop = (process.env.PLATFORM_URL || 'https://plate.voronova.online').replace(/\/$/, '') + '/belgrade/';
 const admin = { preHandler: requireAdmin, bodyLimit: 8192, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
+const phrase = { type: 'string', minLength: 1, maxLength: 160 };
+const percent = { type: 'integer', minimum: 1, maximum: 100 };
+const subtotalRsd = { type: 'integer', minimum: 1, maximum: 198000000 };
+const orderPromo = object({ phrase, percent, expectedRsd: { ...subtotalRsd, minimum: 0 } });
+const phraseKey = text => text.trim().replace(/!$/, '').trim().replace(/\s+/g, ' ').replace(/\s+,\s*/g, ', ').toLowerCase();
+
+async function pricePromo(db, text, subtotal, lock = false) {
+  const { rows: [promo] } = await db.query('SELECT label, percent FROM belgrade_promo_phrases WHERE enabled AND phrase_key=$1'
+    + (lock ? ' FOR SHARE' : ''), [phraseKey(text)]);
+  if (!promo) return null;
+  return { label: promo.label + ' −' + promo.percent + '%', percent: promo.percent,
+    saving: Math.round(subtotal * promo.percent / 100) };
+}
+
 function registerGiftPreview(app, db, enabled) {
   app.post('/shop/belgrade/discount-preview', {
     bodyLimit: 1024, config: { rateLimit: { max: 24, timeWindow: '1 minute' } },
-    schema: { body: object({ ...contacts, code }, []) }
+    schema: { body: object({ ...contacts, code, phrase, subtotalRsd }, []) }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     if (!enabled) return reply.code(404).send();
     const { email, phone, code } = request.body;
+    if (request.body.phrase) {
+      return { promo: request.body.subtotalRsd ? await pricePromo(db, request.body.phrase, request.body.subtotalRsd) : null };
+    }
     if (code) {
       const { rows: [gift] } = await db.query(`SELECT id, kind, amount, message, expires::text, max_uses-uses AS remaining
         FROM belgrade_personal_discounts WHERE code=$1 AND ${active}`, [code]);
@@ -55,6 +72,20 @@ async function redeemGift(client, order, gross, bulk) {
 }
 
 function registerGiftAdmin(app, db, config, options) {
+  app.post(base + '/phrases', { ...admin, schema: { body: object({
+    phrase, percent, label: { type: 'string', minLength: 1, maxLength: 60 }, enabled: { type: 'boolean' }
+  }) } }, async (request, reply) => {
+    const { phrase, label, percent, enabled } = request.body;
+    const key = phraseKey(phrase);
+    if (!key || !label.trim() || /^[a-f0-9]{20}$/i.test(phrase.replace(/[\s-]/g,''))) {
+      return reply.code(400).send({ error: 'INVALID_PHRASE' });
+    }
+    await db.query('INSERT INTO belgrade_promo_phrases (phrase_key,phrase,label,percent,enabled) VALUES ($1,$2,$3,$4,$5) '
+      + 'ON CONFLICT (phrase_key) DO UPDATE SET phrase=$2,label=$3,percent=$4,enabled=$5',
+    [key, phrase.trim(), label.trim(), percent, enabled]);
+    return { saved: true };
+  });
+
   app.get(base, { preHandler: requireAdmin, schema: { querystring: object({
     page: { type: 'integer', minimum: 0, maximum: 1000000 }
   }, []) } }, async (request, reply) => {
@@ -67,7 +98,8 @@ function registerGiftAdmin(app, db, config, options) {
         THEN 'expired' ELSE 'active' END AS status
       FROM belgrade_personal_discounts d LEFT JOIN belgrade_shop_orders o ON o.id=d.source_order
       ORDER BY d.created_at DESC, d.id LIMIT 26 OFFSET $2`, [!!config.buyerEnabled, (request.query.page ?? 0)*25]);
-    return { discounts: rows.slice(0,25), more: rows.length>25 };
+    const { rows: phrases } = await db.query('SELECT phrase,label,percent,enabled FROM belgrade_promo_phrases ORDER BY phrase_key');
+    return { phrases, discounts: rows.slice(0,25), more: rows.length>25 };
   });
 
   app.post(base, { ...admin, schema: { body: object({
@@ -141,4 +173,4 @@ function registerGiftAdmin(app, db, config, options) {
   });
 }
 
-module.exports = { orderGift, registerGiftAdmin, registerGiftPreview, redeemGift };
+module.exports = { pricePromo, orderPromo, orderGift, registerGiftAdmin, registerGiftPreview, redeemGift };

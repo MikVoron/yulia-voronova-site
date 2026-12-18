@@ -1,4 +1,4 @@
-const { registerGiftPreview, redeemGift, orderGift } = require('../belgrade-discounts');
+const { pricePromo, orderPromo, registerGiftPreview, redeemGift, orderGift } = require('../belgrade-discounts');
 const { createHash } = require('node:crypto');
 const { telegramConfig, buyerLink, registerTelegramWebhook, enqueue, enqueueScheduleConfirmation } = require('../belgrade-notifications');
 const { checkoutQuote, readConfig } = require('../belgrade-delivery');
@@ -52,7 +52,7 @@ const orderSchema = {
       properties: { ...addressFields, apartment: apartmentField, entrance: { type: 'string', maxLength: 32 },
         floor: { type: 'string', maxLength: 16 }, comment: detailsField } },
     deliveryQuoteKey: { type: 'string', pattern: '^[a-f0-9]{64}$' },
-    gift: orderGift,
+    gift: orderGift, promo: orderPromo,
     verificationCode: { type: 'string', pattern: '^[0-9]{6}$' },
     contactConsent: { const: true }
   }
@@ -78,7 +78,7 @@ function normalizeOrder(body) {
     .map(({ id, quantity }) => ({ id, quantity }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  if (!name || !validOrderEmail(email) ||
+  if ((body.promo && body.gift) || !name || !validOrderEmail(email) ||
       !/^\+?\d{7,15}$/.test(phone) || (needsInternationalPhone && !/^\+[1-9]\d{6,14}$/.test(phone)) ||
       /[\p{Cc}\p{Zl}\p{Zp}]/u.test(contactHandle) ||
       (fulfillment === 'delivery' && !address) ||
@@ -86,6 +86,7 @@ function normalizeOrder(body) {
       new Set(items.map(item => item.id)).size !== items.length) return null;
 
   return { locale, name, email, phone, fulfillment, address, items, expectedSubtotalRsd: body.expectedSubtotalRsd,
+    ...(body.promo && { promo: body.promo }),
     ...(body.gift && { gift: body.gift }),
     ...(contactChannel !== 'phone' && { contactChannel }),
     ...(contactHandle && { contactHandle }),
@@ -95,7 +96,7 @@ function normalizeOrder(body) {
 async function lockAndFindOrder(client, requestId) {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [requestId]);
   const { rows: [existing] } = await client.query(`SELECT id, public_code, request_hash, fulfillment, status,
-    subtotal_rsd, delivery_fee_rsd, created_at, goods_discount_rsd, personal_discount_rsd, telegram_chat_id, telegram_linked_at,
+    subtotal_rsd, delivery_fee_rsd, created_at, goods_discount_rsd, personal_discount_rsd, promo_label, telegram_chat_id, telegram_linked_at,
     tracking_token, contact_channel FROM belgrade_shop_orders WHERE request_id=$1`, [requestId]);
   return existing;
 }
@@ -109,6 +110,7 @@ function receipt(order, requestId, config) {
     status: order.status,
     subtotalRsd,
     goodsDiscountRsd: order.goods_discount_rsd,
+    ...(order.promo_label && { promoLabel: order.promo_label }),
     ...(order.personal_discount_rsd && { personalDiscountRsd: order.personal_discount_rsd }),
     deliveryFeeRsd,
     totalRsd: deliveryFeeRsd === null ? null : subtotalRsd + deliveryFeeRsd,
@@ -212,7 +214,7 @@ async function belgradeShopRoutes(fastify, options) {
   }, async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     const { rows: [order] } = await db.query(`SELECT o.id, o.request_id, o.public_code, o.locale, o.status,
-      o.fulfillment, o.subtotal_rsd, o.goods_discount_rsd, o.personal_discount_rsd, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
+      o.fulfillment, o.subtotal_rsd, o.goods_discount_rsd, o.personal_discount_rsd, o.promo_label, o.delivery_fee_rsd, o.delivery_offer_rsd, o.created_at, o.telegram_chat_id,
       o.status = 'confirmed' AND o.fulfillment = 'delivery' AND o.delivery_dispatched_at IS NOT NULL AS in_delivery,
       o.telegram_linked_at, o.fulfillment_date::text, left(o.fulfillment_time::text, 5) AS fulfillment_time,
       left(o.fulfillment_time_end::text, 5) AS fulfillment_time_end,
@@ -260,6 +262,7 @@ async function belgradeShopRoutes(fastify, options) {
     return { orderNumber: order.public_code, locale: order.locale, status: order.status, canCancel: order.can_cancel,
       inDelivery: order.in_delivery,
       subtotalRsd: order.subtotal_rsd, goodsDiscountRsd: order.goods_discount_rsd,
+      ...(order.promo_label && { promoLabel: order.promo_label }),
       ...(order.personal_discount_rsd && { personalDiscountRsd: order.personal_discount_rsd }),
       items: trackingItems(order.items ?? [], request.body.locale ?? order.locale).map((item, i) => ({
         ...item, unitPriceRsd: order.items[i].unitPriceRsd
@@ -405,13 +408,14 @@ async function belgradeShopRoutes(fastify, options) {
     config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['area', 'street', 'house', 'subtotalRsd'],
       properties: { ...addressFields, apartment: apartmentField, subtotalRsd: subtotalField,
-        packs: { type: 'integer', minimum: 1, maximum: 1980 } } } }
+        promo: orderPromo, packs: { type: 'integer', minimum: 1, maximum: 1980 } } } }
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     if (!enabled || !zonedDelivery) return reply.code(404).send({ error: 'DELIVERY_QUOTE_UNAVAILABLE' });
     const { subtotalRsd, packs } = request.body;
     const { quote } = await calculateDelivery(db, request.body, subtotalRsd);
-    return pricedQuote(quote, subtotalRsd, packs);
+    const promo = request.body.promo && await pricePromo(db, request.body.promo.phrase, subtotalRsd);
+    return pricedQuote(quote, subtotalRsd, packs, promo);
   });
 
   fastify.post('/shop/belgrade/orders', {
@@ -487,7 +491,12 @@ async function belgradeShopRoutes(fastify, options) {
         return reply.code(409).send({ error: 'PRICE_CHANGED', subtotalRsd: subtotal });
       }
       const packs = order.items.reduce((sum, item) => sum + item.quantity, 0);
-      const bulk = goodsDiscount(subtotal, packs);
+      const promo = order.promo && await pricePromo(client, order.promo.phrase, subtotal, true);
+      if (order.promo && (!promo || promo.percent !== order.promo.percent || promo.saving !== order.promo.expectedRsd)) {
+        await client.query('ROLLBACK');
+        return reply.code(409).send({ error: 'DISCOUNT_INVALID' });
+      }
+      const bulk = promo ? 0 : goodsDiscount(subtotal, packs);
 
       let deliveryFee = order.fulfillment === 'pickup' || subtotal >= freeDeliveryAtRsd ? 0 : null;
       if (order.fulfillment === 'delivery' && (zonedDelivery || order.deliveryAddress)) {
@@ -501,7 +510,7 @@ async function belgradeShopRoutes(fastify, options) {
         }
         if (quote.key !== order.deliveryQuoteKey) {
           await client.query('ROLLBACK');
-          return reply.code(409).send({ error: 'DELIVERY_QUOTE_CHANGED', quote: pricedQuote(quote, subtotal, packs) });
+          return reply.code(409).send({ error: 'DELIVERY_QUOTE_CHANGED', quote: pricedQuote(quote, subtotal, packs, promo) });
         }
         deliveryFee = quote.deliveryFeeRsd ?? null;
       }
@@ -510,21 +519,21 @@ async function belgradeShopRoutes(fastify, options) {
         await client.query('ROLLBACK');
         return reply.code(409).send({ error: 'DISCOUNT_INVALID' });
       }
-      const discount = bulk + personal;
+      const discount = bulk + personal + (promo?.saving ?? 0);
       let saved;
       for (let attempt = 0; attempt < 3 && !saved; attempt++) {
         const result = await client.query(
           `INSERT INTO belgrade_shop_orders
             (request_id, request_hash, locale, customer_name, email, phone, fulfillment, delivery_address,
               subtotal_rsd, delivery_fee_rsd, goods_discount_rsd, contact_channel, contact_handle, delivery_email_availability,
-              reserve_on_confirmation, personal_discount_id, personal_discount_rsd)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15,$16)
+              reserve_on_confirmation, personal_discount_id, personal_discount_rsd, promo_label)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15,$16,$17)
            ON CONFLICT (public_code) DO NOTHING
            RETURNING id, public_code, fulfillment, status, subtotal_rsd, delivery_fee_rsd,
-             goods_discount_rsd, personal_discount_rsd, created_at, tracking_token, contact_channel`,
+             goods_discount_rsd, personal_discount_rsd, promo_label, created_at, tracking_token, contact_channel`,
           [requestId, requestHash, order.locale, order.name, order.email, order.phone, order.fulfillment,
             order.address, subtotal - discount, deliveryFee, discount, order.contactChannel ?? 'phone', order.contactHandle ?? null,
-            order.fulfillment === 'delivery' ? '{}' : null, order.gift?.id ?? null, personal]
+            order.fulfillment === 'delivery' ? '{}' : null, order.gift?.id ?? null, personal, promo?.label ?? null]
         );
         [saved] = result.rows;
       }
@@ -561,8 +570,8 @@ async function belgradeShopRoutes(fastify, options) {
 module.exports = belgradeShopRoutes;
 module.exports.freeDeliveryAtRsd = freeDeliveryAtRsd;
 
-function pricedQuote({ visit, promotionId, ...quote }, subtotal, packs) {
-  const goodsDiscountRsd = goodsDiscount(subtotal, packs);
+function pricedQuote({ visit, promotionId, ...quote }, subtotal, packs, promo) {
+  const goodsDiscountRsd = promo?.saving ?? goodsDiscount(subtotal, packs);
   return { ...quote, goodsDiscountRsd,
     ...(quote.kind === 'quoted' && { totalRsd: subtotal - goodsDiscountRsd + quote.deliveryFeeRsd }) };
 }

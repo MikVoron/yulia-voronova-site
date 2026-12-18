@@ -453,6 +453,74 @@ const previewGift = async payload => (await buyerApp.inject({ method: 'POST',
   url: '/shop/belgrade/discount-preview', payload })).json().gift;
 const listGifts = async () => (await app.inject({ url: discounts, headers: adminHeaders })).json().discounts;
 
+const previewPhrase = async (phrase, subtotalRsd) => (await buyerApp.inject({ method: 'POST',
+  url: '/shop/belgrade/discount-preview', payload: { phrase, subtotalRsd } })).json().promo;
+
+for (const fulfillment of ['pickup', 'delivery']) for (const quantity of [1, 4]) {
+  it('applies Threads once for ' + fulfillment + ' x' + quantity, async () => {
+    const phrase = quantity === 1 ? 'Привет, мы из Тредс!' : ' ПРИВЕТ,   мы из   ТреДс ';
+    const subtotal = quantity * 350;
+    const label = 'Скидка из Threads −10%';
+    expect(await previewPhrase('Привет, мы из Тред!', subtotal)).toBeNull();
+    expect(await previewPhrase(phrase, subtotal)).toEqual({ label, saving: quantity * 35, percent: 10 });
+    const payload = { ...await pickupRequest(), fulfillment, address: 'Test street 1',
+      expectedSubtotalRsd: subtotal, items: [{ id: 'red-lentil-cutlets', quantity }],
+      promo: { phrase, percent: 10, expectedRsd: quantity * 35 } };
+    const result = await submitOrder(payload);
+    expect(result.statusCode, result.body).toBe(201);
+    const receipt = result.json();
+    expect(receipt).toMatchObject({ subtotalRsd: quantity * 315, goodsDiscountRsd: quantity * 35, promoLabel: label });
+    expect((await submitOrder(payload)).json()).toEqual(receipt);
+    const tracked = await buyerApp.inject({ method: 'POST', url: '/shop/belgrade/order-status',
+      payload: { token: receipt.trackingPath.split('#')[1] } });
+    expect(tracked.json()).toMatchObject({ subtotalRsd: quantity * 315, promoLabel: label, totalRsd: receipt.totalRsd });
+    const orders = (await app.inject({ url: ordersPath, headers: adminHeaders })).json().orders;
+    expect(orders[0]).toMatchObject({ subtotalRsd: quantity * 315, promoLabel: label, goodsDiscountRsd: quantity * 35 });
+    delete payload.promo;
+    payload.requestId = randomUUID();
+    expect((await submitOrder(payload)).json().subtotalRsd).toBe(quantity === 4 ? 1330 : 350);
+  });
+}
+
+it('quotes and saves the same goods discount without discounting delivery', async () => {
+  const zoned = Fastify();
+  await zoned.register(registerShop, { database: db, enabled: true, telegramConfig: config, zonedDelivery: true });
+  const zoneId = randomUUID();
+  try {
+    await query("INSERT INTO belgrade_delivery_zones(id,name,state,fee_rsd,rules) VALUES ($1,'Test','active',300,$2)",
+      [zoneId, JSON.stringify([{ street: 'Test street', area: 'Test area' }])]);
+    const deliveryAddress = { area: 'Test area', street: 'Test street', house: '1' };
+    const promo = { phrase: 'Привет, мы из Тредс!', expectedRsd: 140, percent: 10 };
+    const quote = (await zoned.inject({ method: 'POST', url: '/shop/belgrade/delivery-quote',
+      payload: { ...deliveryAddress, subtotalRsd: 1400, packs: 4, promo } })).json();
+    expect(quote).toMatchObject({ deliveryFeeRsd: 300, goodsDiscountRsd: 140, totalRsd: 1560 });
+    const saved = await zoned.inject({ method: 'POST', url: '/shop/belgrade/orders', payload: {
+      ...await pickupRequest(), fulfillment: 'delivery', deliveryAddress, deliveryQuoteKey: quote.key,
+      items: [{ id: 'red-lentil-cutlets', quantity: 4 }], expectedSubtotalRsd: 1400, promo } });
+    expect(saved.json()).toMatchObject({ deliveryFeeRsd: 300, subtotalRsd: 1260, totalRsd: 1560 });
+  } finally {
+    await zoned.close();
+    await query('UPDATE belgrade_shop_orders SET delivery_zone_id=NULL WHERE delivery_zone_id=$1', [zoneId]);
+    await query('DELETE FROM belgrade_delivery_zones WHERE id=$1', [zoneId]);
+  }
+});
+
+it('allows only admins to manage phrases and rejects stale or forged discounts', async () => {
+  const phrase = 'Тест!';
+  const save = (enabled, headers = adminHeaders) => app.inject({ method: 'POST', url: discounts + '/phrases',
+    headers, payload: { label: 'Тест', phrase, percent: 15, enabled } });
+  expect((await save(true, {})).statusCode).toBe(401);
+  expect((await save(true)).statusCode).toBe(200);
+  expect(await previewPhrase('тест', 350)).toMatchObject({ saving: 53 });
+  const payload = await pickupRequest();
+  payload.promo = { phrase, percent: 15, expectedRsd: 1 };
+  expect((await submitOrder(payload)).statusCode).toBe(409);
+  await save(false);
+  expect(await previewPhrase(phrase, 350)).toBeNull();
+  payload.promo.expectedRsd = Math.round(payload.expectedSubtotalRsd * 0.15);
+  expect((await submitOrder(payload)).statusCode).toBe(409);
+});
+
 it('stacks personal and volume discounts, rejects changed contacts, and spends once on commit', async () => {
   expect((await issueGift({}, {})).statusCode).toBe(401);
   expect((await issueGift({ expires: '2021-01-01' })).statusCode).toBe(400);
@@ -1859,3 +1927,100 @@ it('skips the buyer handover message if the admin cancels before Telegram sends 
     WHERE order_id=$1 AND channel='buyer_courier_telegram'`, [row.id]);
   expect(rows).toEqual([{ state: 'skipped' }]);
 });
+
+it.runIf(process.env.KITCHEN_BROWSER)('checks promo checkout in the browser', async () => {
+  const browser = await require('playwright-core').chromium.launch({ channel: 'msedge' });
+  try {
+    const panel = await browser.newPage();
+    panel.setDefaultTimeout(5000);
+    const markup = readFileSync('../platform/admin.html','utf8').match(/<section id="kitchen-discounts"[\s\S]*?<\/section>/)[0];
+    await panel.setContent(markup.replace('aria-label="Скидки" hidden', 'aria-label="Скидки"'));
+    await panel.addScriptTag({ path: '../platform/admin-discounts.js' });
+    await panel.exposeFunction('testApi', async (url, options) => {
+      const result = await app.inject({ url, method: options?.method || 'GET', payload: options?.body, headers: adminHeaders });
+      expect(result.statusCode).toBe(200);
+      return result.json();
+    });
+    await panel.evaluate(() => window.setupAdminDiscounts(document, window.testApi).load());
+    await panel.getByText(/Привет, мы из Тредс!/).first().waitFor();
+    await panel.fill('[name=phrase]', 'Браузер');
+    await panel.fill('[name=label]', 'Тестовая акция');
+    await panel.fill('[data-phrase] [name=percent]', '12');
+    await panel.click('[data-phrase] button:first-child');
+    const card = panel.locator('[data-phrases] article').filter({ hasText: 'Тестовая акция' });
+    await card.locator('button').click();
+    await panel.selectOption('[data-phrase] select', 'false');
+    await panel.click('[data-phrase] button:first-child');
+    await card.filter({ hasText: 'Отключена' }).waitFor();
+    await panel.close();
+    for (const method of ['pickup','delivery']) for (const count of [1,4]) {
+      const page = await browser.newPage({ viewport: { width: method === 'pickup' ? 1200 : 375, height: 850 },
+        locale: 'ru', serviceWorkers: 'block' });
+      page.setDefaultTimeout(4000);
+      page.on('pageerror', e => console.log(e.message));
+      let receipt;
+      await page.route('**/*', async route => {
+        const req = route.request(), url = new URL(req.url());
+        const path = url.pathname;
+        if (path.startsWith('/shop/belgrade/')) {
+          const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type',
+            'access-control-allow-methods': 'POST, GET, OPTIONS', 'content-type': 'application/json' };
+          if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+          const res = await buyerApp.inject({ url: path, method: req.method(), remoteAddress: '192.0.2.' + (count + (method === 'delivery' ? 10 : 0)), payload: req.postData() || undefined,
+            headers: req.postData() ? { 'content-type': 'application/json' } : {} });
+          if (path.endsWith('/orders')) receipt = res.json();
+          if (res.statusCode >= 400) console.log(path, res.body);
+          return route.fulfill({ status: res.statusCode, headers, body: res.body });
+        }
+        if (path === '/belgrade/' || /^\/belgrade\/(shop|discount)\.(css|js)$/.test(path)) {
+          return route.fulfill({ path: '../platform' + (path === '/belgrade/' ? path + 'index.html' : path) });
+        }
+        return route.abort();
+      });
+      await page.goto('https://plate.voronova.online/belgrade/');
+      const click = selector => page.locator(selector).click();
+      const total = async () => Number((await page.locator('.belgrade-cart-total').textContent()).replace(/\D/g,''));
+      await click('#red-lentil-cutlets .belgrade-add-to-cart');
+      await click('.belgrade-cart-bar');
+      await click('.gift-check summary');
+      const apply = async phrase => {
+        await page.fill('.gift-check input', phrase);
+        await click('.gift-check [data-apply]');
+      };
+      await apply('Привет, мы из Тред!');
+      await page.locator('.gift-check [data-clear]').waitFor();
+      expect(await total()).toBe(350);
+      await apply(' ПРИВЕТ,   мы из Тредс ');
+      await page.locator('.gift-check [role=status]').filter({ hasText: 'Скидка из Threads −10%' }).waitFor();
+      expect(await total()).toBe(315);
+      for (let i = 0; i < 3; i++) await click('#belgrade-cart-dialog [data-change="1"]');
+      await page.locator('.gift-check [data-clear]:enabled').waitFor();
+      expect(await total()).toBe(1260);
+      await click('.gift-check [data-clear]');
+      expect(await total()).toBe(1330);
+      await click('.gift-check summary');
+      await apply('Привет, мы из Тредс!');
+      await page.locator('.gift-check [data-clear]').waitFor();
+      if (count === 1) {
+        for (let i = 0; i < 3; i++) await click('#belgrade-cart-dialog [data-change="-1"]');
+        await page.locator('.gift-check [data-clear]:enabled').waitFor();
+      }
+      await click('.belgrade-checkout-next');
+      if (method === 'delivery') {
+        await click('label:has(input[value="delivery"])');
+        await page.fill('textarea[name=address]', 'Test street 1');
+      }
+      await click('.belgrade-checkout-next');
+      await page.fill('input[name=name]', 'Test Buyer');
+      await page.fill('input[name=email]', method + count + '@example.com');
+      await page.fill('input[name=phone]', '+381637654321');
+      await page.check('input[name=contactConsent]');
+      expect(await total()).toBe(count * 315);
+      await click('.belgrade-checkout-send');
+      await page.locator('.belgrade-checkout-receipt').waitFor();
+      expect(receipt).toMatchObject({ fulfillment: method, subtotalRsd: count * 315, promoLabel: 'Скидка из Threads −10%' });
+      expect(await page.locator('.belgrade-checkout-receipt').innerText()).toContain(receipt.promoLabel);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+}, 60000);

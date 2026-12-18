@@ -769,6 +769,7 @@
         if (order.goodsDiscountRsd) {
             const discount = article.querySelector('[data-order-discount]');
             discount.hidden = false;
+            if (order.promoLabel) discount.querySelector('dt').textContent = order.promoLabel;
             discount.querySelector('dd').textContent = formatPrice(order.goodsDiscountRsd);
             if (order.personalDiscountRsd) {
                 discount.querySelector('dd').textContent += ' · персональная ' + formatPrice(order.personalDiscountRsd);

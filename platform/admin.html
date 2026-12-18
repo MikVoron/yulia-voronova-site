@@ -2063,15 +2063,26 @@
         <nav class="belgrade-kitchen-tabs" aria-label="Разделы кухни">
             <button type="button" data-kitchen-tab="orders" aria-controls="belgrade-kitchen-orders" aria-pressed="true">Заказы</button>
             <button type="button" data-kitchen-tab="stock" aria-controls="belgrade-admin-stock" aria-pressed="false">Остатки</button>
-            <button type="button" data-kitchen-tab="discounts" aria-controls="kitchen-discounts" aria-pressed="false">Персональные скидки</button>
+            <button type="button" data-kitchen-tab="discounts" aria-controls="kitchen-discounts" aria-pressed="false">Скидки</button>
             <button type="button" data-kitchen-tab="sales" aria-controls="belgrade-sales" aria-pressed="false">Продажи</button>
             <button type="button" data-kitchen-tab="settings" aria-controls="belgrade-kitchen-settings" aria-pressed="false">Настройки</button>
         </nav>
-        <section id="kitchen-discounts" data-kitchen-panel="discounts" aria-label="Персональные скидки" hidden>
+        <section id="kitchen-discounts" data-kitchen-panel="discounts" aria-label="Скидки" hidden>
+            <h2>Скидки по фразе</h2>
+            <p class="belgrade-order-meta">Фраза действует для всех до отключения. Заменяет скидку за четыре упаковки. Можно применить только одну фразу или персональный код. Повторное сохранение той же фразы обновит её условия.</p>
+            <form data-phrase>
+                <label>Фраза покупателя<input class="adm-modal-input" name="phrase" maxlength="160" required></label>
+                <label>Название в заказе<input class="adm-modal-input" name="label" maxlength="60" placeholder="Скидка из Threads" required></label>
+                <label>Скидка, %<input class="adm-modal-input" type="number" name="percent" min="1" max="100" required></label>
+                <label>Статус<select class="adm-modal-select" name="enabled"><option value="true">Включена</option><option value="false">Отключена</option></select></label>
+                <div class="gift-buttons wide"><button class="adm-btn">Сохранить фразу</button><button class="adm-btn" type="reset">Очистить</button></div>
+                <div class="wide" role="status"></div>
+            </form>
+            <div data-phrases></div>
             <div class="belgrade-kitchen-header"><h2>Персональные скидки</h2>
                 <button type="button" class="adm-btn" data-new>Создать скидку</button></div>
             <p class="belgrade-order-meta">Можно ввести контакты вручную или нажать «Подарить скидку» в заказе. Скидка суммируется с 5% за четыре упаковки. Доставка рассчитывается до скидок.</p>
-            <form hidden>
+            <form data-personal hidden>
                 <strong class="wide" data-source></strong>
                 <label>Имя<input class="adm-modal-input" name="name" maxlength="100" required></label>
                 <label>Почта<input class="adm-modal-input" type="email" name="email" maxlength="254" required></label>
@@ -3113,8 +3124,8 @@
 <link rel="stylesheet" href="review-photos.css?v=20261108">
 <script src="review-photos.js?v=20261108"></script>
 <script src="admin-review-photos.js?v=20261108"></script>
-<script src="admin-discounts.js?v=20261217-envelope"></script>
-<script src="admin-belgrade.js?v=20261216-discounts"></script>
+<script src="admin-discounts.js?v=20261218-promo"></script>
+<script src="admin-belgrade.js?v=20261218-promo"></script>
 <script src="admin.js?v=20261208-order-reminders"></script>
 </body>
 </html>
