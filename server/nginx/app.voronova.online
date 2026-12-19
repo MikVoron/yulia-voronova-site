@@ -3,6 +3,10 @@ server {
 
     # Legacy host: preserve every path and query parameter while transferring
     # users and search signals to the canonical plate.voronova.online host.
+    # Match the original path before the general server-level redirect.
+    if ($request_uri ~ "^/index\.html(\?|$)") {
+        return 301 https://plate.voronova.online/$is_args$args;
+    }
     return 301 https://plate.voronova.online$request_uri;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -21,5 +25,8 @@ server {
 server {
     listen 80;
     server_name app.voronova.online;
+    if ($request_uri ~ "^/index\.html(\?|$)") {
+        return 301 https://plate.voronova.online/$is_args$args;
+    }
     return 301 https://plate.voronova.online$request_uri;
 }
