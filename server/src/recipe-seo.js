@@ -86,7 +86,11 @@ function stepImage(step) {
   const photo = Array.isArray(step.photo)
     ? step.photo.find(item => typeof item === 'string' && item)
     : step.photo;
-  return typeof photo === 'string' && photo ? absoluteImage(photo) : '';
+  if (typeof photo !== 'string' || !photo) return '';
+  if (/^https?:\/\//i.test(photo)) return photo;
+  // Recipe step photos are served by the main site, as in the recipe UI.
+  try { return new URL(photo, SITE_ORIGIN + '/').href; }
+  catch (_) { return ''; }
 }
 
 function stepName(text, index) {

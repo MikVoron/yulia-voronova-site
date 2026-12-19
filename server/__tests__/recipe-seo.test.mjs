@@ -28,7 +28,7 @@ describe('server recipe SEO document', () => {
     expect(html).toContain('Паста: 200 г');
     expect(html).toContain('"@type":"Recipe"');
     expect(html).toContain('"url":"https://plate.voronova.online/recipe.html?id=free-pasta#recipe-step-1"');
-    expect(html).toContain('"image":"https://plate.voronova.online/images/pasta-step.webp"');
+    expect(html).toContain('"image":"https://voronova.online/images/pasta-step.webp"');
     expect(html).toContain('"recipeCategory":"Горячее"');
     expect(html).toContain('"keywords":"растительное"');
     expect(html).toContain('<li id="recipe-step-1">Сварите пасту.</li>');
@@ -62,7 +62,7 @@ describe('server recipe SEO document', () => {
         name: 'Запеките до готовности.',
         text: 'Запеките до готовности.',
         url: 'https://plate.voronova.online/recipe.html?id=vegetable-side#recipe-step-2',
-        image: 'https://plate.voronova.online/images/step-2-a.webp',
+        image: 'https://voronova.online/images/step-2-a.webp',
       },
     ]);
     expect(schema).not.toHaveProperty('aggregateRating');
@@ -73,11 +73,34 @@ describe('server recipe SEO document', () => {
   it('does not expose paid recipe instructions', () => {
     const html = recipeSeo.renderRecipeDocument(template, {
       id: 'paid-pasta', name: 'Платная паста', access_level: 'pro',
-      ingredients: [{ name: 'Секретный ингредиент' }], steps: [{ text: 'Секретный шаг' }],
+      ingredients: [{ name: 'Секретный ингредиент' }], steps: [{ text: 'Секретный шаг', photo: 'images/private-step.webp' }],
     });
     expect(html).not.toContain('Секретный ингредиент');
     expect(html).not.toContain('Секретный шаг');
+    expect(html).not.toContain('private-step.webp');
     expect(html).toContain('"@type":"WebPage"');
+  });
+
+  it('resolves relative step photos without changing absolute URLs or covers', () => {
+    const schema = recipeSeo.buildSchema({
+      id: 'photo-paths', name: 'Photos', access_level: 'free', photo: 'images/cover.webp',
+      steps: [
+        { text: 'First', photo: 'images/one.webp' },
+        { text: 'Second', photo: '/images/two.webp' },
+        { text: 'Third', photo: 'https://example.com/three.webp?v=1' },
+        { text: 'Fourth', photo: [null, '', '../images/four.webp', 'images/other.webp'] },
+        { text: 'Fifth', photo: true },
+        { text: 'Sixth' },
+      ],
+    });
+    expect(schema.image).toEqual(['https://plate.voronova.online/images/cover.webp']);
+    expect(schema.recipeInstructions.map(step => step.image)).toEqual([
+      'https://voronova.online/images/one.webp',
+      'https://voronova.online/images/two.webp',
+      'https://example.com/three.webp?v=1',
+      'https://voronova.online/images/four.webp',
+      undefined, undefined,
+    ]);
   });
 
   it('replaces generic metadata in the production template without duplicates', () => {

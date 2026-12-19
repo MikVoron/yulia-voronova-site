@@ -117,7 +117,11 @@
         const photo = Array.isArray(step.photo)
             ? step.photo.find(function (item) { return typeof item === 'string' && item; })
             : step.photo;
-        return typeof photo === 'string' && photo ? absoluteUrl(photo) : '';
+        if (typeof photo !== 'string' || !photo) return '';
+        if (/^https?:\/\//i.test(photo)) return photo;
+        // Match the recipe UI's image origin for relative step photos.
+        try { return new URL(photo, 'https://voronova.online/').href; }
+        catch (_) { return ''; }
     }
 
     function stepName(text, index) {

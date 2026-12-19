@@ -23,7 +23,7 @@ for (const file of ['recipe.html', 'category.html', 'ingredient.html']) {
     const html = read(file);
     assert.match(html, /meta name="description"/, `${file} description is missing`);
     assert.match(html, /meta name="robots" content="index, follow, max-image-preview:large"/, `${file} index rule is missing`);
-    const seoVersion = file === 'recipe.html' ? '20260817-broth-yield' : '20260731-seo';
+    const seoVersion = file === 'recipe.html' ? '20261219-step-images' : '20261116-collection-copy';
     assert.match(html, new RegExp('src="seo\\.js\\?v=' + seoVersion + '"'), `${file} SEO runtime is missing`);
 }
 
@@ -98,7 +98,14 @@ sandbox.window.SmartPlateSEO.setRecipe({
     servings: 2, time: 25, kcal: 320, protein: 18, fat: 10, carbs: 40, fiber: 6,
     cat: 'soups', tags: ['растительное', 'без глютена'],
     ingredients: [{ name: '[Нут](hummus): 200 г' }],
-    steps: [{ text: 'Смешать ингредиенты.', photo: 'images/recipes/test/step-1.webp' }]
+    steps: [
+        { text: 'Смешать ингредиенты.', photo: 'images/recipes/test/step-1.webp' },
+        { text: 'Second', photo: '/images/two.webp' },
+        { text: 'Third', photo: 'https://example.com/three.webp?v=1' },
+        { text: 'Fourth', photo: [null, '', '../images/four.webp', 'images/other.webp'] },
+        { text: 'Fifth', photo: true },
+        { text: 'Sixth' }
+    ]
 });
 assert.strictEqual(document.title, 'Тестовый рецепт — рецепт | Умная тарелка');
 assert.strictEqual(document.head.querySelector('link[rel="canonical"]').attributes.href, 'https://plate.voronova.online/recipe.html?id=test-free-recipe');
@@ -108,7 +115,14 @@ assert.deepStrictEqual(Array.from(freeSchema.recipeIngredient), ['Нут: 200 г
 assert.strictEqual(freeSchema.recipeInstructions[0].text, 'Смешать ингредиенты.');
 assert.strictEqual(freeSchema.recipeInstructions[0].name, 'Смешать ингредиенты.');
 assert.strictEqual(freeSchema.recipeInstructions[0].url, 'https://plate.voronova.online/recipe.html?id=test-free-recipe#recipe-step-1');
-assert.strictEqual(freeSchema.recipeInstructions[0].image, 'https://plate.voronova.online/images/recipes/test/step-1.webp');
+assert.deepStrictEqual(freeSchema.recipeInstructions.map(step => step.image), [
+    'https://voronova.online/images/recipes/test/step-1.webp',
+    'https://voronova.online/images/two.webp',
+    'https://example.com/three.webp?v=1',
+    'https://voronova.online/images/four.webp',
+    undefined, undefined
+]);
+assert.deepStrictEqual(freeSchema.image, ['https://plate.voronova.online/images/recipes/test/cover.webp']);
 assert.strictEqual(freeSchema.recipeCategory, 'Супы');
 assert.strictEqual(freeSchema.keywords, 'растительное, без глютена');
 
@@ -119,11 +133,13 @@ assert.deepStrictEqual(ratedSchema.aggregateRating, {
 });
 
 sandbox.window.SmartPlateSEO.setRecipe({
-    id: 'test-pro-recipe', name: 'Платный рецепт', accessLevel: 'pro', photo: null
+    id: 'test-pro-recipe', name: 'Платный рецепт', accessLevel: 'pro', photo: null,
+    steps: [{ text: 'Private', photo: 'images/private.webp' }]
 });
 const paidSchema = JSON.parse(document.getElementById('smartplate-page-schema').textContent);
 assert.strictEqual(paidSchema['@type'], 'WebPage');
 assert.strictEqual(paidSchema.isAccessibleForFree, false);
 assert.strictEqual(paidSchema.recipeIngredient, undefined);
+assert.strictEqual(paidSchema.recipeInstructions, undefined);
 
 console.log(`SmartPlate SEO checks passed: ${locations.length} sitemap URLs`);
