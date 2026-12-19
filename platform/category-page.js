@@ -294,6 +294,19 @@
         activeFilters.free = true;
     }
 
+    // Restore the exact catalog filters when returning from a recipe or using Back.
+    try {
+        const saved = JSON.parse(sessionStorage.getItem('smartplate_recipe_return_filters') || 'null');
+        const target = new URL(location.href);
+        target.hash = '';
+        const filters = saved?.target === target.href ? saved.filters : history.state?.recipeCatalogFilters;
+        if (saved?.target === target.href) sessionStorage.removeItem('smartplate_recipe_return_filters');
+        if (filters) {
+            Object.keys(activeFilters).forEach(key => delete activeFilters[key]);
+            Object.assign(activeFilters, filters);
+        }
+    } catch {}
+
     const CAT_PHOTOS = {
         breakfasts: SITE_BASE + '/images/blog/random-pic-blog-5..webp',
         soups:      SITE_BASE + '/images/recipes/red-lentil-mushroom-soup/red-lentil-mushroom-soup-cover.webp',
@@ -403,7 +416,7 @@
                 </button>` : ''}
             </div>
             <div class="recipe-card__body">
-                <h3 class="recipe-card__title"><a class="recipe-card__title-link" href="recipe.html?id=${escHtml(encodeURIComponent(_id))}" aria-label="${_name}${escHtml(accessHint)}">${_name}${isSublist ? ' <span class="dish-sublist-badge">Список →</span>' : ''}</a></h3>
+                <h3 class="recipe-card__title"><a class="recipe-card__title-link" href="/recipe.html?id=${escHtml(encodeURIComponent(_id))}" aria-label="${_name}${escHtml(accessHint)}">${_name}${isSublist ? ' <span class="dish-sublist-badge">Список →</span>' : ''}</a></h3>
                 <div class="recipe-card__details-line">
                 <div class="recipe-card__rating" id="rrow-${escHtml(_id)}">
                     <div class="rating-popup" id="rpop-${escHtml(_id)}">
@@ -599,7 +612,8 @@
 
     // ── LOAD API RATINGS for Popular filter + accurate pills ────────────
     const _apiRatings = {}; // recipeId → { avg, count }
-    let _popularActive = false;
+    let _popularActive = activeFilters.popular === true;
+    delete activeFilters.popular;
 
     (async function loadApiRatings() {
         try {
@@ -611,6 +625,7 @@
                 updatePopStars(rid);
                 updateRatingRow(rid);
             });
+            if (_popularActive && _contentLoaded) renderDishes();
         } catch(e) { console.error('Ratings load error:', e); }
     })();
 
@@ -653,6 +668,7 @@
 
     // Restore filter UI (chips + dropdown labels) if filters were loaded from sessionStorage
     (function syncFilterUI() {
+        document.querySelector('.filter-chip[data-f="popular"]')?.classList.toggle('on', _popularActive);
         const tagFilters = ['free','gluten','plant','fish','noSoy','legumes'];
         tagFilters.forEach(function(f) {
             if (activeFilters[f]) {
@@ -682,14 +698,19 @@
             moreBtn.setAttribute('aria-expanded', 'true');
         }
         const outer = document.querySelector('.cat-page .filter-outer');
-        if (outer) outer.classList.toggle('has-active', Object.keys(activeFilters).length > 0);
+        if (outer) outer.classList.toggle('has-active', Object.keys(activeFilters).length > 0 || _popularActive);
     })();
 
     function goToRecipe(id) {
-        RecipeNavigation.open('recipe.html?id=' + encodeURIComponent(id), {
+        const filters = { ...activeFilters, popular: _popularActive };
+        try {
+            history.replaceState({ ...history.state, recipeCatalogFilters: filters }, '');
+        } catch {}
+        RecipeNavigation.open('/recipe.html?id=' + encodeURIComponent(id), {
             from: searchQuery ? 'search' : (isAllMode ? 'all' : catId),
             query: searchQuery,
-            returnTo: 'category.html' + location.search
+            returnTo: 'category.html' + location.search,
+            filters
         });
     }
 

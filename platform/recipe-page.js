@@ -169,11 +169,11 @@
 		const fromCat = navigation.from || '';
 		const searchQ = (navigation.query || '').trim();
 		const simpleMode = params.get('simple') === '1';
-		const parentRecipeId = params.get('parentRecipeId') || '';
+		const parentRecipeId = params.get('parentRecipeId') || navigation.parentRecipeId || '';
 		const sourceParam = params.get('source') || '';
 		const isAdminPreview = sourceParam === 'admin-preview';
 
-		// Keep display options and the parent recipe in the link for new tabs.
+		// Keep the ingredient and simple display modes in the link.
 		function recipeLink(id, opts) {
 			opts = opts || {};
 			const qs = new URLSearchParams();
@@ -181,7 +181,7 @@
 			if (opts.asIngredient) qs.set('asIngredient', '1');
 			if (opts.parentRecipeId) qs.set('parentRecipeId', opts.parentRecipeId);
 			if (opts.simple || simpleMode) qs.set('simple', '1');
-			return 'recipe.html?' + qs.toString();
+			return '/recipe.html?' + qs.toString();
 		}
 		let r, cat;
 
@@ -557,7 +557,7 @@
 					if (backLabel) backLabel.textContent = 'Редактор';
 				} else if (parent) {
 					const parentUrl = recipeLink(parentRecipeId);
-					backBtn.onclick = () => RecipeNavigation.open(parentUrl);
+					backBtn.onclick = () => RecipeNavigation.open(parentUrl, RecipeNavigation.parentContext());
 					if (backLabel) backLabel.textContent = parent.name;
 				} else if (fromCat === 'plate') {
 					backBtn.onclick = () => location.href = '/';
@@ -568,17 +568,17 @@
 				} else if (fromCat === 'search') {
 					if (searchQ) {
 						const searchUrl = navigation.returnTo || ('category.html?q=' + encodeURIComponent(searchQ));
-						backBtn.onclick = () => location.href = searchUrl;
+						backBtn.onclick = () => RecipeNavigation.returnTo(searchUrl);
 						if (backLabel) backLabel.textContent = 'Поиск';
 					} else {
 						backBtn.onclick = () => location.href = '/';
 					}
 				} else if (fromCat === 'all') {
-					backBtn.onclick = () => location.href = navigation.returnTo || 'category.html';
+					backBtn.onclick = () => RecipeNavigation.returnTo(navigation.returnTo || 'category.html');
 					if (backLabel) backLabel.textContent = 'Все рецепты';
 				} else {
-					backBtn.onclick = () => location.href = navigation.returnTo
-						|| (fromCat ? 'category.html?cat=' + encodeURIComponent(fromCat) : '/');
+					backBtn.onclick = () => RecipeNavigation.returnTo(navigation.returnTo
+						|| (fromCat ? 'category.html?cat=' + encodeURIComponent(fromCat) : '/'));
 					if (cat && backLabel) backLabel.textContent = cat.name;
 				}
 			}
@@ -816,7 +816,7 @@
                 <div class="sublist-note">Выберите намазку — откроется её рецепт</div>
                 <div class="sublist-items">
                     ${items.map(item => `
-                        <button class="dish-card anim" data-recipe-href="${escHtml(recipeLink(item.id, { parentRecipeId: r.id || recipeId }))}">
+                        <a class="dish-card anim" data-recipe-parent href="${escHtml(recipeLink(item.id))}">
                             <div class="dish-emoji-box" style="background:var(--green-l)">${escHtml(item.emoji)}</div>
                             <div class="dish-info">
                                 <div class="dish-name">${escHtml(item.name)}</div>
@@ -827,7 +827,7 @@
                             </div>
                             <div class="dish-kcal">${Number(item.kcal)}<span>ккал</span></div>
                             <div class="dish-arrow">›</div>
-                        </button>`).join('')}
+                        </a>`).join('')}
                 </div>
                 ${r.tip ? `<div class="julia-tip anim" style="margin-top:20px">
                     <img src="https://voronova.online/images/YV-small.webp" alt="Юлия" class="julia-tip-ava" data-recipe-image-fallback="hide">
@@ -1126,17 +1126,19 @@
 			{ re: /соус(?:а|у|ом|е)?\s+из\s+кешью/gi, id: 'cashew-sauce' },
 		];
 		function _autoLink(html, selfId) {
-			const anchor = (label, rid) => '<a href="' + recipeLink(rid, { parentRecipeId: selfId || '' }) + '" style="color:var(--accent);text-decoration:underline;cursor:pointer">' + label + '</a>';
+			const anchor = (label, rid) => '<a href="' + recipeLink(rid) + '" data-recipe-parent style="color:var(--accent);text-decoration:underline;cursor:pointer">' + label + '</a>';
 			AUTO_LINKS.forEach(rule => {
 				if (rule.id === selfId) return;
-				html = html.replace(rule.re, m => anchor(m, rule.id));
+				html = html.split(/(<a\b[^>]*>[\s\S]*?<\/a>)/gi).map(part =>
+					/^<a\b/i.test(part) ? part : part.replace(rule.re, m => anchor(m, rule.id))
+				).join('');
 			});
 			return html;
 		}
 		function linkify(text) {
 			const selfId = window.__currentRecipeId || '';
 			let html = escHtml(text).replace(/\[([^\]]+)\]\(([a-zA-Z0-9-]+)\)/g, function (_, label, rid) {
-				return '<a href="' + recipeLink(rid, { parentRecipeId: selfId }) + '" style="color:var(--accent);text-decoration:underline;cursor:pointer">' + label + '</a>';
+				return '<a href="' + recipeLink(rid) + '" data-recipe-parent style="color:var(--accent);text-decoration:underline;cursor:pointer">' + label + '</a>';
 			});
 			return _autoLink(html, selfId);
 		}
@@ -1366,7 +1368,7 @@
 				// so the target recipe page knows to hide the "Add to plate" button.
 				let labelHtml;
 				if (rid) {
-					labelHtml = '<a href="' + recipeLink(rid, { asIngredient: true, parentRecipeId: recipeId || '' }) + '" style="color:var(--accent);text-decoration:underline;cursor:pointer">'
+					labelHtml = '<a href="' + recipeLink(rid, { asIngredient: true, parentRecipeId: recipeId || '' }) + '" data-recipe-parent style="color:var(--accent);text-decoration:underline;cursor:pointer">'
 						+ escHtml(displayPart) + '</a>' + escHtml(effectiveAmount);
 				} else {
 					labelHtml = linkify(newLabel);
@@ -1965,7 +1967,7 @@
 				const parts = ['<a href="/">Главная</a>'];
 				const parent = (parentRecipeId && parentRecipeId !== r.id && RECIPES[parentRecipeId]) ? RECIPES[parentRecipeId] : null;
 				if (parent) {
-					parts.push('<a href="' + escHtml(recipeLink(parent.id)) + '">' + escHtml(parent.name) + '</a>');
+					parts.push('<a href="' + escHtml(recipeLink(parent.id)) + '" data-recipe-return>' + escHtml(parent.name) + '</a>');
 				} else if (fromCat === 'search' && searchQ) {
 					const url = navigation.returnTo || ('category.html?q=' + encodeURIComponent(searchQ));
 					parts.push('<a href="' + escHtml(url) + '">Поиск</a>');
@@ -2353,7 +2355,7 @@
 								<span class="bal-item-check" id="chk-${key}" aria-hidden="true"></span>
 							</button>
 							<div class="bal-item-linked-content">
-								<a class="bal-item-recipe-link bal-item-text" href="${escHtml(targetUrl)}">
+								<a class="bal-item-recipe-link bal-item-text" href="${escHtml(targetUrl)}"${hasRecipe ? ' data-recipe-parent' : ''}>
 									<span class="bal-item-link-title"><span class="bal-item-name">${escHtml(item.name)}</span><svg class="bal-item-link-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="m10 14 9-9"/><path d="M19 13v6H5V5h6"/></svg></span>
 									${targetLabel ? `<span class="bal-item-recipe-label">${targetLabel}</span>` : ''}
 								</a>

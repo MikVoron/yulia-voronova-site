@@ -673,7 +673,7 @@
 					? '<div class="free-badge">Бесплатно</div>'
 					: '';
 				const accessHint = locked ? `. ${access.label}. ${access.actionLabel}` : '';
-				html = `<button class="featured-card${locked ? ' locked' : ''}" aria-label="${_name}${accessHint}" data-recipe-from="${_cat}" ${locked ? `data-locked-recipe-id="${_id}" data-locked-recipe-href="recipe.html?id=${_id}"` : `data-recipe-href="recipe.html?id=${_id}"`}>
+				html = `<a class="featured-card${locked ? ' locked' : ''}" href="/recipe.html?id=${_id}" aria-label="${_name}${accessHint}" data-recipe-from="${_cat}" ${locked ? `data-locked-recipe-id="${_id}" data-locked-recipe-href="/recipe.html?id=${_id}"` : `data-recipe-href="/recipe.html?id=${_id}"`}>
                     <div class="featured-card-photo" style="position:relative">
                         ${photoHtml}
                         <div class="card-badge-stack">
@@ -699,7 +699,7 @@
                         ${_tagsHtml ? `<div class="featured-card-tags">${_tagsHtml}</div>` : ''}
 						<span class="featured-card-cta">${access.actionLabel} →</span>
                     </div>
-                </button>`;
+                </a>`;
 			}
 			return html;
 		}

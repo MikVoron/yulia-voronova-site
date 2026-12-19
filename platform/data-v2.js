@@ -1086,18 +1086,45 @@ const RecipeNavigation = (() => {
             const id = referrer.searchParams.get('id');
             if (id) return { from: 'ingredient:' + id };
         }
+        if (referrer.pathname === recipePath) {
+            const id = referrer.searchParams.get('id');
+            if (id && id !== page.searchParams.get('id')) return { parentRecipeId: id };
+        }
         return {};
     }
 
     const context = readContext();
+
+    function parentContext() {
+        if (context.parentContext) return context.parentContext;
+        const { parentRecipeId, parentContext, ...rest } = context;
+        return rest;
+    }
+
+    function rememberCatalogFilters(href) {
+        if (!context.returnTo || !context.filters) return;
+        const target = new URL(href, page);
+        if (target.href !== new URL(context.returnTo, page).href) return;
+        try {
+            sessionStorage.setItem('smartplate_recipe_return_filters', JSON.stringify({
+                target: target.href, filters: context.filters
+            }));
+        } catch {}
+    }
 
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button !== 0
             || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const link = event.target.closest?.('a[href]');
         if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+        rememberCatalogFilters(link.href);
         const from = link.closest('[data-recipe-from]')?.dataset.recipeFrom;
-        if (from) remember(link.href, { from, query: link.dataset.recipeQuery || '' });
+        if (link.hasAttribute('data-recipe-return')) remember(link.href, parentContext());
+        else if (link.hasAttribute('data-recipe-parent')) {
+            const id = page.searchParams.get('id');
+            if (id) remember(link.href, { ...context, parentRecipeId: id, parentContext: context });
+        }
+        else if (from) remember(link.href, { from, query: link.dataset.recipeQuery || '' });
         else if (context.from && link.href.startsWith(page.origin + recipePath + '?')) {
             remember(link.href, context);
         }
@@ -1105,6 +1132,11 @@ const RecipeNavigation = (() => {
 
     return {
         context,
+        parentContext,
+        returnTo(href) {
+            rememberCatalogFilters(href);
+            location.href = href;
+        },
         open(href, nextContext = context) {
             remember(href, nextContext);
             location.href = href;
