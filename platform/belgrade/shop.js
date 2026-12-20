@@ -2081,6 +2081,11 @@
       render();
       syncOffers();
       if (!catalogUnavailable) menuView?.observe(grid);
+      // The initial fragment can target a card hidden until the catalog loads.
+      if (version === 1 && !catalogUnavailable && location.hash && window.scrollY === 0) {
+        const target = catalogue.get(location.hash.slice(1));
+        if (target?.draft && target.published) target.card.scrollIntoView({ block: 'start' });
+      }
     }
 
     zonedAddress?.addEventListener('input', event => {

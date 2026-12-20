@@ -165,6 +165,8 @@
 
 		const params = new URLSearchParams(location.search);
 		const recipeId = (params.get('id') || '').trim();
+		// Keep the server's current menu availability when replacing the article.
+		const kitchenLink = document.querySelector('#seo-recipe-content .recipe-kitchen')?.outerHTML || '';
 		const navigation = RecipeNavigation.context;
 		const fromCat = navigation.from || '';
 		const searchQ = (navigation.query || '').trim();
@@ -694,7 +696,7 @@
 							+ '<div class="rp-preview-kicker">Рецепт с доступом на 7 дней</div>'
 							+ '<h1 class="rp-title">' + escHtml(r.name) + '</h1>'
 							+ description
-							+ photoBlock
+							+ photoBlock + kitchenLink
 							+ '<div class="rp-preview-facts">'
 								+ '<div><small>Время</small><strong>' + escHtml(timeMeta.short) + '</strong></div>'
 								+ '<div><small>Калории</small><strong>' + (Number(r.kcal) || 0) + '</strong></div>'
@@ -727,7 +729,7 @@
 
 			document.getElementById('page-content').innerHTML =
 				'<div class="recipe-preview">' +
-					photoBlock +
+					photoBlock + kitchenLink +
 					'<h1 class="rp-title">' + escHtml(r.name) + '</h1>' +
 					(quote ? '<div class="rp-quote">«' + escHtml(quote) + '»</div>' : '') +
 					'<div class="rp-meta">' +
@@ -2096,6 +2098,7 @@
 							</button>
                         </div>
                     </div>
+                    ${kitchenLink}
                     ${r.quote ? `<div class="julia-tip" style="margin-top:0;margin-bottom:18px">
                         <div class="julia-tip-bubble">
                             <div class="julia-tip-byline">

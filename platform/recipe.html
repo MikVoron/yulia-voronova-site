@@ -27,6 +27,22 @@
 	<script src="seo.js?v=20261219-step-images" data-recipe-session></script>
 	<style>
 		html.recipe-session-pending #seo-recipe-content { display: none; }
+		body a.recipe-kitchen {
+			display: flex; align-items: center; gap: 16px; box-sizing: border-box;
+			margin: 18px 0; padding: 19px 20px; border-left: 3px solid #ea4900;
+			background: #fff7ef; color: #191919; text-decoration: none;
+			font: 500 14px/1.45 Montserrat, Arial, sans-serif;
+		}
+		body a.recipe-kitchen img { width: 66px; height: 66px; margin: 0; flex: none; border-radius: 50%; }
+		.recipe-kitchen strong { display: block; margin-bottom: 5px; font: 700 23px/1.13 "Playfair Display", Georgia, serif; }
+		.recipe-kitchen-link { margin-left: auto; color: #bb3600; font-size: 13px; font-weight: 700; white-space: nowrap; }
+		.recipe-kitchen:is(:hover, :focus-visible) .recipe-kitchen-link { text-decoration: underline; text-underline-offset: 3px; }
+		@media (max-width: 800px) {
+			body a.recipe-kitchen { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; padding: 15px 12px; font-size: 13px; }
+			body a.recipe-kitchen img { width: 48px; height: 48px; grid-row: 1/3; align-self: start; }
+			.recipe-kitchen strong { font-size: 20px; }
+			.recipe-kitchen-link { grid-column: 2; margin: 0; }
+		}
 		.recipe-dietary-notice { max-width: 640px; margin: 48px auto; text-align: center; }
 		.recipe-dietary-notice p { margin: 16px 0 20px; }
 	</style>
@@ -1601,7 +1617,7 @@
     <script src="review-photos.js?v=20261203-review-form"></script>
 	<script src="review-discussions.js?v=20261117-unified-replies"></script>
 	<script src="review-badges.js?v=20261120-badge-notice"></script>
-	<script src="recipe-page.js?v=20261219-recipe-navigation"></script>
+	<script src="recipe-page.js?v=20261220-recipe-kitchen"></script>
 	<script src="jivo-chat-modal.js?v=20261030-jivo"></script>
 </body>
 

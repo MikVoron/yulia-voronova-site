@@ -157,6 +157,24 @@ function buildSchema(recipe) {
   return schema;
 }
 
+const kitchenRecipes = new Set([
+  'cutlets-chickpea-mushroom-dill', 'chickpea-sweet-potato-cutlets',
+  'red-lentil-cutlets', 'cutlets-green-lentils-rice',
+  'red-lentil-falafel', 'cutlets-chicken-red-lentils',
+]);
+
+function kitchenLink(recipe) {
+  if (process.env.BELGRADE_ORDERS_ENABLED !== 'true' || !recipe.kitchen_available || !kitchenRecipes.has(recipe.id)) return '';
+  const copy = recipe.id === 'red-lentil-falafel'
+    ? 'Этот фалафель можно заказать замороженным.'
+    : 'Эти котлеты можно заказать замороженными.';
+  return `<a class="recipe-kitchen" href="/belgrade/#${recipe.id}">
+    <img src="/belgrade/kitchen-logo.webp" width="66" height="66" alt="Кухня Юлии Вороновой">
+    <span><strong>Живёте в Белграде?</strong>${copy}</span>
+    <span class="recipe-kitchen-link">В меню Кухни →</span>
+  </a>`;
+}
+
 function buildArticle(recipe) {
   const isFree = recipe.access_level === 'free' || recipe.is_free === true;
   const tags = (recipe.tags || []).map(tag => `<li>${escapeHtml(tag)}</li>`).join('');
@@ -172,6 +190,7 @@ function buildArticle(recipe) {
     <p class="seo-recipe-kicker">Умная тарелка · рецепт</p>
     <h1>${escapeHtml(recipe.name)}</h1>
     <img src="${escapeHtml(absoluteImage(recipe.photo))}" alt="${escapeHtml(recipe.name)}" width="1200" height="630">
+    ${kitchenLink(recipe)}
     <p class="seo-recipe-description">${escapeHtml(recipeContentDescription(recipe))}</p>
     <dl class="seo-recipe-nutrition"><div><dt>Время</dt><dd>${Number(recipe.time_min || 0)} мин.</dd></div><div><dt>Калорийность</dt><dd>${Number(recipe.kcal || 0)} ккал</dd></div><div><dt>Белки</dt><dd>${Number(recipe.protein || 0)} г</dd></div><div><dt>Жиры</dt><dd>${Number(recipe.fat || 0)} г</dd></div><div><dt>Углеводы</dt><dd>${Number(recipe.carbs || 0)} г</dd></div></dl>
     ${tags ? `<ul class="seo-recipe-tags">${tags}</ul>` : ''}

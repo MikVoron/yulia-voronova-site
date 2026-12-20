@@ -301,6 +301,11 @@ async function contentRoutes(fastify, options = {}) {
       `SELECT r.id, r.cat, r.name, r.time_min, r.servings, r.is_free, r.access_level,
               r.kcal, r.protein, r.fat, r.carbs, r.fiber,
               r.tags, r.photo, r.quote, r.ingredients, r.steps,
+              EXISTS (
+                SELECT 1 FROM belgrade_shop_products p
+                 WHERE p.id = r.id AND p.published AND p.orderable
+                   AND EXISTS (SELECT 1 FROM belgrade_ordering_status WHERE id AND ordering_open)
+              ) AS kitchen_available,
               COALESCE(
                 (SELECT array_agg(rc.category_id ORDER BY (rc.category_id = r.cat) DESC, rc.category_id)
                    FROM recipe_categories rc WHERE rc.recipe_id = r.id),

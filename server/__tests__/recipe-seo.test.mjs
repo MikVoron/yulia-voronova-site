@@ -1,12 +1,35 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import recipeSeo from '../src/recipe-seo.js';
 
 const template = '<!doctype html><html><head><title>Recipe</title><meta name="description" content="old"><meta property="og:title" content="old title"><meta property="og:description" content="old description"><meta property="og:image" content="old.webp"><meta name="twitter:title" content="old title"></head><body><main id="page-content"></main></body></html>';
 const productionTemplate = fs.readFileSync(path.resolve(import.meta.dirname, '../../platform/recipe.html'), 'utf8');
 
 describe('server recipe SEO document', () => {
+  it('links only available matching dishes without exposing locked instructions', () => {
+    const render = (id, available = true) => recipeSeo.renderRecipeDocument(template, {
+      id, name: 'Блюдо', access_level: 'premium', kitchen_available: available,
+      steps: [{ text: 'Закрытый шаг' }],
+    });
+    try {
+      vi.stubEnv('BELGRADE_ORDERS_ENABLED', 'true');
+      for (const id of ['cutlets-chickpea-mushroom-dill', 'chickpea-sweet-potato-cutlets',
+        'red-lentil-cutlets', 'cutlets-green-lentils-rice', 'red-lentil-falafel', 'cutlets-chicken-red-lentils']) {
+        const html = render(id);
+        expect(html).toContain(`href="/belgrade/#${id}"`);
+        expect(html).toContain(id === 'red-lentil-falafel' ? 'Этот фалафель' : 'Эти котлеты');
+        expect(html).not.toContain('Закрытый шаг');
+        expect(render(id, false)).not.toContain('/belgrade/#');
+      }
+      expect(render('nut-omelet')).not.toContain('/belgrade/#');
+      vi.stubEnv('BELGRADE_ORDERS_ENABLED', 'false');
+      expect(render('red-lentil-cutlets')).not.toContain('/belgrade/#');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('renders canonical metadata and public recipe content', () => {
     const html = recipeSeo.renderRecipeDocument(template, {
       id: 'free-pasta', name: 'Паста', quote: 'Описание рецепта', photo: 'images/pasta.webp',
