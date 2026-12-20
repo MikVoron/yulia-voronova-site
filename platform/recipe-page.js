@@ -167,6 +167,27 @@
 		const recipeId = (params.get('id') || '').trim();
 		// Keep the server's current menu availability when replacing the article.
 		const kitchenLink = document.querySelector('#seo-recipe-content .recipe-kitchen')?.outerHTML || '';
+		const relatedSection = document.querySelector('#seo-recipe-content .recipe-related');
+
+		function placeRelatedRecipes() {
+			if (!relatedSection || simpleMode || isAdminPreview) return;
+			for (const card of relatedSection.querySelectorAll('[data-related-id]')) {
+				// The session catalog already excludes dishes hidden by dietary preferences.
+				const dish = getRecipe(card.dataset.relatedId);
+				if (!dish) {
+					card.remove();
+					continue;
+				}
+				const open = Auth.canViewRecipe(dish);
+				const label = card.querySelector('em');
+				label.textContent = open ? 'Весь рецепт' : 'Превью';
+				label.classList.toggle('is-open', open);
+			}
+			if (!relatedSection.querySelector('a')) return;
+			const reviews = document.getElementById('reviews-section');
+			if (reviews) reviews.before(relatedSection);
+			else document.querySelector('#page-content .recipe-preview')?.after(relatedSection);
+		}
 		const navigation = RecipeNavigation.context;
 		const fromCat = navigation.from || '';
 		const searchQ = (navigation.query || '').trim();
@@ -603,7 +624,10 @@
 				if (window.SmartPlateRecipeViews) SmartPlateRecipeViews.track(r, 'full');
 				setTimeout(loadReviews, 300);
 			}
-			if (r && !r.isSublist && !isAdminPreview) ContentUpdates.recipeOpened(r.id);
+			if (r && !r.isSublist && !isAdminPreview) {
+				placeRelatedRecipes();
+				ContentUpdates.recipeOpened(r.id);
+			}
 		} // end initRecipe
 
 		// Preview-режим для locked-рецепта. Никаких пустых блоков ingredients/steps/note —

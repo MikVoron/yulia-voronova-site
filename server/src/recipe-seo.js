@@ -175,6 +175,67 @@ function kitchenLink(recipe) {
   </a>`;
 }
 
+// Preserve editorial choices first. Other published recipes are matched by category.
+const relatedPicks = new Map([
+  ['oatmeal', ['smoothie-oat-berries', 'side-tomato-oatmeal']],
+  ['baked-oatmeal-apples-cinnamon', ['millet-pancakes-apple', 'pie-plums-wholegrain']],
+  ['toast-sardines-roasted-tomatoes', ['toast-tuna-avocado', 'toast-chickpea-olives']],
+  ['toast-tuna-avocado', ['toast-sardines-roasted-tomatoes']],
+  ['toast-white-bean-spread', ['toast-red-bean-spread', 'toast-red-lentil-spread']],
+  ['red-lentil-mushroom-soup', ['buckwheat-quinoa-soup']],
+  ['toast-green-lentil-pate', ['toast-red-lentil-spread']],
+  ['soup-lentil-carrot', ['soup-tomato-red-lentil-roasted-peppers-tahini', 'soup-roasted-pumpkin-sweet-potato']],
+  ['soup-roasted-pumpkin-sweet-potato', ['soup-lentil-carrot', 'soup-tomato-red-lentil-roasted-peppers-tahini']],
+  ['cabbage-rice-lentils-salmon', ['seabass-capers-pepper-salsa', 'salmon-ukha']],
+  ['salmon-ukha', ['cabbage-rice-lentils-salmon', 'salmon-cauliflower-cutlets', 'seabass-capers-pepper-salsa']],
+  ['side-bulgur', ['side-brown-rice', 'side-pasta-wholegrain', 'side-buckwheat-quinoa']],
+  ['salad-seasonal-vegetables-soy-dressing', ['vegetable-plate']],
+  ['lentil-mushroom-pilaf', ['stewed-chickpeas-tomato']],
+  ['ww-crackers', ['lentil-crackers', 'oregano-croutons']],
+  ['salmon-cauliflower-cutlets', ['cutlets-salmon-cod-broccoli', 'cutlets-cod-cauliflower', 'seabass-capers-pepper-salsa']],
+  ['cutlets-cod-cauliflower', ['salmon-cauliflower-cutlets', 'cutlets-salmon-cod-broccoli', 'seabass-capers-pepper-salsa']],
+  ['cutlets-salmon-cod-broccoli', ['cutlets-cod-cauliflower', 'salmon-cauliflower-cutlets', 'salmon-ukha']],
+  ['nut-omelet', ['tofu-scramble', 'lentil-pancakes-gf', 'toast-chickpea-olives']],
+  ['red-lentil-cutlets', ['cutlets-green-lentils-rice', 'cutlets-chickpea-mushroom-dill', 'red-lentil-falafel']],
+  ['cutlets-green-lentils-rice', ['red-lentil-cutlets', 'cutlets-chickpea-mushroom-dill', 'chickpea-sweet-potato-cutlets']],
+  ['smoothie-oat-berries', ['oatmeal', 'baked-oatmeal-apples-cinnamon', 'granola-pumpkin-puree']],
+  ['pie-plums-wholegrain', ['baked-oatmeal-apples-cinnamon', 'millet-pancakes-apple', 'wholegrain-wheat-pancakes']],
+]);
+
+function relatedIds(id) {
+  return relatedPicks.get(id) || [];
+}
+
+function relatedRecipes(recipe) {
+  const picks = relatedIds(recipe.id);
+  const ingredients = recipe.main_ingredients || [];
+  const tags = ['растительное', 'рыбное', 'бобовые'].filter(tag => recipe.tags?.includes(tag));
+  const firstWord = name => cleanText(name).split(' ')[0].toLowerCase();
+  const score = item => {
+    const index = picks.indexOf(item.id);
+    if (index !== -1) return 1000 - index;
+    const shared = (item.main_ingredients || []).filter(id => ingredients.includes(id)).length;
+    const type = firstWord(item.name) === firstWord(recipe.name);
+    return shared * 8 + (type ? 5 : 0) + tags.filter(tag => item.tags?.includes(tag)).length * 3;
+  };
+  const candidates = (recipe.related || [])
+    .filter(item => item.id !== recipe.id && item.photo && item.name)
+    .map(item => ({ item, score: score(item) }))
+    .sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
+  const cards = candidates.slice(0, 3).map(({ item }) => {
+    const open = item.access_level ? item.access_level === 'free' : item.is_free;
+    const time = cleanText(item.time_label).replace(/ минут$/, ' мин') || (item.time_min ? `${item.time_min} мин` : '');
+    return `<a href="${escapeHtml(recipeUrl(item.id))}" data-related-id="${escapeHtml(item.id)}">
+      <img src="${escapeHtml(absoluteImage(item.photo))}" alt="" loading="lazy" decoding="async">
+      <span><small>${escapeHtml(time)}<em class="${open ? 'is-open' : ''}">${open ? 'Весь рецепт' : 'Превью'}</em></small><b>${escapeHtml(item.name)}</b></span>
+    </a>`;
+  });
+  return cards.length ? `<section class="recipe-related" aria-labelledby="recipe-related-title">
+    <h2 id="recipe-related-title">Похожие рецепты</h2>
+    <div class="recipe-related-grid">${cards.join('')}</div>
+  </section>` : '';
+}
+
 function buildArticle(recipe) {
   const isFree = recipe.access_level === 'free' || recipe.is_free === true;
   const tags = (recipe.tags || []).map(tag => `<li>${escapeHtml(tag)}</li>`).join('');
@@ -198,6 +259,7 @@ function buildArticle(recipe) {
     ${steps ? `<h2>Приготовление</h2><ol>${steps}</ol>` : ''}
     ${isFree ? '' : '<p>Полный список ингредиентов и пошаговое приготовление доступны участникам сервиса.</p>'}
     <p><a href="${escapeHtml(recipeUrl(recipe.id))}#recipe">Открыть рецепт в «Умной тарелке»</a></p>
+    ${relatedRecipes(recipe)}
   </div>
 </article>`;
 }
@@ -236,4 +298,4 @@ async function readRecipeTemplate() {
   return fs.readFile(path.join(platformDir(), 'recipe.html'), 'utf8');
 }
 
-module.exports = { buildSchema, renderRecipeDocument, readRecipeTemplate };
+module.exports = { buildSchema, renderRecipeDocument, readRecipeTemplate, relatedIds };

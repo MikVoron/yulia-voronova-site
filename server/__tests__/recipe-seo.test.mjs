@@ -6,6 +6,41 @@ import recipeSeo from '../src/recipe-seo.js';
 const template = '<!doctype html><html><head><title>Recipe</title><meta name="description" content="old"><meta property="og:title" content="old title"><meta property="og:description" content="old description"><meta property="og:image" content="old.webp"><meta name="twitter:title" content="old title"></head><body><main id="page-content"></main></body></html>';
 const productionTemplate = fs.readFileSync(path.resolve(import.meta.dirname, '../../platform/recipe.html'), 'utf8');
 
+describe('related recipe cards', () => {
+  const render = related => recipeSeo.renderRecipeDocument(template, {
+    id: 'nut-omelet', name: 'Нутовый омлет', access_level: 'trial', related,
+  });
+  const dish = (id, fields = {}) => ({
+    id, name: id, photo: 'images/' + id + '.webp', time_min: 20, access_level: 'trial', ...fields,
+  });
+
+  it('preserves editorial order and excludes the current dish and private fields', () => {
+    const picks = recipeSeo.relatedIds('nut-omelet');
+    const html = render([dish('nut-omelet'), dish('other'), ...picks.slice().reverse().map(id =>
+      dish(id, { steps: ['secret-step'], ingredients: ['secret-ingredient'] }))]);
+    expect([...html.matchAll(/data-related-id="([^"]+)"/g)].map(m => m[1])).toEqual(picks);
+    expect(html).toContain('href="https://plate.voronova.online/recipe.html?id=tofu-scramble"');
+    expect(html).not.toContain('secret-');
+  });
+
+  it('omits empty groups, escapes text and distinguishes guest access', () => {
+    expect(render([dish('missing', { photo: null })])).not.toContain('Похожие рецепты');
+    const html = render([dish('a', { name: '<b>test</b>', time_label: '40–50 минут', access_level: 'free' }), dish('b')]);
+    expect(html).toContain('&lt;b&gt;test&lt;/b&gt;');
+    expect(html).toContain('40–50 мин');
+    expect(html).toContain('Весь рецепт');
+    expect(html).toContain('Превью');
+  });
+
+  it('prefers a shared main ingredient over an unrelated category peer', () => {
+    const html = recipeSeo.renderRecipeDocument(template, {
+      id: 'example', name: 'Соус', main_ingredients: ['tomatoes'],
+      related: [dish('a'), dish('b'), dish('c'), dish('z', { main_ingredients: ['tomatoes'] })],
+    });
+    expect(html.match(/data-related-id="([^"]+)"/)?.[1]).toBe('z');
+  });
+});
+
 describe('server recipe SEO document', () => {
   it('links only available matching dishes without exposing locked instructions', () => {
     const render = (id, available = true) => recipeSeo.renderRecipeDocument(template, {

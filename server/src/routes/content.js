@@ -8,7 +8,7 @@ const { registerDiscussionRoutes, discussionSummaries } = require('../review-dis
 const { registerLikeRoutes, likeFields, publicLikes } = require('../review-likes');
 const replyNotifications = require('../review-reply-notifications');
 const { refreshSitemapSafely } = require('../sitemap');
-const { readRecipeTemplate, renderRecipeDocument } = require('../recipe-seo');
+const { readRecipeTemplate, renderRecipeDocument, relatedIds } = require('../recipe-seo');
 const { getStaticIngredient, readIngredientTemplate, renderIngredientDocument } = require('../ingredient-seo');
 const { readCategoryTemplate, renderCategoryDocument } = require('../category-seo');
 const { readHomeTemplate, loadHomeData, loadIngredientLinks, renderIngredientLinks, renderHomeDocument } = require('../home-seo');
@@ -301,6 +301,14 @@ async function contentRoutes(fastify, options = {}) {
       `SELECT r.id, r.cat, r.name, r.time_min, r.servings, r.is_free, r.access_level,
               r.kcal, r.protein, r.fat, r.carbs, r.fiber,
               r.tags, r.photo, r.quote, r.ingredients, r.steps,
+              r.main_ingredients,
+              (SELECT json_agg(json_build_object(
+                 'id', s.id, 'name', s.name, 'photo', s.photo, 'tags', s.tags,
+                 'time_min', s.time_min, 'time_label', s.time_label,
+                 'main_ingredients', s.main_ingredients, 'access_level', s.access_level, 'is_free', s.is_free
+               )) FROM recipes s
+               WHERE s.is_published AND s.id <> r.id AND s.photo IS NOT NULL
+                 AND (s.cat = r.cat OR s.id = ANY($2::text[]))) AS related,
               EXISTS (
                 SELECT 1 FROM belgrade_shop_products p
                  WHERE p.id = r.id AND p.published AND p.orderable
@@ -313,7 +321,7 @@ async function contentRoutes(fastify, options = {}) {
               ) AS categories
          FROM recipes r
         WHERE r.id=$1 AND r.is_published=true`,
-      [id]
+      [id, relatedIds(id)]
     );
     if (!result.rows.length) return reply.status(404).type('text/html; charset=utf-8').send(template);
     return reply.type('text/html; charset=utf-8').send(renderRecipeDocument(template, result.rows[0]));
