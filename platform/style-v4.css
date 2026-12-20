@@ -4242,6 +4242,11 @@ body.recipe-image-viewer-open { overflow: hidden; }
     transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), border-color var(--tr);
     flex-shrink: 0;
 }
+.sp-plate-label { display: none; }
+@media (min-width: 1024px) {
+    .sp-masthead .sp-plate { width: auto; gap: 8px; padding: 3px 14px 3px 3px; }
+    .sp-plate-label { display: inline; font: 600 13px/1 var(--sans); color: var(--text); white-space: nowrap; }
+}
 /* Hover: упругий зум (variant «pop») + чуть более тёмная рамка. */
 .sp-plate:hover { transform: scale(1.1); border-color: #c9c9c9; }
 .sp-plate.is-first-add-hint { border-color: var(--accent); }
