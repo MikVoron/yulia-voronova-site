@@ -1,0 +1,198 @@
+﻿/* Public-site links to Yulia Voronova's two projects. */
+.header.header-with-projects {
+    padding-bottom: 0;
+}
+
+.header-with-projects .header-content {
+    gap: 14px;
+}
+
+.header-with-projects .logo {
+    white-space: nowrap;
+}
+
+.header-with-projects .nav {
+    gap: clamp(12px, 1.25vw, 20px);
+}
+
+.header-with-projects .nav > a,
+.header-with-projects .nav-dropdown-toggle {
+    white-space: nowrap;
+    font-size: 14px;
+    letter-spacing: .65px;
+    padding-bottom: 4px;
+}
+
+.header-projects {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 42px;
+    margin-top: 16px;
+    background: #fffefa;
+    border-bottom: 1px solid #e8ebe8;
+}
+
+.header-projects a {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 50px;
+    padding: 0 12px;
+    color: #273932;
+    font: 500 16px Georgia, serif;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s ease;
+}
+
+.header-projects img,
+.header-projects svg {
+    display: block;
+    flex: none;
+    width: 30px;
+    height: 30px;
+}
+
+.header-projects a:hover {
+    background: #edf2ea;
+}
+
+.header-projects a:focus-visible {
+    outline: 2px solid #18594e;
+    outline-offset: -3px;
+}
+
+html:has(.header-with-projects) {
+    scroll-padding-top: 150px;
+}
+
+.footer-nav.footer-project-groups {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    justify-content: center;
+    gap: 12px 20px;
+    max-width: 440px;
+    margin: 0 auto;
+    text-align: left;
+}
+
+.footer-link-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.footer-link-group p {
+    margin: 0 0 3px;
+    color: var(--dark-sage);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.footer-link-group a {
+    line-height: 1.4;
+    text-transform: none;
+}
+
+@media (max-width: 1199px) {
+    .header-with-projects .nav > a,
+    .header-with-projects .nav-dropdown-toggle {
+        font-size: 13px;
+    }
+
+    .header-with-projects .logo span {
+        font-size: 16px;
+        letter-spacing: 1px;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 900px) {
+    .header-with-projects .logo span {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .header.header-with-projects {
+        padding: 12px 0 0;
+    }
+
+    .header-with-projects .container {
+        padding: 0 16px;
+    }
+
+    .header-with-projects .header-content {
+        justify-content: center;
+        gap: 0;
+    }
+
+    .header-with-projects .nav:not(.active) {
+        visibility: hidden;
+    }
+
+    .header-with-projects .logo {
+        gap: 8px;
+    }
+
+    .header-with-projects .logo span {
+        font-size: clamp(12px, 3.7vw, 17px);
+        letter-spacing: .6px;
+    }
+
+    .header-with-projects .logo-img {
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+        margin: 0;
+    }
+
+    .header-projects {
+        gap: 12px;
+        margin-top: 12px;
+    }
+
+    .header-projects a {
+        font-size: 14px;
+        padding: 0 3px;
+        min-height: 48px;
+        gap: 5px;
+    }
+
+    .header-projects img,
+    .header-projects svg {
+        width: 27px;
+        height: 27px;
+    }
+
+    html:has(.header-with-projects) {
+        scroll-padding-top: 120px;
+    }
+
+    .footer-nav.footer-project-groups {
+        gap: 12px 16px;
+    }
+
+    .footer-link-group a {
+        text-transform: none;
+    }
+}
+
+@media (max-width: 355px) {
+    .header-projects {
+        gap: 5px;
+    }
+
+    .header-projects a {
+        font-size: 13px;
+    }
+
+    .footer-nav.footer-project-groups {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .footer-link-group:last-child {
+        grid-column: 1 / -1;
+    }
+}
