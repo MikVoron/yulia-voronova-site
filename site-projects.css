@@ -1,4 +1,4 @@
-﻿/* Public-site links to Yulia Voronova's two projects. */
+/* Public-site links to Yulia Voronova's two projects. */
 .header.header-with-projects {
     padding-bottom: 0;
 }
@@ -69,10 +69,11 @@ html:has(.header-with-projects) {
 
 .footer-nav.footer-project-groups {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: repeat(3, auto);
     justify-content: center;
     gap: 12px 20px;
-    max-width: 440px;
+    width: fit-content;
+    max-width: 100%;
     margin: 0 auto;
     text-align: left;
 }
@@ -189,10 +190,41 @@ html:has(.header-with-projects) {
     }
 
     .footer-nav.footer-project-groups {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
     }
 
-    .footer-link-group:last-child {
-        grid-column: 1 / -1;
+    .footer-link-group a {
+        font-size: 13px;
+    }
+
+    .footer .footer-content:has(.footer-project-groups) .footer-social {
+        gap: 8px;
+    }
+
+    .footer .footer-content:has(.footer-project-groups) .social-link {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+    }
+}
+
+/* Keep the logo and social links aligned across the footer on wide screens. */
+@media (min-width: 1025px) {
+    .footer .footer-content:has(.footer-project-groups) {
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        gap: clamp(16px, 2vw, 32px);
+        align-items: center;
+    }
+
+    .footer .footer-content:has(.footer-project-groups) .footer-social {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .footer .footer-content:has(.footer-project-groups) .social-link {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
     }
 }
