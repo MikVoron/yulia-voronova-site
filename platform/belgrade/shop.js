@@ -3,7 +3,7 @@
   const copy = {
     "ru": {
       "title": "Кухня Юлии Вороновой",
-      "seoTitle": "Домашние котлеты с доставкой в Белграде | Кухня Юлии Вороновой",
+      "seoTitle": "Кухня Юлии Вороновой — домашние котлеты с доставкой в Белграде",
       "author": "Юлия Воронова",
       "bio": "семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.",
       "catalog": "Каталог",
@@ -44,7 +44,6 @@
       "falafel": "9 штук",
       "heroProduct": "Домашние котлеты",
       "heroDelivery": "с доставкой в Белграде",
-      "byline": "По рецептам Юлии Вороновой",
       "plantMenu": "Растительные котлеты",
       "menuTitle": "Меню",
       "city": "Белград",
@@ -264,7 +263,7 @@
     },
     "sr-Latn": {
       "title": "Kuhinja Julije Voronove",
-      "seoTitle": "Domaće pljeskavice s dostavom u Beogradu | Kuhinja Julije Voronove",
+      "seoTitle": "Kuhinja Julije Voronove — domaće pljeskavice s dostavom u Beogradu",
       "author": "Julija Voronova",
       "bio": "savetnica za porodičnu ishranu i autorka recepata platforme „Umnaja tarelka“. Već nekoliko godina objavljuje recepte i prikazuje pripremu na YouTube-u, VK-u i drugim platformama.",
       "catalog": "Ponuda",
@@ -305,7 +304,6 @@
       "falafel": "9 komada",
       "heroProduct": "Domaće pljeskavice",
       "heroDelivery": "s dostavom u Beogradu",
-      "byline": "Po receptima Julije Voronove",
       "plantMenu": "Biljne pljeskavice",
       "menuTitle": "Meni",
       "city": "Beograd",
@@ -525,7 +523,7 @@
     },
     "en": {
       "title": "Yulia Voronova’s Kitchen",
-      "seoTitle": "Homemade patties with delivery in Belgrade | Yulia Voronova’s Kitchen",
+      "seoTitle": "Yulia Voronova’s Kitchen — homemade patties with delivery in Belgrade",
       "author": "Yulia Voronova",
       "bio": "family nutritionist and SmartPlate recipe author. Yulia has been sharing recipes and showing how to prepare them on YouTube, VK and other platforms for several years.",
       "catalog": "Products",
@@ -560,7 +558,6 @@
       "falafel": "9 pieces",
       "heroProduct": "Homemade patties",
       "heroDelivery": "with delivery in Belgrade",
-      "byline": "From Yulia Voronova’s recipes",
       "plantMenu": "Plant-based patties",
       "menuTitle": "Menu",
       "city": "Belgrade",
