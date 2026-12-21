@@ -28,6 +28,8 @@
 .discussion-button { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 0; border: 0; background: transparent; color: var(--accent, #c64e20); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .discussion-form { padding-top: 10px; }
 .discussion-form label { display: block; font-size: 12px; font-weight: 600; }
+.discussion-identity { margin-bottom: 12px; }
+.discussion-identity-select { display: block; margin-top: 7px; min-height: 40px; max-width: 100%; padding: 7px 10px; border: 1px solid var(--border, #cfc6bd); border-radius: 0; background: #fff; color: var(--text, #222); font: inherit; font-size: 13px; }
 .discussion-input { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; padding: 10px; border: 1px solid var(--border, #cfc6bd); border-radius: 0; background: #fff; color: var(--text, #222); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
 .discussion-counter { margin-right: auto; color: var(--text-3, #756d64); font-size: 11px; }
 .discussion-send { min-height: 40px; padding: 8px 16px; border: 0; background: var(--accent, #c64e20); color: white; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }

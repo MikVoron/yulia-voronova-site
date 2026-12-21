@@ -3,16 +3,36 @@ const { randomUUID } = require('node:crypto');
 const db = require('./db');
 const email = require('./email');
 const { authenticate } = require('./middleware');
+const { PLATFORM_AUTHOR_USER_ID } = require('./review-author-identity');
+
+const authorComment = `COALESCE(c.as_author, c.user_id='${PLATFORM_AUTHOR_USER_ID}'::uuid)`;
+const actorName = `CASE WHEN n.reply_id IS NOT NULL OR ${authorComment} THEN 'Юлия'
+  ELSE COALESCE(NULLIF(trim(a.display_name),''),'Участник') END`;
+
+// A follow-up by the reviewer goes to the last administrator or platform author
+// who already replied to this review. Initial self-comments still have no recipient.
+const followupRecipient = `(SELECT responder.user_id FROM (
+  SELECT c.user_id, c.created_at, c.id FROM review_comments c
+  JOIN users author ON author.id=c.user_id
+  WHERE c.review_id=r.id AND c.id<m.id AND c.user_id<>r.user_id
+    AND (author.role='admin' OR ${authorComment})
+  UNION ALL
+  SELECT rp.admin_id, rp.created_at, 0 FROM review_replies rp
+  WHERE rp.review_id=r.id AND rp.admin_id<>r.user_id AND rp.created_at<=m.created_at
+) responder ORDER BY responder.created_at DESC, responder.id DESC LIMIT 1)`;
 
 // Both creation paths call this in the same transaction as the new message.
 async function enqueue(client, type, id) {
   if (!['comment','reply'].includes(type)) throw new Error('Invalid reply type');
   const comment = type === 'comment';
+  const recipient = comment
+    ? `CASE WHEN r.user_id<>m.user_id THEN r.user_id ELSE ${followupRecipient} END`
+    : 'CASE WHEN r.user_id<>m.admin_id THEN r.user_id END';
   const result = await client.query(`INSERT INTO review_reply_notifications(user_id,review_id,${comment?'comment_id':'reply_id'},email_status)
-    SELECT r.user_id,r.id,$1,CASE WHEN u.email_review_replies THEN 'pending' ELSE 'skipped' END
+    SELECT u.id,r.id,$1,CASE WHEN u.email_review_replies THEN 'pending' ELSE 'skipped' END
     FROM ${comment?'review_comments m JOIN reviews r ON r.id=m.review_id':'review_replies m JOIN reviews r ON r.id=m.review_id'}
-    JOIN users u ON u.id=r.user_id JOIN recipes recipe ON recipe.id=r.recipe_id
-    WHERE ${comment?'m.id':'m.review_id'}=$1 AND r.user_id<>${comment?'m.user_id':'m.admin_id'}
+    JOIN users u ON u.id=(${recipient}) JOIN recipes recipe ON recipe.id=r.recipe_id
+    WHERE ${comment?'m.id':'m.review_id'}=$1
       AND u.notify_review_replies AND NOT u.is_blocked AND recipe.is_published
     ON CONFLICT (${comment?'comment_id':'reply_id'}) DO NOTHING RETURNING id`, [id]);
   return result.rows[0]?.id;
@@ -20,7 +40,7 @@ async function enqueue(client, type, id) {
 
 const visible = `FROM review_reply_notifications n
   JOIN users u ON u.id=n.user_id AND NOT u.is_blocked AND u.notify_review_replies
-  JOIN reviews r ON r.id=n.review_id AND r.user_id=u.id
+  JOIN reviews r ON r.id=n.review_id
   JOIN recipes recipe ON recipe.id=r.recipe_id AND recipe.is_published
   LEFT JOIN review_comments c ON c.id=n.comment_id
   LEFT JOIN review_replies rp ON rp.review_id=n.reply_id
@@ -52,7 +72,7 @@ function service({ database=db, mail=email, log=console }={}) {
       try {
         const found=await database.query(`SELECT u.email,u.display_name,n.review_id,recipe.id AS recipe_id,recipe.name AS recipe_name,
           r.text AS original_text,COALESCE(c.text,rp.text) AS reply_text,
-          CASE WHEN n.reply_id IS NOT NULL THEN 'Юлия' ELSE COALESCE(NULLIF(trim(a.display_name),''),'Участник') END AS actor
+          ${actorName} AS actor, (r.user_id<>n.user_id) AS is_followup
           ${visible} WHERE n.id=$1 AND u.email_review_replies AND u.email IS NOT NULL`,[item.id]);
         const row=found.rows[0];
         if (!row) {
@@ -101,7 +121,7 @@ function registerRoutes(app, options={}) {
     const all=req.query.all==='1'&&req.query.unread==='true';
     const result=await db.query(`SELECT n.id,n.created_at,n.read_at,n.review_id,n.comment_id,n.reply_id,
       recipe.id AS recipe_id,recipe.name AS recipe_name,COALESCE(c.text,rp.text) AS text,
-      CASE WHEN n.reply_id IS NOT NULL THEN 'Юлия' ELSE COALESCE(NULLIF(trim(a.display_name),''),'Участник') END AS actor
+      ${actorName} AS actor, (r.user_id<>n.user_id) AS is_followup
       ${visible} WHERE n.user_id=$1 AND ($2::bigint IS NULL OR n.id<$2)
       AND (NOT $3::boolean OR n.read_at IS NULL) ORDER BY n.id DESC${all?'':' LIMIT 21'}`,[req.user.sub,before || null,req.query.unread==='true']);
     return {items:all?result.rows:result.rows.slice(0,20),hasMore:!all&&result.rows.length>20};

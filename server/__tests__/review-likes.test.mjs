@@ -24,6 +24,7 @@ describe.skipIf(!native)('review likes: native PostgreSQL, real HTTP authorizati
       INSERT INTO review_replies(review_id,admin_id,text) VALUES (1,'${admin}','Ответ Юлии');
       INSERT INTO review_reply_reactions(review_id,user_id) VALUES (1,'${owner}');`);
     await pg.query(await fs.readFile(new URL('../migrations/041_review_comments.sql',import.meta.url),'utf8'));
+    await pg.query(await fs.readFile(new URL('../migrations/084_review_comment_author.sql',import.meta.url),'utf8'));
     await pg.query(`INSERT INTO review_comments(review_id,user_id,text,request_id) VALUES(1,'${other}','Ответ участника','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')`);
     const migration=await fs.readFile(new URL('../migrations/044_review_likes.sql',import.meta.url),'utf8');
     await pg.query(migration); await pg.query(migration);

@@ -4099,7 +4099,7 @@
 					const deleteBtn = canDelete
 						? `<button class="review-delete-btn" data-recipe-action="delete-review" data-review-id="${Number(rv.id)}" data-is-admin="${isAdmin ? 'true' : 'false'}" aria-label="Удалить отзыв" title="Удалить отзыв"><svg class="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="5" y1="19" x2="19" y2="5"/></svg></button>`
 						: '';
-					const replyEditor = isAdmin && _editingReviewReplyId === Number(rv.id)
+					const replyEditor = isAdmin && rv.reply && _editingReviewReplyId === Number(rv.id)
 						? `<div style="margin-top:12px">
 							<textarea class="review-textarea" id="review-reply-${Number(rv.id)}" placeholder="Публичный ответ от имени Юлии" maxlength="1000" rows="3">${escHtml(rv.reply ? rv.reply.text : '')}</textarea>
 							<div style="display:flex;gap:8px;margin-top:7px">
@@ -4108,8 +4108,8 @@
 							</div>
 						</div>`
 						: '';
-					const replyAction = isAdmin && !replyEditor
-						? `<button class="btn" type="button" data-recipe-action="open-review-reply-editor" data-review-id="${Number(rv.id)}" style="margin-top:12px;padding:8px 12px;font-size:12px">${rv.reply ? 'Редактировать ответ' : 'Ответить как Юлия'}</button>`
+					const replyAction = isAdmin && rv.reply && !replyEditor
+						? `<button class="btn" type="button" data-recipe-action="open-review-reply-editor" data-review-id="${Number(rv.id)}" style="margin-top:12px;padding:8px 12px;font-size:12px">Редактировать ответ Юлии</button>`
 						: '';
 					return `<div class="review-item" id="review-${Number(rv.id)}">
                     <div class="review-header">

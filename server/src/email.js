@@ -703,12 +703,13 @@ async function sendReviewPhotoResult(to, recipeName, recipeId, reviewId, photos,
 
 async function sendReviewDiscussionReply(to, data, notificationId) {
   const actor = String(data.actor || 'Участник').trim();
-  const subject = actor + ' — ответ на ваш отзыв';
+  const title = data.is_followup ? 'Новое сообщение в обсуждении отзыва' : 'Ответ на ваш отзыв';
+  const subject = actor + ' — ' + title.toLocaleLowerCase('ru-RU');
   const greeting = data.display_name?.trim() ? 'Здравствуйте, ' + escHtml(data.display_name.trim()) + '!' : 'Здравствуйте!';
   const url = PLATFORM_URL + '/recipe.html?id=' + encodeURIComponent(data.recipe_id) + '#review-' + Number(data.review_id);
-  const body = heading(greeting, 'Ответ на ваш отзыв')
-    + paragraph('<strong>' + escHtml(actor) + '</strong> — новый ответ на ваш отзыв к рецепту <strong>' + escHtml(data.recipe_name) + '</strong>.')
-    + smallText('Ваш отзыв', '0 0 7px', '#7c756d')
+  const body = heading(greeting, title)
+    + paragraph('<strong>' + escHtml(actor) + '</strong> — ' + (data.is_followup ? 'новое сообщение в обсуждении отзыва к рецепту ' : 'новый ответ на ваш отзыв к рецепту ') + '<strong>' + escHtml(data.recipe_name) + '</strong>.')
+    + smallText(data.is_followup ? 'Исходный отзыв' : 'Ваш отзыв', '0 0 7px', '#7c756d')
     + callout('<div style="white-space:pre-wrap">' + escHtml(data.original_text) + '</div>')
     + paragraph('<strong>' + escHtml(actor) + ':</strong>', '0 0 6px')
     + paragraph(escHtml(data.reply_text), '0 0 16px', '#4a4642', 'white-space:pre-wrap;')

@@ -33,7 +33,10 @@ describe('recipe review reply UI', () => {
   it('keeps the recipe reply editor collapsed until an admin asks to edit', () => {
     expect(recipePage).toContain('let _editingReviewReplyId = null;');
     expect(recipePage).toContain('data-recipe-action="open-review-reply-editor"');
-    expect(recipePage).toContain("rv.reply ? 'Редактировать ответ' : 'Ответить как Юлия'");
+    expect(recipePage).toContain('isAdmin && rv.reply && !replyEditor');
+    expect(recipePage).toContain('Редактировать ответ Юлии');
+    expect(discussions).toContain('name="identity"');
+    expect(discussions).toContain("payload.asAuthor = selectedIdentity === 'yulia'");
     expect(recipePage).toContain('data-recipe-action="cancel-review-reply-editor"');
     expect(recipePage).toContain('Сохранить ответ');
     expect(recipePage).toMatch(/_editingReviewReplyId = null;\r?\n\s*await loadReviews\(\);/);

@@ -55,11 +55,12 @@ async function main(){
       assert.equal(await page.locator('#review-replies-email-toggle').isDisabled(),true);
       await page.locator('label[for="review-replies-toggle"]').click();
       await page.waitForFunction(()=>window.fixtureSettings.enabled===true);
-      await page.evaluate(()=>{window.fixtureReply.actor='Юлия';window.fixtureReply.text='Мишель, на здоровье! Меня тоже такая овсянка хорошо насыщает.';});
+      await page.evaluate(()=>{window.fixtureReply.actor='Заиц';window.fixtureReply.is_followup=true;window.fixtureReply.text='Мишель, на здоровье! Меня тоже такая овсянка хорошо насыщает.';});
       await page.locator('label[for="review-replies-email-toggle"]').click();
       await page.waitForFunction(()=>window.fixtureSettings.email===true);
       await page.waitForFunction(()=>document.getElementById('review-replies-email-toggle').checked && !document.getElementById('review-replies-email-toggle').disabled);
       await page.locator('#review-replies-list').getByText('Мишель, на здоровье!',{exact:false}).waitFor();
+      assert.match(await page.locator('#review-replies-list').innerText(),/Заиц — новое сообщение в обсуждении отзыва/);
       await page.screenshot({path:path.join(output,'settings-'+width+'.png')});
       await page.evaluate(()=>ContentUpdates.refresh());
       assert.equal(await page.locator('#sp-updates-count').textContent(),'1');
@@ -67,6 +68,7 @@ async function main(){
       const reply=page.locator('[data-update-type="review_reply"]');await reply.waitFor();
       assert.equal(await reply.locator('script,img').count(),0);
       assert.match(await reply.textContent(),/Томатная овсянка/);
+      assert.match(await reply.textContent(),/Заиц — новое сообщение в обсуждении отзыва/);
       const box=await page.locator('#sp-updates-panel').boundingBox();
       assert.ok(box.x>=0&&box.x+box.width<=width+1,JSON.stringify(box));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

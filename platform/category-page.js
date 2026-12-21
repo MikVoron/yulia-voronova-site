@@ -855,10 +855,10 @@
                     ? `<img class="review-avatar" src="${escHtml(rv.avatar)}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0" data-review-avatar-fallback>`
                       + `<span class="review-avatar-fallback" style="display:none;width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0">${escHtml(rv.author.charAt(0).toUpperCase())}</span>`
                     : `<span style="width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0">${escHtml(rv.author.charAt(0).toUpperCase())}</span>`;
-                const replyFormHtml = isAdmin
+                const replyFormHtml = isAdmin && rv.reply
                     ? `<div style="margin-top:10px">
                         <textarea class="c-input" id="review-reply-${Number(rv.id)}" placeholder="Публичный ответ от имени Юлии" rows="3" style="margin:0 0 7px">${escHtml(rv.reply ? rv.reply.text : '')}</textarea>
-                        <button class="btn btn-orange" type="button" data-category-action="submit-review-reply" data-review-id="${Number(rv.id)}" style="padding:8px 12px;font-size:12px">${rv.reply ? 'Обновить ответ' : 'Ответить как Юлия'}</button>
+                        <button class="btn btn-orange" type="button" data-category-action="submit-review-reply" data-review-id="${Number(rv.id)}" style="padding:8px 12px;font-size:12px">Обновить ответ Юлии</button>
                     </div>`
                     : '';
                 return `<div class="comment-item" style="display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border)">

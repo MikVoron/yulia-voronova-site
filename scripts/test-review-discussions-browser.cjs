@@ -65,7 +65,7 @@ async function run() {
                     if(p==='/content/reviews/1/comments'&&method==='POST') {
                         fixture.posts.push(payload);
                         let comment = fixture.saved.get(payload.requestId);
-                        if(!comment){comment={id:100,userId:scenario.id,author:displayName,avatar:'images/YV-blog.webp?personal-avatar',text:payload.text,createdAt:'2026-10-26T10:00:00.000Z',isAuthor:false};fixture.saved.set(payload.requestId,comment);fixture.comments.push(comment);}
+                        if(!comment){comment={id:100+fixture.saved.size,userId:scenario.id,author:payload.asAuthor?'Юлия Воронова':displayName,avatar:'images/YV-blog.webp?personal-avatar',text:payload.text,createdAt:'2026-10-26T10:00:00.000Z',isAuthor:payload.asAuthor===true};fixture.saved.set(payload.requestId,comment);fixture.comments.push(comment);}
                         if(fixture.failOnce){fixture.failOnce=false;return route.abort('connectionfailed');}
                         return json({comment},201);
                     }
@@ -99,6 +99,9 @@ async function run() {
                 assert.equal(await first.locator('[data-discussion-action="delete"]').count(),['u1','admin'].includes(scenario.id)?1:0);
                 await thread.locator('[data-discussion-action="open"]').click();
                 const textarea=thread.locator('textarea');
+                const identity=thread.locator('.discussion-identity-select');
+                assert.equal(await identity.count(),scenario.id==='admin'?1:0);
+                if(scenario.id==='admin')assert.equal(await identity.inputValue(),'self');
                 await textarea.fill('Приготовила ещё раз — получилось!');
                 await thread.locator('.discussion-send').click();
                 await thread.locator('.discussion-error:not(:empty)').waitFor();
@@ -141,6 +144,28 @@ async function run() {
                 await own.locator('[data-discussion-action="delete"]').click();
                 await own.waitFor({state:'detached'});
                 assert.equal(fixture.ratingWrites.length,0);
+                if(scenario.id==='admin') {
+                    for(const [index,text] of ['Спасибо за отзыв!','Рада, что получилось!'].entries()) {
+                        await thread.locator('[data-discussion-action="open"]').click();
+                        await identity.selectOption('yulia');
+                        await textarea.fill(text);
+                        await thread.locator('.discussion-send').click();
+                        await thread.locator('.discussion-form[hidden]').waitFor({state:'attached'});
+                        const reply=thread.locator('.discussion-message[data-comment-id="'+(101+index)+'"]');
+                        assert.equal(await reply.locator('.discussion-meta strong').innerText(),'Юлия Воронова');
+                        assert.equal(await reply.locator('.discussion-author-badge').count(),1);
+                        assert.equal(await reply.locator('.discussion-avatar').getAttribute('src'),'images/YV-blog.webp');
+                        assert.equal(fixture.posts.at(-1).asAuthor,true);
+                    }
+                    const reply=thread.locator('.discussion-message[data-comment-id="102"]');
+                    await reply.locator('[data-discussion-action="edit"]').click();
+                    assert.equal(await identity.isVisible(),false);
+                    await textarea.fill('Очень рада, что всё получилось!');
+                    await thread.locator('.discussion-send').click();
+                    await thread.locator('.discussion-form[hidden]').waitFor({state:'attached'});
+                    assert.equal(await reply.locator('.discussion-meta strong').innerText(),'Юлия Воронова');
+                    assert.equal(await reply.locator('.discussion-author-badge').count(),1);
+                }
                 if(scenario.id==='u1') {
                     const edit = page.locator('[data-'+(scenario.view==='recipe'?'recipe':scenario.view)+'-action="edit-own-review"]');
                     await edit.click();

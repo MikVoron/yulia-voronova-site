@@ -44,6 +44,9 @@ beforeEach(() => {
 });
 
 describe('automatic attribution for Yulia only', () => {
+  it('respects an explicit personal attribution for the platform author account', () => {
+    expect(publicComment({ ...row, user_id: authorUserId, as_author: false }).isAuthor).toBe(false);
+  });
   it('identifies Yulia by immutable account ID even after a profile rename', () => {
     expect(publicComment({ ...row, user_id: authorUserId, display_name: 'Новое имя', role: 'user' }))
       .toMatchObject({ userId: authorUserId, isAuthor: true, text: row.text, likeCount: 3, likedByCurrentUser: true });

@@ -28,7 +28,7 @@
             link.className = 'cab-like-notification';
             link.href = 'recipe.html?id=' + encodeURIComponent(item.recipe_id) + '#review-' + Number(item.review_id);
             const title = document.createElement('span');
-            title.textContent = (item.actor?.trim() || 'Участник') + ' — ответ на ваш отзыв · ' + item.recipe_name;
+            title.textContent = (item.actor?.trim() || 'Участник') + (item.is_followup ? ' — новое сообщение в обсуждении отзыва · ' : ' — ответ на ваш отзыв · ') + item.recipe_name;
             const text = document.createElement('span');
             text.style.display = 'block';
             text.textContent = item.text;
@@ -44,7 +44,7 @@
         }
         before = data.items.at(-1)?.id || before;
         more.hidden = !data.hasMore;
-        if (!list.children.length) list.textContent = saved?.enabled ? 'Здесь появятся новые ответы на ваши отзывы.' : 'Уведомления об ответах отключены.';
+        if (!list.children.length) list.textContent = saved?.enabled ? 'Здесь появятся новые уведомления об ответах.' : 'Уведомления об ответах отключены.';
     }
     async function change() {
         const desired = { enabled: enabled.checked, email: mail.checked };

@@ -7,7 +7,7 @@ const mail={sendReviewDiscussionReply:vi.fn()};
 let database, app, worker, notifications, tokens;
 function mock(file,exports){const id=require.resolve(file),m=new Module(id);m.exports=exports;m.loaded=true;require.cache[id]=m;}
 const auth=id=>id?{authorization:'Bearer '+tokens[id]}:{};
-const post=(id=actor,requestId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',review=1)=>app.inject({method:'POST',url:`/content/reviews/${review}/comments`,headers:auth(id),payload:{text:'Новый ответ',requestId}});
+const post=(id=actor,requestId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',review=1,extra={})=>app.inject({method:'POST',url:`/content/reviews/${review}/comments`,headers:auth(id),payload:{text:'Новый ответ',requestId,...extra}});
 const list=(id=owner,query='')=>app.inject({url:'/content/review-reply-notifications'+query,headers:auth(id)});
 const settings=(enabled,email)=>app.inject({method:'PUT',url:'/auth/review-reply-settings',headers:auth(owner),payload:{enabled,email}});
 const run=()=>worker.dispatch();
@@ -32,7 +32,7 @@ beforeAll(async()=>{
     INSERT INTO users(id,display_name,email,role,is_blocked) VALUES('${owner}','Мишель','owner@example.test','user',false),('${actor}','Женя','actor@example.test','user',false),('${admin}','Юлия','admin@example.test','admin',false),('${blocked}','Blocked','blocked@example.test','user',true);
     INSERT INTO recipes VALUES('recipe','Томатная овсянка',true),('hidden','Скрытый',false);
     INSERT INTO reviews(recipe_id,user_id,stars,text) VALUES('recipe','${owner}',5,'Мой отзыв'),('hidden','${owner}',4,'Скрытый отзыв');`);
-  for(const file of ['041_review_comments.sql','044_review_likes.sql','046_review_reply_notifications.sql','046_review_reply_notifications.sql'])await exec(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+  for(const file of ['041_review_comments.sql','044_review_likes.sql','046_review_reply_notifications.sql','046_review_reply_notifications.sql','084_review_comment_author.sql','084_review_comment_author.sql'])await exec(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
   mock('../src/db.js',database);mock('../src/email.js',mail);mock('../src/audit.js',{log:async()=>true});
   process.env.JWT_SECRET='isolated-reply-notification-test-secret';
   const jwt=require('jsonwebtoken');tokens=Object.fromEntries([owner,actor,admin,blocked].map(id=>[id,jwt.sign({sub:id,role:id===admin?'admin':'user'},process.env.JWT_SECRET,{expiresIn:'15m'})]));
@@ -45,6 +45,7 @@ afterAll(async()=>{await app?.close();await database?.close();});
 beforeEach(async()=>{
   await database.query('TRUNCATE review_comments,review_replies,review_reply_notifications RESTART IDENTITY CASCADE');
   await database.query('UPDATE users SET notify_review_replies=true,email_review_replies=true,is_blocked=false');
+  await database.query("UPDATE users SET display_name='Юлия' WHERE id=$1",[admin]);
   await database.query("UPDATE recipes SET is_published=(id='recipe')");
   await database.query('UPDATE users SET is_blocked=true WHERE id=$1',[blocked]);
   mail.sendReviewDiscussionReply.mockReset();mail.sendReviewDiscussionReply.mockResolvedValue({messageId:'fixture-smtp-id'});
@@ -90,6 +91,51 @@ describe('reply notification transactions, privacy and delivery',()=>{
     expect((await app.inject({method:'PUT',url:'/content/review-comments/'+id,headers:auth(actor),payload:{text:'Исправлено'}})).statusCode).toBe(200);
     expect((await list()).json().items).toHaveLength(1);await run();expect(mail.sendReviewDiscussionReply).toHaveBeenCalledTimes(1);
     expect(mail.sendReviewDiscussionReply.mock.calls[0][1].reply_text).toBe('Исправлено');
+  });
+  it('allows multiple author messages and personal admin messages with consistent attribution',async()=>{
+    await database.query("UPDATE users SET display_name='Мишель-администратор' WHERE id=$1",[admin]);
+    const first=await post(admin,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,{asAuthor:true});
+    const second=await post(admin,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,{asAuthor:true});
+    const personal=await post(admin,'cccccccc-cccc-4ccc-8ccc-cccccccccccc',1,{asAuthor:false});
+    expect([first.statusCode,second.statusCode,personal.statusCode]).toEqual([201,201,201]);
+    expect(first.json().comment).toMatchObject({isAuthor:true,author:'Юлия Воронова',userId:admin,avatar:'images/YV-blog.webp'});
+    expect(second.json().comment.id).not.toBe(first.json().comment.id);
+    expect(personal.json().comment).toMatchObject({isAuthor:false,userId:admin,author:'Мишель-администратор'});
+    expect((await post(admin,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,{asAuthor:true})).statusCode).toBe(200);
+    expect((await post(admin,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,{asAuthor:false})).statusCode).toBe(409);
+    const comments=(await app.inject({url:'/content/reviews/1/comments'})).json().comments;
+    expect(comments.map(comment=>comment.isAuthor)).toEqual([true,true,false]);
+    expect((await list()).json().items.map(item=>item.actor)).toEqual(['Мишель-администратор','Юлия','Юлия']);
+    await run();expect(mail.sendReviewDiscussionReply).toHaveBeenCalledTimes(3);
+    expect(mail.sendReviewDiscussionReply.mock.calls[0][1].actor).toBe('Юлия');
+  });
+  it('requires the current database admin role for explicit author selection',async()=>{
+    expect((await post(actor,undefined,1,{asAuthor:true})).statusCode).toBe(403);
+    expect((await post(admin,undefined,1,{asAuthor:'true'})).statusCode).toBe(400);
+    await database.query("UPDATE users SET role='user' WHERE id=$1",[admin]);
+    try { expect((await post(admin,undefined,1,{asAuthor:true})).statusCode).toBe(403); }
+    finally { await database.query("UPDATE users SET role='admin' WHERE id=$1",[admin]); }
+    expect((await database.query('SELECT count(*)::int AS n FROM review_comments')).rows[0].n).toBe(0);
+  });
+  it('notifies the administrator when the reviewer adds a follow-up to a legacy reply',async()=>{
+    await database.query('INSERT INTO review_replies(review_id,admin_id,text) VALUES(1,$1,$2)',[admin,'Старый ответ']);
+    expect((await post(owner)).statusCode).toBe(201);
+    expect((await post(owner)).statusCode).toBe(200);
+    expect((await list(owner)).json().items).toEqual([]);
+    expect((await list(actor)).json().items).toEqual([]);
+    expect((await list(admin)).json().items).toMatchObject([{actor:'Мишель',is_followup:true,review_id:1,text:'Новый ответ'}]);
+    await run();expect(mail.sendReviewDiscussionReply).toHaveBeenCalledTimes(1);
+    expect(mail.sendReviewDiscussionReply.mock.calls[0][0]).toBe('admin@example.test');
+    expect(mail.sendReviewDiscussionReply.mock.calls[0][1]).toMatchObject({actor:'Мишель',is_followup:true});
+  });
+  it('notifies the responding admin after a new author reply and honors email opt-out',async()=>{
+    await post(admin,undefined,1,{asAuthor:true});
+    await database.query('UPDATE users SET email_review_replies=false WHERE id=$1',[admin]);
+    await post(owner);
+    expect((await list(admin)).json().items).toMatchObject([{is_followup:true,actor:'Мишель'}]);
+    expect((await list(owner)).json().items).toMatchObject([{is_followup:false,actor:'Юлия'}]);
+    await run();expect(mail.sendReviewDiscussionReply).toHaveBeenCalledTimes(1);
+    expect(mail.sendReviewDiscussionReply.mock.calls[0][0]).toBe('owner@example.test');
   });
   it('keeps both paths atomic when notification insertion fails',async()=>{
     const connect=database.pool.connect;

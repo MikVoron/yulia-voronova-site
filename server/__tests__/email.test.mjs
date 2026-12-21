@@ -37,6 +37,15 @@ it('escapes personal reply notifications and links to the exact review and indep
   expect(message.html).toContain('review-replies-settings');
 });
 
+it('describes a reviewer follow-up as a discussion message to the administrator', async () => {
+  sendMail.mockClear();
+  await email.sendReviewDiscussionReply('admin@example.test', { actor:'Заиц',is_followup:true,recipe_name:'Каша',recipe_id:'oats',review_id:65,original_text:'Отзыв',reply_text:'Уточнение' }, 124);
+  const message=sendMail.mock.calls[0][0];
+  expect(message.subject).toBe('Заиц — новое сообщение в обсуждении отзыва');
+  expect(message.html).toContain('Исходный отзыв');
+  expect(message.html).toContain('id=oats#review-65');
+});
+
 beforeEach(() => {
   sendMail.mockClear();
   appendSentCopy.mockClear();

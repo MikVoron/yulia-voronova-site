@@ -82,6 +82,12 @@
                 ${Auth.isLoggedIn() ? button('open', 'Ответить') : `<a class="discussion-button" href="${esc(Auth._loginUrl())}">Войти, чтобы ответить</a>`}
             </div>
             <form class="discussion-form" hidden>
+                ${user()?.role === 'admin' ? `<label class="discussion-identity">Ответить от имени
+                    <select class="discussion-identity-select" name="identity">
+                        <option value="self">Мой аккаунт</option>
+                        <option value="yulia">Юлия Воронова</option>
+                    </select>
+                </label>` : ''}
                 <label>Ваш ответ<textarea class="discussion-input" maxlength="1000" rows="3" required placeholder="Дополните отзыв или задайте вопрос"></textarea></label>
                 <div class="discussion-form-footer"><span class="discussion-counter">0 / 1000</span><button class="discussion-send" type="submit">Отправить</button>${button('cancel', 'Отмена')}</div>
                 <p class="discussion-error" role="status" aria-live="polite"></p>
@@ -110,6 +116,7 @@
         delete form.dataset.commentId;
         delete form.dataset.requestId;
         delete form.dataset.requestText;
+        delete form.dataset.requestIdentity;
         form.querySelector('.discussion-counter').textContent = '0 / 1000';
         form.querySelector('.discussion-error').textContent = '';
         form.querySelector('.discussion-send').textContent = 'Отправить';
@@ -131,11 +138,13 @@
         const send = form.querySelector('.discussion-send');
         if (send.disabled) return;
         const text = form.querySelector('textarea').value.trim();
+        const identity = form.querySelector('.discussion-identity-select');
         const error = form.querySelector('.discussion-error');
         error.textContent = '';
         if (!text || text.length > 1000) { error.textContent = 'Напишите сообщение: от 1 до 1000 символов'; return; }
         send.disabled = true;
         form.querySelector('textarea').readOnly = true;
+        if (identity) identity.disabled = true;
         form.querySelector('[data-discussion-action="cancel"]').disabled = true;
         try {
             const id = Number(form.dataset.commentId);
@@ -145,12 +154,16 @@
                 if (comment) { comment.text = text; comment.updatedAt = new Date().toISOString(); }
             } else {
                 // Reuse the nonce after an uncertain network outcome, so a retry cannot duplicate a post.
-                if (!form.dataset.requestId || form.dataset.requestText !== text) {
+                const selectedIdentity = identity?.value || '';
+                if (!form.dataset.requestId || form.dataset.requestText !== text || form.dataset.requestIdentity !== selectedIdentity) {
                     form.dataset.requestId = crypto.randomUUID();
                     form.dataset.requestText = text;
+                    form.dataset.requestIdentity = selectedIdentity;
                 }
+                const payload = { text, requestId: form.dataset.requestId };
+                if (identity) payload.asAuthor = selectedIdentity === 'yulia';
                 const result = await api('/content/reviews/' + state.review.id + '/comments', {
-                    method: 'POST', body: JSON.stringify({ text, requestId: form.dataset.requestId }),
+                    method: 'POST', body: JSON.stringify(payload),
                 });
                 if (!state.comments.some(item => item.id === result.comment.id)) {
                     state.comments.push(result.comment);
@@ -165,6 +178,7 @@
         finally {
             send.disabled = false;
             form.querySelector('textarea').readOnly = false;
+            if (identity) identity.disabled = false;
             form.querySelector('[data-discussion-action="cancel"]').disabled = false;
         }
     });
@@ -188,6 +202,8 @@
             } else if (form.hidden || form.dataset.commentId) {
                 form.reset(); delete form.dataset.commentId;
             }
+            const identity = form.querySelector('.discussion-identity');
+            if (identity) identity.hidden = action === 'edit';
             form.querySelector('.discussion-send').textContent = action === 'edit' ? 'Сохранить' : 'Отправить';
             form.querySelector('.discussion-counter').textContent = form.querySelector('textarea').value.length + ' / 1000';
             form.hidden = false;

@@ -23,6 +23,8 @@ function mock(file, exports) {
 async function run() {
   await bootstrap.query(`CREATE ROLE smartplate;
     CREATE TABLE users (id uuid PRIMARY KEY, email text, display_name text, avatar text, role text NOT NULL DEFAULT 'user', is_blocked boolean DEFAULT false);
+    CREATE TABLE recipes (id text PRIMARY KEY, is_published boolean DEFAULT true);
+    INSERT INTO recipes(id) VALUES('recipe');
     CREATE TABLE reviews (id serial PRIMARY KEY, recipe_id text NOT NULL, user_id uuid REFERENCES users(id), stars int NOT NULL CHECK(stars BETWEEN 1 AND 5), text text, created_at timestamptz DEFAULT now(), UNIQUE(recipe_id,user_id));
     CREATE TABLE review_avatar_assignments(user_id uuid PRIMARY KEY REFERENCES users(id), position bigint UNIQUE);
     CREATE TABLE review_avatar_counter(id int PRIMARY KEY, next_position bigint);
@@ -31,7 +33,7 @@ async function run() {
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO smartplate;`);
   await bootstrap.query('INSERT INTO users(id,email,display_name,role,is_blocked) VALUES ($1,\'owner@example.test\',\'Анна\',\'user\',false),($2,\'other@example.test\',NULL,\'user\',false),($3,\'admin@example.test\',\'Мишель\',\'admin\',false),($4,\'blocked@example.test\',NULL,\'user\',true)', [owner,other,admin,blocked]);
   await bootstrap.query('INSERT INTO reviews(recipe_id,user_id,stars,text,created_at) VALUES (\'recipe\',$1,4,\'Первый опыт\',\'2026-01-01\'),(\'recipe\',$2,5,\'Отлично\',\'2026-01-02\')', [owner,other]);
-  for (const file of ['023_review_replies.sql','024_review_reply_reactions.sql','041_review_comments.sql','041_review_comments.sql']) {
+  for (const file of ['023_review_replies.sql','024_review_reply_reactions.sql','041_review_comments.sql','041_review_comments.sql','044_review_likes.sql','046_review_reply_notifications.sql','084_review_comment_author.sql']) {
     await bootstrap.query(fs.readFileSync(path.join(root,'server/migrations',file),'utf8'));
   }
   await bootstrap.query('INSERT INTO review_replies(review_id,admin_id,text) VALUES (1,$1,\'Совет Юлии\')', [admin]);

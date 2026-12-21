@@ -889,7 +889,7 @@ const ContentUpdates = {
                 const isPhoto = item.type === 'review_photo';
                 const isReply = item.type === 'review_reply';
                 const isRecipe = item.type === 'recipe' && item.recipe_id && item.recipe_name;
-                const title = isReply ? ((item.actor?.trim() || 'Участник') + ' — ответ на ваш отзыв') : isLike ? (item.comment_id || item.reply_id ? 'Ваш ответ понравился' : 'Ваш отзыв понравился') : isRecipe ? item.recipe_name : (item.title || 'Обновление в Умной тарелке');
+                const title = isReply ? ((item.actor?.trim() || 'Участник') + (item.is_followup ? ' — новое сообщение в обсуждении отзыва' : ' — ответ на ваш отзыв')) : isLike ? (item.comment_id || item.reply_id ? 'Ваш ответ понравился' : 'Ваш отзыв понравился') : isRecipe ? item.recipe_name : (item.title || 'Обновление в Умной тарелке');
                 const href = isReply || isLike || isPhoto ? 'recipe.html?id=' + encodeURIComponent(item.recipe_id) + '#review-' + Number(item.review_id) : isRecipe ? 'recipe.html?id=' + encodeURIComponent(item.recipe_id) : '/#new-block';
                 const photoText = isPhoto ? (item.approved===item.total ? 'Я уже опубликовала ваши фото к рецепту «'+item.recipe_name+'». Спасибо, что делитесь ими! Ваша Юля 🧡' : (item.approved ? 'Часть ваших фото к рецепту «'+item.recipe_name+'» опубликована. ' : 'Ваши фото к рецепту «'+item.recipe_name+'» пока не опубликованы. ')+'Причина: '+(item.reasons || []).join('; ')+'. Буду рада другим фотографиям! Ваша Юля 🧡') : '';
                 const image = isRecipe && item.recipe_photo

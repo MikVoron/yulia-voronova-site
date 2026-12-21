@@ -4,24 +4,23 @@ const { likeFields, publicLikes } = require('./review-likes');
 const { reviewAvatar, assignReviewAvatar } = require('./review-avatars');
 const audit = require('./audit');
 const replyNotifications = require('./review-reply-notifications');
+const { PLATFORM_AUTHOR_USER_ID } = require('./review-author-identity');
 
 const PAGE_SIZE = 20;
 const INITIAL_PAGE_SIZE = 5;
-// Yulia's account, verified against her existing discussion replies. This only
-// controls public attribution; it never grants administrator permissions.
-const PLATFORM_AUTHOR_USER_ID = 'dd0522b3-76f6-45da-a867-bd8e2bb4bff3';
-const fields = `c.id, c.review_id, c.user_id, c.text, c.created_at, c.updated_at,
+const fields = `c.id, c.review_id, c.user_id, c.text, c.as_author, c.created_at, c.updated_at,
   u.display_name, u.avatar, ra.position AS review_avatar_position`;
 const authors = `JOIN users u ON u.id=c.user_id
   LEFT JOIN review_avatar_assignments ra ON ra.user_id=c.user_id`;
 
 function publicComment(row) {
+  const isAuthor = row.as_author ?? (row.user_id === PLATFORM_AUTHOR_USER_ID);
   return {
     id: row.id, userId: row.user_id, text: row.text,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    author: row.display_name?.trim() || 'Участник', avatar: reviewAvatar(row),
-    // Apply to existing replies too, without rewriting their text or identity.
-    isAuthor: row.user_id === PLATFORM_AUTHOR_USER_ID,
+    author: isAuthor ? 'Юлия Воронова' : row.display_name?.trim() || 'Участник',
+    avatar: isAuthor ? 'images/YV-blog.webp' : reviewAvatar(row),
+    isAuthor,
     ...publicLikes(row),
   };
 }
@@ -75,8 +74,12 @@ function registerDiscussionRoutes(fastify) {
     const id = positiveId(req.params.id);
     const text = commentText(req.body);
     const requestId = req.body?.requestId;
+    const asAuthor = req.body?.asAuthor;
     if (!id) return reply.code(400).send({ error: 'Некорректный отзыв' });
     if (!text || text.length > 1000) return reply.code(400).send({ error: 'Напишите сообщение: от 1 до 1000 символов' });
+    if (asAuthor !== undefined && typeof asAuthor !== 'boolean') {
+      return reply.code(400).send({ error: 'Некорректный автор сообщения' });
+    }
     if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
       return reply.code(400).send({ error: 'Некорректный идентификатор сообщения' });
     }
@@ -88,17 +91,24 @@ function registerDiscussionRoutes(fastify) {
         await client.query('ROLLBACK');
         return reply.code(404).send({ error: 'Отзыв не найден' });
       }
+      if (asAuthor !== undefined) {
+        const account = await client.query('SELECT role, is_blocked FROM users WHERE id=$1 FOR NO KEY UPDATE', [req.user.sub]);
+        if (account.rows[0]?.role !== 'admin' || account.rows[0].is_blocked) {
+          await client.query('ROLLBACK');
+          return reply.code(403).send({ error: 'Выбор автора доступен только администратору' });
+        }
+      }
       const inserted = await client.query(
-        `INSERT INTO review_comments (review_id, user_id, request_id, text)
-         VALUES ($1,$2,$3,$4) ON CONFLICT (user_id, request_id) DO NOTHING RETURNING id`,
-        [id, req.user.sub, requestId, text]
+        `INSERT INTO review_comments (review_id, user_id, request_id, text, as_author)
+         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, request_id) DO NOTHING RETURNING id`,
+        [id, req.user.sub, requestId, text, asAuthor ?? null]
       );
       const existing = await client.query(
-        'SELECT id, review_id, text FROM review_comments WHERE user_id=$1 AND request_id=$2',
+        'SELECT id, review_id, text, as_author FROM review_comments WHERE user_id=$1 AND request_id=$2',
         [req.user.sub, requestId]
       );
       const row = existing.rows[0];
-      if (!row || row.review_id !== id || row.text !== text) {
+      if (!row || row.review_id !== id || row.text !== text || (row.as_author ?? null) !== (asAuthor ?? null)) {
         await client.query('ROLLBACK');
         return reply.code(409).send({ error: 'Это сообщение уже отправлено. Обновите обсуждение.' });
       }
