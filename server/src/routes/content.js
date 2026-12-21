@@ -9,6 +9,37 @@ const { registerLikeRoutes, likeFields, publicLikes } = require('../review-likes
 const replyNotifications = require('../review-reply-notifications');
 const { refreshSitemapSafely } = require('../sitemap');
 const { readRecipeTemplate, renderRecipeDocument, relatedIds } = require('../recipe-seo');
+
+// Both the guest API and the public recipe HTML use the same preview projection.
+const GUEST_PREVIEW_INGREDIENTS_SQL = `
+                SELECT COALESCE(jsonb_agg(
+                  jsonb_build_object(
+                    'name',
+                    btrim(regexp_replace(
+                      CASE WHEN jsonb_typeof(item.value) = 'object'
+                        THEN COALESCE(item.value->>'name', '')
+                        ELSE COALESCE(item.value #>> '{}', '')
+                      END,
+                      '[[:space:]]*:[[:space:]]*.*$|[[:space:]]+[—–-][[:space:]]+.*$',
+                      ''
+                    ))
+                  ) ORDER BY item.ordinality
+                ), '[]'::jsonb)
+                FROM jsonb_array_elements(COALESCE(r.ingredients, '[]'::jsonb))
+                  WITH ORDINALITY AS item(value, ordinality)
+                WHERE item.ordinality <= 3
+`;
+const GUEST_PREVIEW_STEPS_SQL = `
+                SELECT COALESCE(jsonb_agg(
+                  CASE WHEN jsonb_typeof(step.value) = 'object'
+                    THEN jsonb_build_object('text', step.value->>'text')
+                    ELSE step.value
+                  END ORDER BY step.ordinality
+                ), '[]'::jsonb)
+                FROM jsonb_array_elements(COALESCE(r.steps, '[]'::jsonb))
+                  WITH ORDINALITY AS step(value, ordinality)
+                WHERE step.ordinality = 1
+`;
 const { getStaticIngredient, readIngredientTemplate, renderIngredientDocument } = require('../ingredient-seo');
 const { readCategoryTemplate, renderCategoryDocument } = require('../category-seo');
 const { readHomeTemplate, loadHomeData, loadIngredientLinks, renderIngredientLinks, renderHomeDocument } = require('../home-seo');
@@ -302,6 +333,10 @@ async function contentRoutes(fastify, options = {}) {
               r.kcal, r.protein, r.fat, r.carbs, r.fiber,
               r.tags, r.photo, r.quote, r.ingredients, r.steps,
               r.main_ingredients,
+              (${GUEST_PREVIEW_INGREDIENTS_SQL}) AS preview_ingredients,
+              (${GUEST_PREVIEW_STEPS_SQL}) AS preview_steps,
+              jsonb_array_length(COALESCE(r.ingredients, '[]'::jsonb)) AS ingredient_count,
+              jsonb_array_length(COALESCE(r.steps, '[]'::jsonb)) AS step_count,
               (SELECT json_agg(json_build_object(
                  'id', s.id, 'name', s.name, 'photo', s.photo, 'tags', s.tags,
                  'time_min', s.time_min, 'time_label', s.time_label,
@@ -501,37 +536,12 @@ async function contentRoutes(fastify, options = {}) {
               CASE WHEN
                 $1 = 'guest'
                 AND COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) IN ('trial', 'pro')
-              THEN (
-                SELECT COALESCE(jsonb_agg(
-                  jsonb_build_object(
-                    'name',
-                    btrim(regexp_replace(
-                      CASE WHEN jsonb_typeof(item.value) = 'object'
-                        THEN COALESCE(item.value->>'name', '')
-                        ELSE COALESCE(item.value #>> '{}', '')
-                      END,
-                      '[[:space:]]*:[[:space:]]*.*$|[[:space:]]+[—–-][[:space:]]+.*$',
-                      ''
-                    ))
-                  ) ORDER BY item.ordinality
-                ), '[]'::jsonb)
-                FROM jsonb_array_elements(COALESCE(r.ingredients, '[]'::jsonb))
-                  WITH ORDINALITY AS item(value, ordinality)
-                WHERE item.ordinality <= 3
+              THEN (${GUEST_PREVIEW_INGREDIENTS_SQL}
               ) ELSE NULL END AS preview_ingredients,
               CASE WHEN
                 $1 = 'guest'
                 AND COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) IN ('trial', 'pro')
-              THEN (
-                SELECT COALESCE(jsonb_agg(
-                  CASE WHEN jsonb_typeof(step.value) = 'object'
-                    THEN jsonb_build_object('text', step.value->>'text')
-                    ELSE step.value
-                  END ORDER BY step.ordinality
-                ), '[]'::jsonb)
-                FROM jsonb_array_elements(COALESCE(r.steps, '[]'::jsonb))
-                  WITH ORDINALITY AS step(value, ordinality)
-                WHERE step.ordinality = 1
+              THEN (${GUEST_PREVIEW_STEPS_SQL}
               ) ELSE NULL END AS preview_steps,
               CASE WHEN
                 $1 = 'guest'

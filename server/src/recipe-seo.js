@@ -74,7 +74,7 @@ function recipeDescription(recipe) {
 }
 
 function recipeContentDescription(recipe) {
-  const isFree = recipe.access_level === 'free' || recipe.is_free === true;
+  const isFree = (recipe.access_level ? recipe.access_level === 'free' : recipe.is_free === true);
   return (isFree && cleanText(recipe.quote)) || recipeDescription(recipe);
 }
 
@@ -111,7 +111,7 @@ function recipeCategories(recipe) {
 }
 
 function buildSchema(recipe) {
-  const isFree = recipe.access_level === 'free' || recipe.is_free === true;
+  const isFree = (recipe.access_level ? recipe.access_level === 'free' : recipe.is_free === true);
   const schema = {
     '@context': 'https://schema.org',
     '@type': isFree ? 'Recipe' : 'WebPage',
@@ -237,7 +237,13 @@ function relatedRecipes(recipe) {
 }
 
 function buildArticle(recipe) {
-  const isFree = recipe.access_level === 'free' || recipe.is_free === true;
+  const isFree = (recipe.access_level ? recipe.access_level === 'free' : recipe.is_free === true);
+  const previewIngredients = !isFree && Array.isArray(recipe.preview_ingredients)
+    ? recipe.preview_ingredients.slice(0, 3).map(ingredientName).filter(Boolean)
+    : [];
+  const previewStep = previewIngredients.length && Array.isArray(recipe.preview_steps)
+    ? stepText(recipe.preview_steps[0])
+    : '';
   const tags = (recipe.tags || []).map(tag => `<li>${escapeHtml(tag)}</li>`).join('');
   const ingredients = isFree
     ? (recipe.ingredients || []).map(ingredientName).filter(Boolean).map(item => `<li>${escapeHtml(item)}</li>`).join('')
@@ -252,11 +258,20 @@ function buildArticle(recipe) {
     <h1>${escapeHtml(recipe.name)}</h1>
     <img src="${escapeHtml(absoluteImage(recipe.photo))}" alt="${escapeHtml(recipe.name)}" width="1200" height="630">
     ${kitchenLink(recipe)}
-    <p class="seo-recipe-description">${escapeHtml(recipeContentDescription(recipe))}</p>
+    <p class="seo-recipe-description">${escapeHtml(cleanText(recipe.quote) || recipeContentDescription(recipe))}</p>
     <dl class="seo-recipe-nutrition"><div><dt>Время</dt><dd>${Number(recipe.time_min || 0)} мин.</dd></div><div><dt>Калорийность</dt><dd>${Number(recipe.kcal || 0)} ккал</dd></div><div><dt>Белки</dt><dd>${Number(recipe.protein || 0)} г</dd></div><div><dt>Жиры</dt><dd>${Number(recipe.fat || 0)} г</dd></div><div><dt>Углеводы</dt><dd>${Number(recipe.carbs || 0)} г</dd></div></dl>
     ${tags ? `<ul class="seo-recipe-tags">${tags}</ul>` : ''}
     ${ingredients ? `<h2>Ингредиенты</h2><ul>${ingredients}</ul>` : ''}
     ${steps ? `<h2>Приготовление</h2><ol>${steps}</ol>` : ''}
+    ${previewIngredients.length ? `<section class="seo-recipe-preview">
+      <h2>Ингредиенты — превью</h2>
+      ${recipe.servings ? `<p>Количество порций: ${Number(recipe.servings)}</p>` : ''}
+      ${recipe.ingredient_count ? `<p>Всего ингредиентов: ${Number(recipe.ingredient_count)}</p>` : ''}
+      <ul>${previewIngredients.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
+      ${previewStep ? `<h2>Приготовление — первый шаг</h2>
+      ${recipe.step_count ? `<p>Всего шагов: ${Number(recipe.step_count)}</p>` : ''}
+      <p>${escapeHtml(previewStep)}</p>` : ''}
+    </section>` : ''}
     ${isFree ? '' : '<p>Полный список ингредиентов и пошаговое приготовление доступны участникам сервиса.</p>'}
     <p><a href="${escapeHtml(recipeUrl(recipe.id))}#recipe">Открыть рецепт в «Умной тарелке»</a></p>
     ${relatedRecipes(recipe)}
@@ -279,7 +294,7 @@ function renderRecipeDocument(template, recipe) {
   document = upsertMeta(document, 'property', 'og:title', title);
   document = upsertMeta(document, 'property', 'og:description', description);
   document = upsertMeta(document, 'property', 'og:url', canonical);
-  document = upsertMeta(document, 'property', 'og:type', recipe.access_level === 'free' || recipe.is_free === true ? 'article' : 'website');
+  document = upsertMeta(document, 'property', 'og:type', (recipe.access_level ? recipe.access_level === 'free' : recipe.is_free === true) ? 'article' : 'website');
   document = upsertMeta(document, 'property', 'og:image', SOCIAL_IMAGE);
   document = upsertMeta(document, 'property', 'og:image:url', SOCIAL_IMAGE);
   document = upsertMeta(document, 'property', 'og:image:secure_url', SOCIAL_IMAGE);

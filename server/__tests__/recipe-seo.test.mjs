@@ -139,6 +139,24 @@ describe('server recipe SEO document', () => {
     expect(html).toContain('"@type":"WebPage"');
   });
 
+  it('renders the public guest projection without exposing the private recipe', () => {
+    const html = recipeSeo.renderRecipeDocument(template, {
+      id: 'paid-preview', name: 'Котлеты', access_level: 'trial', servings: 8,
+      ingredients: [{ name: 'Чечевица: 350 г' }, { name: 'Секретный ингредиент' }],
+      steps: [{ text: 'Замочите чечевицу', photo: 'private-step.webp' }, { text: 'Секретный шаг' }],
+      preview_ingredients: [{ name: 'Чечевица' }, { name: 'Лук' }, { name: 'Морковь' }],
+      preview_steps: [{ text: 'Замочите чечевицу' }], ingredient_count: 10, step_count: 8,
+    });
+    expect(html).toContain('<li>Чечевица</li>');
+    expect(html).toContain('<p>Замочите чечевицу</p>');
+    expect(html).toContain('Количество порций: 8');
+    expect(html).toContain('Всего шагов: 8');
+    expect(html).not.toContain('350 г');
+    expect(html).not.toContain('Секретный');
+    expect(html).not.toContain('private-step.webp');
+    expect(html).toContain('"@type":"WebPage"');
+  });
+
   it('resolves relative step photos without changing absolute URLs or covers', () => {
     const schema = recipeSeo.buildSchema({
       id: 'photo-paths', name: 'Photos', access_level: 'free', photo: 'images/cover.webp',
