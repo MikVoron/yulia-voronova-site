@@ -2230,12 +2230,11 @@
 					<!-- Reviews section -->
 					<section class="reviews-section" id="reviews-section" aria-labelledby="reviews-title">
 						<h2 class="reviews-title" id="reviews-title" tabindex="-1">Отзывы</h2>
-                        <div id="reviews-list" style="margin-bottom:16px"></div>
 						<div class="review-form-wrap" id="review-form-wrap" data-recipe-action="close-review-outside">
 							${Auth.isLoggedIn() ? `
 							<div class="review-form">
 								<button class="review-form-modal-close" type="button" data-recipe-action="close-review-form" aria-label="Закрыть">×</button>
-								<h3 class="review-form-title" id="review-form-title">Оставить отзыв</h3>
+								<h3 class="review-form-title" id="review-form-title">Оставить свой отзыв о рецепте</h3>
 								<div>
 									<div class="review-form-label" id="review-rating-label">Оцените рецепт</div>
 									<div class="review-form-stars" id="review-form-stars" role="group" aria-labelledby="review-rating-label">
@@ -2251,6 +2250,7 @@
 								<button class="recipe-review-submit" id="review-submit-btn" type="button" data-recipe-action="submit-review">Отправить отзыв</button>
                             </div>` : `<div style="font-size:13px;color:var(--text-3);margin-bottom:12px"><a href="${Auth._loginUrl()}" style="color:var(--accent);text-decoration:underline">Войдите</a>, чтобы оставить отзыв</div>`}
 						</div>
+                        <div id="reviews-list" style="margin-top:16px"></div>
 					</section>
                 </div>
 
@@ -4126,7 +4126,7 @@
                     </div>
                     <div class="review-stars-row">${starsHtml}</div>
                     <div class="review-text">${escHtml(rv.text)}</div>
-                    ${ReviewDiscussions.render(rv)}
+                    ${ReviewDiscussions.render(rv, { canLeaveReview: Auth.isLoggedIn() && !hasOwnReview })}
                     ${replyAction}
                     ${replyEditor}
                 </div>`;

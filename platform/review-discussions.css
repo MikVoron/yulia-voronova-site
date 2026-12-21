@@ -27,6 +27,7 @@
 .discussion-actions, .discussion-form-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; }
 .discussion-button { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 0; border: 0; background: transparent; color: var(--accent, #c64e20); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .discussion-form { padding-top: 10px; }
+.discussion-own-review { margin-top: 4px; }
 .discussion-form label { display: block; font-size: 12px; font-weight: 600; }
 .discussion-identity { margin-bottom: 12px; }
 .discussion-identity-select { display: block; margin-top: 7px; min-height: 40px; max-width: 100%; padding: 7px 10px; border: 1px solid var(--border, #cfc6bd); border-radius: 0; background: #fff; color: var(--text, #222); font: inherit; font-size: 13px; }

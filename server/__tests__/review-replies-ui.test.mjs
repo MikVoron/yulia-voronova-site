@@ -18,10 +18,10 @@ describe('recipe review reply UI', () => {
   });
 
   it('shows public author replies and exposes the admin-only reply action', () => {
-    expect(categoryPage).toContain('ReviewDiscussions.render(rv)');
+    expect(categoryPage).toContain('ReviewDiscussions.render(rv,');
     expect(categoryPage).toContain('data-category-action="submit-review-reply"');
     expect(categoryPage).toContain("Auth.api('/admin/reviews/' + id + '/reply'");
-    expect(recipePage).toContain('ReviewDiscussions.render(rv)');
+    expect(recipePage).toContain('ReviewDiscussions.render(rv,');
     expect(discussions).toContain('Юлия Воронова');
     expect(discussions).toContain('Автор Умной тарелки');
     expect(discussions).toContain('discussion-author-badge-short');
@@ -44,7 +44,7 @@ describe('recipe review reply UI', () => {
 
   it('uses shared likes for author replies in both review views', () => {
     for (const source of [recipePage, categoryPage]) {
-      expect(source).toContain('ReviewDiscussions.render(rv)');
+      expect(source).toContain('ReviewDiscussions.render(rv,');
       expect(source.includes('Полезный ответ')).toBe(false);
       expect(source.includes('/reply-helpful')).toBe(false);
     }

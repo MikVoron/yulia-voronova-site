@@ -25,6 +25,13 @@ describe('review reply recipient formatting', () => {
     expect(replyText({authorName:'Женя',userId:'owner'},'Дополнение','owner')).toBe('Дополнение');
   });
 
+  it('addresses the participant replying to the reviewer', () => {
+    expect(replyText({authorName:'Мишель',userId:'owner'},'Спасибо!','owner','НАТАША'))
+      .toBe('<strong class="discussion-recipient">НАТАША</strong>, Спасибо!');
+    expect(replyText({authorName:'Мишель',userId:'owner'},'НАТАША, спасибо!','owner','НАТАША'))
+      .toBe('<strong class="discussion-recipient">НАТАША</strong>, спасибо!');
+  });
+
   it.each(['Женя, спасибо!','женя: спасибо!','Женя! Спасибо!'])('emphasizes a typed greeting without duplicating it: %s', text => {
     expect(replyText({authorName:'Женя'},text,'sender').replace(/<[^>]+>/g,'')).toBe(text);
   });

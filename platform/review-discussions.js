@@ -8,16 +8,21 @@
     const button = (action, label, id = '') => `<button type="button" class="discussion-button" data-discussion-action="${action}" data-comment-id="${id}">${label}</button>`;
     const date = value => esc(new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
 
-    function replyText(review, text, senderUserId) {
+    function replyText(review, text, senderUserId, replyToName = null) {
         const value = String(text ?? '');
-        const name = typeof review.authorName === 'string' ? review.authorName.trim() : '';
-        if (!name || (senderUserId && senderUserId === review.userId)) return esc(value);
+        const recipient = senderUserId && senderUserId === review.userId ? replyToName : review.authorName;
+        const name = typeof recipient === 'string' ? recipient.trim() : '';
+        if (!name) return esc(value);
         // Keep an existing typed greeting intact and emphasize its name once.
         const leading = value.slice(0, name.length);
         if (leading.toLocaleLowerCase('ru-RU') === name.toLocaleLowerCase('ru-RU') && /^[,:!]/.test(value.slice(name.length))) {
             return `<strong class="discussion-recipient">${esc(leading)}</strong>${esc(value.slice(name.length))}`;
         }
         return `<strong class="discussion-recipient">${esc(name)}</strong>, ${esc(value)}`;
+    }
+
+    function replyRecipient(review) {
+        return user()?.id === review.userId ? review.followupName : review.authorName;
     }
 
     function like(type, id, item) {
@@ -57,7 +62,7 @@
                 ${comment.isAuthor ? authorBadge() : comment.userId === state.review.userId ? '<span class="discussion-origin">Автор отзыва</span>' : ''}
                 <time datetime="${esc(comment.createdAt)}">${date(comment.createdAt)}</time>
             </div>
-            <div class="discussion-text">${replyText(state.review, comment.text, comment.userId)}</div>
+            <div class="discussion-text">${replyText(state.review, comment.text, comment.userId, comment.replyToName)}</div>
             <div class="discussion-actions">${like(isLegacy ? 'reply' : 'comment', isLegacy ? state.review.id : comment.id, comment)}${!isLegacy && own ? button('edit', 'Редактировать', Number(comment.id)) : ''}${!isLegacy && (own || admin) ? button('delete', 'Удалить', Number(comment.id)) : ''}</div>
         </article>`;
     }
@@ -68,18 +73,21 @@
         return items.sort((a, b) => new Date(a.at) - new Date(b.at) || a.id - b.id).map(item => item.html).join('');
     }
 
-    function render(review) {
+    function render(review, { canLeaveReview = false } = {}) {
         const comments = Array.isArray(review.comments) ? review.comments : [];
         const state = { review, comments: [...comments], count: Number(review.commentCount) || comments.length,
             legacyHtml: legacy(review),
             after: comments.at(-1)?.id || 0, hasMore: Number(review.commentCount) > comments.length };
         states.set(Number(review.id), state);
+        const ownReview = user()?.id === review.userId;
+        const recipient = replyRecipient(review);
+        const replyLabel = recipient ? `Ответить участнику «${esc(recipient)}»` : ownReview ? 'Ответить в обсуждении' : 'Ответить на отзыв';
         return `${window.ReviewPhotos ? ReviewPhotos.markup(review) : ''}<section class="review-discussion" data-discussion-id="${Number(review.id)}" aria-label="Обсуждение отзыва">
             <div class="discussion-review-like">${like('review', review.id, review)}</div>
             <div class="discussion-messages">${messages(state)}</div>
             <div class="discussion-actions">
                 <button type="button" class="discussion-button discussion-more" data-discussion-action="more"${state.hasMore ? '' : ' hidden'}>Показать ещё сообщения</button>
-                ${Auth.isLoggedIn() ? button('open', 'Ответить') : `<a class="discussion-button" href="${esc(Auth._loginUrl())}">Войти, чтобы ответить</a>`}
+                ${Auth.isLoggedIn() ? button('open', replyLabel) : `<a class="discussion-button" href="${esc(Auth._loginUrl())}">Войти, чтобы ответить на отзыв</a>`}
             </div>
             <form class="discussion-form" hidden>
                 ${user()?.role === 'admin' ? `<label class="discussion-identity">Ответить от имени
@@ -88,8 +96,9 @@
                         <option value="yulia">Юлия Воронова</option>
                     </select>
                 </label>` : ''}
-                <label>Ваш ответ<textarea class="discussion-input" maxlength="1000" rows="3" required placeholder="Дополните отзыв или задайте вопрос"></textarea></label>
-                <div class="discussion-form-footer"><span class="discussion-counter">0 / 1000</span><button class="discussion-send" type="submit">Отправить</button>${button('cancel', 'Отмена')}</div>
+                <label><span class="discussion-reply-label">${recipient ? `Ответ участнику «${esc(recipient)}»` : 'Сообщение в обсуждении отзыва'}</span><textarea class="discussion-input" maxlength="1000" rows="3" required placeholder="Напишите ответ участнику обсуждения"></textarea></label>
+                <div class="discussion-form-footer"><span class="discussion-counter">0 / 1000</span><button class="discussion-send" type="submit">Отправить ответ</button>${button('cancel', 'Отмена')}</div>
+                ${canLeaveReview ? `<div class="discussion-own-review">${button('own-review', 'Оставить свой отзыв о рецепте')}</div>` : ''}
                 <p class="discussion-error" role="status" aria-live="polite"></p>
             </form>
             <p class="discussion-status" role="status" aria-live="polite"></p>
@@ -119,7 +128,7 @@
         delete form.dataset.requestIdentity;
         form.querySelector('.discussion-counter').textContent = '0 / 1000';
         form.querySelector('.discussion-error').textContent = '';
-        form.querySelector('.discussion-send').textContent = 'Отправить';
+        form.querySelector('.discussion-send').textContent = 'Отправить ответ';
         root.querySelector('[data-discussion-action="open"]')?.focus({ preventScroll: true });
     }
 
@@ -192,6 +201,12 @@
         const action = control.dataset.discussionAction;
         const id = Number(control.dataset.commentId);
         if (action === 'cancel') { closeForm(root); return; }
+        if (action === 'own-review') {
+            const reviewForm = root.closest('#reviews-section')?.querySelector('.review-form') || root.closest('#comments-body')?.querySelector('.comments-form:not([hidden])');
+            reviewForm?.scrollIntoView({ block: 'center' });
+            reviewForm?.querySelector('textarea')?.focus({ preventScroll: true });
+            return;
+        }
         if (action === 'open' || action === 'edit') {
             if (form.querySelector('.discussion-send').disabled) return;
             if (action === 'edit') {
@@ -204,7 +219,11 @@
             }
             const identity = form.querySelector('.discussion-identity');
             if (identity) identity.hidden = action === 'edit';
-            form.querySelector('.discussion-send').textContent = action === 'edit' ? 'Сохранить' : 'Отправить';
+            const ownReview = form.querySelector('.discussion-own-review');
+            if (ownReview) ownReview.hidden = action === 'edit';
+            const recipient = replyRecipient(state.review);
+            form.querySelector('.discussion-reply-label').textContent = action === 'edit' ? 'Редактировать сообщение' : recipient ? `Ответ участнику «${recipient}»` : 'Сообщение в обсуждении отзыва';
+            form.querySelector('.discussion-send').textContent = action === 'edit' ? 'Сохранить' : 'Отправить ответ';
             form.querySelector('.discussion-counter').textContent = form.querySelector('textarea').value.length + ' / 1000';
             form.hidden = false;
             form.querySelector('textarea').focus();

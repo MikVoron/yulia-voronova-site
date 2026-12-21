@@ -46,6 +46,7 @@ beforeEach(async()=>{
   await database.query('TRUNCATE review_comments,review_replies,review_reply_notifications RESTART IDENTITY CASCADE');
   await database.query('UPDATE users SET notify_review_replies=true,email_review_replies=true,is_blocked=false');
   await database.query("UPDATE users SET display_name='Юлия' WHERE id=$1",[admin]);
+  await database.query("UPDATE users SET display_name='Женя' WHERE id=$1",[actor]);
   await database.query("UPDATE recipes SET is_published=(id='recipe')");
   await database.query('UPDATE users SET is_blocked=true WHERE id=$1',[blocked]);
   mail.sendReviewDiscussionReply.mockReset();mail.sendReviewDiscussionReply.mockResolvedValue({messageId:'fixture-smtp-id'});
@@ -136,6 +137,29 @@ describe('reply notification transactions, privacy and delivery',()=>{
     expect((await list(owner)).json().items).toMatchObject([{is_followup:false,actor:'Юлия'}]);
     await run();expect(mail.sendReviewDiscussionReply).toHaveBeenCalledTimes(1);
     expect(mail.sendReviewDiscussionReply.mock.calls[0][0]).toBe('owner@example.test');
+  });
+  it('addresses a reviewer follow-up to the latest participant and notifies that participant',async()=>{
+    await database.query("UPDATE users SET display_name='НАТАША' WHERE id=$1",[actor]);
+    await authorReply();
+    await post(actor);
+    const followup=await post(owner);
+    expect(followup.statusCode).toBe(201);
+    expect(followup.json().comment.replyToName).toBe('НАТАША');
+    expect((await list(actor)).json().items).toMatchObject([{actor:'Мишель',is_followup:true}]);
+    expect((await list(admin)).json().items).toEqual([]);
+    const summaries=await require('../src/review-discussions').discussionSummaries([1]);
+    expect(summaries.get(1)).toMatchObject({followupName:'НАТАША',comments:[{replyToName:null},{replyToName:'НАТАША'}]});
+    await post(admin,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,{asAuthor:true});
+    const comments=(await app.inject({url:'/content/reviews/1/comments?after=1'})).json().comments;
+    expect(comments[0].replyToName).toBe('НАТАША');
+  });
+  it('does not invent a name for an anonymous recipient',async()=>{
+    await database.query("UPDATE users SET display_name=NULL WHERE id=$1",[actor]);
+    // Existing anonymous avatar assignment avoids allocating a new avatar in the fixture.
+    await database.query('INSERT INTO review_avatar_assignments(user_id,position) VALUES($1,3) ON CONFLICT DO NOTHING',[actor]);
+    await post(actor);
+    expect((await post(owner)).json().comment.replyToName).toBe(null);
+    expect((await list(actor)).json().items).toMatchObject([{is_followup:true}]);
   });
   it('keeps both paths atomic when notification insertion fails',async()=>{
     const connect=database.pool.connect;

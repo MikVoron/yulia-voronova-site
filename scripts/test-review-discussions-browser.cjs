@@ -48,7 +48,7 @@ async function run() {
             await context.addInitScript(user=>{if(user){localStorage.setItem('hp_user',JSON.stringify(user));sessionStorage.setItem('hp_st','fixture');}},currentUser);
             const recipe = {id:'fixture',name:'Тестовый рецепт',cat:'breakfasts',categories:['breakfasts'],access_level:'free',is_free:true,is_published:true,ingredients:[{name:'Овсянка',amount:40,unit:'г'}],steps:[{text:'Приготовьте кашу.'}],main_ingredients:['oatmeal'],photo:'images/YV-blog.webp',kcal:100};
             const recipient = Object.hasOwn(scenario,'recipient') ? scenario.recipient : 'Анна';
-            const reviews = [{id:1,stars:4,text:'Первый опыт',userId:'u1',author:recipient||'Аноним',authorName:recipient,createdAt:'2026-09-30T10:00:00.000Z',reply:{text:'Попробуйте сократить время.',createdAt:'2026-10-01T10:05:30.000Z',helpfulCount:2,helpfulByCurrentUser:false}},{id:2,stars:5,text:'Отлично',userId:'u2',author:'Мария',authorName:'Мария',createdAt:'2026-09-30T11:00:00.000Z',reply:null,comments:[],commentCount:0}];
+            const reviews = [{id:1,stars:4,text:'Первый опыт',userId:'u1',author:recipient||'Аноним',authorName:recipient,followupName:'Мария',createdAt:'2026-09-30T10:00:00.000Z',reply:{text:'Попробуйте сократить время.',createdAt:'2026-10-01T10:05:30.000Z',helpfulCount:2,helpfulByCurrentUser:false}},{id:2,stars:5,text:'Отлично',userId:'u2',author:'Мария',authorName:'Мария',createdAt:'2026-09-30T11:00:00.000Z',reply:null,comments:[],commentCount:0}];
             await page.route('**/*',async route=>{
                 const url = new URL(route.request().url());
                 const method = route.request().method();
@@ -65,7 +65,7 @@ async function run() {
                     if(p==='/content/reviews/1/comments'&&method==='POST') {
                         fixture.posts.push(payload);
                         let comment = fixture.saved.get(payload.requestId);
-                        if(!comment){comment={id:100+fixture.saved.size,userId:scenario.id,author:payload.asAuthor?'Юлия Воронова':displayName,avatar:'images/YV-blog.webp?personal-avatar',text:payload.text,createdAt:'2026-10-26T10:00:00.000Z',isAuthor:payload.asAuthor===true};fixture.saved.set(payload.requestId,comment);fixture.comments.push(comment);}
+                        if(!comment){comment={id:100+fixture.saved.size,userId:scenario.id,author:payload.asAuthor?'Юлия Воронова':displayName,avatar:'images/YV-blog.webp?personal-avatar',text:payload.text,createdAt:'2026-10-26T10:00:00.000Z',isAuthor:payload.asAuthor===true,replyToName:scenario.id==='u1'?'Мария':null};fixture.saved.set(payload.requestId,comment);fixture.comments.push(comment);}
                         if(fixture.failOnce){fixture.failOnce=false;return route.abort('connectionfailed');}
                         return json({comment},201);
                     }
@@ -99,6 +99,13 @@ async function run() {
                 assert.equal(await first.locator('[data-discussion-action="delete"]').count(),['u1','admin'].includes(scenario.id)?1:0);
                 await thread.locator('[data-discussion-action="open"]').click();
                 const textarea=thread.locator('textarea');
+                if(scenario.id==='u1') assert.match(await thread.locator('.discussion-reply-label').innerText(),/Мария/);
+                else {
+                    const reviewField=page.locator(scenario.view==='recipe'?'#review-text':'#c-text');
+                    assert.equal(await reviewField.evaluate((element)=>Boolean(element.compareDocumentPosition(document.querySelector('.review-discussion'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+                    await thread.locator('[data-discussion-action="own-review"]').click();
+                    assert.equal(await reviewField.evaluate(element=>document.activeElement===element),true);
+                }
                 const identity=thread.locator('.discussion-identity-select');
                 assert.equal(await identity.count(),scenario.id==='admin'?1:0);
                 if(scenario.id==='admin')assert.equal(await identity.inputValue(),'self');
@@ -122,7 +129,7 @@ async function run() {
                 assert.equal(await own.locator('.discussion-author-badge').count(),0);
                 assert.equal(await own.locator('.discussion-avatar').getAttribute('src'),'images/YV-blog.webp?personal-avatar');
                 assert.match(await thread.innerText(), /Ответ Юлии|Юлия Воронова/i);
-                const expectedRecipient = scenario.id !== 'u1' ? recipient : null;
+                const expectedRecipient = scenario.id !== 'u1' ? recipient : 'Мария';
                 assert.equal(await own.locator('.discussion-recipient').count(),expectedRecipient?1:0);
                 if(expectedRecipient) {
                     assert.equal(await own.locator('.discussion-recipient').innerText(),expectedRecipient);

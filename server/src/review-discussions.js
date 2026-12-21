@@ -4,13 +4,16 @@ const { likeFields, publicLikes } = require('./review-likes');
 const { reviewAvatar, assignReviewAvatar } = require('./review-avatars');
 const audit = require('./audit');
 const replyNotifications = require('./review-reply-notifications');
-const { PLATFORM_AUTHOR_USER_ID } = require('./review-author-identity');
+const { PLATFORM_AUTHOR_USER_ID, recentReviewParticipant } = require('./review-author-identity');
 
 const PAGE_SIZE = 20;
 const INITIAL_PAGE_SIZE = 5;
 const fields = `c.id, c.review_id, c.user_id, c.text, c.as_author, c.created_at, c.updated_at,
-  u.display_name, u.avatar, ra.position AS review_avatar_position`;
+  u.display_name, u.avatar, ra.position AS review_avatar_position,
+  CASE WHEN c.user_id=thread.user_id THEN
+    (SELECT name FROM ${recentReviewParticipant('thread', 'c')} recipient) END AS reply_to_name`;
 const authors = `JOIN users u ON u.id=c.user_id
+  JOIN reviews thread ON thread.id=c.review_id
   LEFT JOIN review_avatar_assignments ra ON ra.user_id=c.user_id`;
 
 function publicComment(row) {
@@ -21,6 +24,7 @@ function publicComment(row) {
     author: isAuthor ? 'Юлия Воронова' : row.display_name?.trim() || 'Участник',
     avatar: isAuthor ? 'images/YV-blog.webp' : reviewAvatar(row),
     isAuthor,
+    replyToName: row.reply_to_name ?? null,
     ...publicLikes(row),
   };
 }
@@ -31,6 +35,7 @@ async function discussionSummaries(reviewIds, userId = null) {
   const result = await db.query(
     `SELECT r.id AS review_id,
        (SELECT COUNT(*)::int FROM review_comments c WHERE c.review_id=r.id) AS comment_count,
+       (SELECT name FROM ${recentReviewParticipant('r')} recipient) AS followup_name,
        COALESCE((SELECT json_agg(page ORDER BY page.id) FROM (
          SELECT ${fields}, ${likeFields('comment', 'c.id', '$3::uuid')} FROM review_comments c ${authors}
          WHERE c.review_id=r.id ORDER BY c.id LIMIT $2
@@ -39,6 +44,7 @@ async function discussionSummaries(reviewIds, userId = null) {
   );
   return new Map(result.rows.map(row => [row.review_id, {
     comments: row.comments.map(publicComment), commentCount: Number(row.comment_count),
+    followupName: row.followup_name ?? null,
   }]));
 }
 

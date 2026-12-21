@@ -688,7 +688,7 @@
                         </div>
                         <div style="margin-bottom:4px">${starsHtml(rv.stars)}</div>
                         ${rv.text ? `<div style="font-size:13px;color:var(--text);line-height:1.5">${escHtml(rv.text)}</div>` : ''}
-                        ${ReviewDiscussions.render(rv)}
+                        ${ReviewDiscussions.render(rv, { canLeaveReview: Auth.isLoggedIn() && !hasOwnReview })}
                     </div>
                 </div>`;
             }).join('')}</div>`
@@ -696,17 +696,18 @@
 
         _commentStars = 0;
         const formHtml = Auth.isLoggedIn()
-            ? `${hasOwnReview ? '<p style="font-size:13px">Ваш отзыв опубликован. Дополните его в обсуждении.<br><button type="button" class="discussion-button" data-ingredient-action="edit-own-review">Редактировать отзыв и оценку</button></p>' : ''}<div class="comments-form" style="margin-top:14px" ${hasOwnReview ? 'hidden' : ''}>
+            ? `${hasOwnReview ? '<p style="font-size:13px">Ваш отзыв опубликован. Дополните его в обсуждении.<br><button type="button" class="discussion-button" data-ingredient-action="edit-own-review">Редактировать отзыв и оценку</button></p>' : ''}<div class="comments-form" style="margin:14px 0" ${hasOwnReview ? 'hidden' : ''}>
+                <h3 style="font-size:16px;margin:0 0 10px">Оставить свой отзыв о рецепте</h3>
                 <div class="c-star-row">
                     <label>Оценка:</label>
                     ${[1,2,3,4,5].map(i => `<span class="cstar" data-n="${i}" data-ingredient-action="select-comment-star" data-rating="${i}">★</span>`).join('')}
                 </div>
                 <textarea class="c-input" id="c-text" maxlength="1000" placeholder="Ваш отзыв может помочь другим пользователям сделать выбор." rows="3"></textarea>
-                <button class="btn btn-orange btn-full" id="c-submit-btn" data-ingredient-action="submit-comment">Отправить</button>
+                <button class="btn btn-orange btn-full" id="c-submit-btn" data-ingredient-action="submit-comment">Отправить отзыв</button>
             </div>`
             : `<div style="text-align:center;padding:16px;color:var(--text-3);font-size:13px"><a href="${Auth._loginUrl()}" style="color:var(--accent);text-decoration:underline">Войдите</a>, чтобы оставить отзыв</div>`;
 
-        document.getElementById('comments-body').innerHTML = list + formHtml;
+        document.getElementById('comments-body').innerHTML = formHtml + list;
     }
 
     function editOwnComment() {
@@ -714,6 +715,7 @@
         if (!own) return;
         const form = document.querySelector('#comments-body .comments-form');
         form.hidden = false;
+        form.querySelector('h3').textContent = 'Редактировать свой отзыв';
         document.getElementById('c-text').value = own.text || '';
         selectStar(own.stars);
         document.getElementById('c-submit-btn').textContent = 'Сохранить';
@@ -749,6 +751,7 @@
         const text = (document.getElementById('c-text')?.value || '').trim();
 
         const btn = document.getElementById('c-submit-btn');
+        const originalLabel = btn?.textContent;
         if (btn) { btn.disabled = true; btn.textContent = '...'; }
         try {
             const body = { recipe_id: commentsRecipeId, stars: _commentStars, text: text || '⭐' };
@@ -766,7 +769,7 @@
         } catch (e) {
             showToast('Ошибка сети');
         } finally {
-            if (btn) { btn.disabled = false; btn.textContent = 'Отправить'; }
+            if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
         }
     }
 

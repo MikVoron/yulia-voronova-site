@@ -3,23 +3,14 @@ const { randomUUID } = require('node:crypto');
 const db = require('./db');
 const email = require('./email');
 const { authenticate } = require('./middleware');
-const { PLATFORM_AUTHOR_USER_ID } = require('./review-author-identity');
+const { PLATFORM_AUTHOR_USER_ID, recentReviewParticipant } = require('./review-author-identity');
 
 const authorComment = `COALESCE(c.as_author, c.user_id='${PLATFORM_AUTHOR_USER_ID}'::uuid)`;
 const actorName = `CASE WHEN n.reply_id IS NOT NULL OR ${authorComment} THEN 'Юлия'
   ELSE COALESCE(NULLIF(trim(a.display_name),''),'Участник') END`;
 
-// A follow-up by the reviewer goes to the last administrator or platform author
-// who already replied to this review. Initial self-comments still have no recipient.
-const followupRecipient = `(SELECT responder.user_id FROM (
-  SELECT c.user_id, c.created_at, c.id FROM review_comments c
-  JOIN users author ON author.id=c.user_id
-  WHERE c.review_id=r.id AND c.id<m.id AND c.user_id<>r.user_id
-    AND (author.role='admin' OR ${authorComment})
-  UNION ALL
-  SELECT rp.admin_id, rp.created_at, 0 FROM review_replies rp
-  WHERE rp.review_id=r.id AND rp.admin_id<>r.user_id AND rp.created_at<=m.created_at
-) responder ORDER BY responder.created_at DESC, responder.id DESC LIMIT 1)`;
+// The recipient of the notification is the same participant shown in the greeting.
+const followupRecipient = `(SELECT user_id FROM ${recentReviewParticipant('r', 'm')} recipient)`;
 
 // Both creation paths call this in the same transaction as the new message.
 async function enqueue(client, type, id) {
