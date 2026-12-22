@@ -7,6 +7,13 @@
       "author": "Юлия Воронова",
       "bio": "семейный нутрициолог и автор рецептов «Умной тарелки». Уже несколько лет Юлия публикует рецепты и показывает их приготовление на YouTube, во ВКонтакте и на других площадках.",
       "catalog": "Каталог",
+      "menuAndDelivery": "Меню и доставка",
+      "contactKitchen": "Связаться с кухней",
+      "socialNetworks": "Социальные сети",
+      "offerDetails": "Подробнее →",
+      "freeCityDelivery": "Бесплатная доставка по Белграду",
+      "offerThrough": "До {date} включительно",
+      "offerTerms": "На все заказы до {date} включительно",
       "platform": "Умная тарелка",
       "note": "Полуфабрикаты передаём замороженными, в вакуумных пакетах.",
       "photoCooked": "Готовые",
@@ -148,7 +155,7 @@
       "cartEmpty": "Пока здесь ничего нет",
       "promotionFirst": "Первая доставка — бесплатно",
       "promotionAllOrders": "Бесплатная доставка до {date} включительно",
-      "allOrdersText": "Акция действует на все заказы.",
+      "allOrdersText": "На все заказы",
       "addressPrompt": "Укажите район, улицу и дом.",
       "addressReview": "Проверим адрес и свяжемся с вами до подтверждения заказа.",
       "promotionBanner": "Бесплатная доставка до {date} включительно в зонах акции",
@@ -267,6 +274,13 @@
       "author": "Julija Voronova",
       "bio": "savetnica za porodičnu ishranu i autorka recepata platforme „Umnaja tarelka“. Već nekoliko godina objavljuje recepte i prikazuje pripremu na YouTube-u, VK-u i drugim platformama.",
       "catalog": "Ponuda",
+      "menuAndDelivery": "Ponuda i dostava",
+      "contactKitchen": "Kontaktirajte kuhinju",
+      "socialNetworks": "Društvene mreže",
+      "offerDetails": "Detaljnije →",
+      "freeCityDelivery": "Besplatna dostava u Beogradu",
+      "offerThrough": "Poslednji dan akcije je {date}",
+      "offerTerms": "Za sve porudžbine · poslednji dan akcije je {date}",
       "platform": "Umnaja tarelka",
       "note": "Proizvodi se isporučuju zamrznuti, u vakuumskim kesama.",
       "photoCooked": "Pripremljeno",
@@ -408,7 +422,7 @@
       "cartEmpty": "Ovde još nema ničega",
       "promotionFirst": "Prva dostava je besplatna",
       "promotionAllOrders": "Besplatna dostava zaključno sa {date}",
-      "allOrdersText": "Akcija važi za sve porudžbine.",
+      "allOrdersText": "Za sve porudžbine",
       "addressPrompt": "Unesite deo grada, ulicu i kućni broj.",
       "addressReview": "Proverićemo adresu i javiti vam se pre potvrde porudžbine.",
       "promotionBanner": "Besplatna dostava u zonama akcije zaključno sa {date}",
@@ -527,6 +541,13 @@
       "author": "Yulia Voronova",
       "bio": "family nutritionist and SmartPlate recipe author. Yulia has been sharing recipes and showing how to prepare them on YouTube, VK and other platforms for several years.",
       "catalog": "Products",
+      "menuAndDelivery": "Menu and delivery",
+      "contactKitchen": "Contact the kitchen",
+      "socialNetworks": "Social media",
+      "offerDetails": "Details →",
+      "freeCityDelivery": "Free delivery in Belgrade",
+      "offerThrough": "Through {date}",
+      "offerTerms": "On all orders through {date}",
       "platform": "SmartPlate",
       "note": "Products are supplied frozen in vacuum-sealed bags.",
       "photoCooked": "Cooked",
@@ -662,7 +683,7 @@
       "cartEmpty": "There’s nothing here yet",
       "promotionFirst": "First delivery is free",
       "promotionAllOrders": "Free delivery through {date}",
-      "allOrdersText": "This offer applies to all orders.",
+      "allOrdersText": "On all orders",
       "addressPrompt": "Enter the district, street and house number.",
       "addressReview": "We’ll check the address and contact you before confirming your order.",
       "promotionBanner": "Free delivery in eligible zones through {date}",
@@ -968,9 +989,13 @@
     cook.setAttribute('aria-describedby', heading.id);
     preview.setAttribute('aria-describedby', heading.id);
     photoButton.className = 'card-photo';
-    photos.append(photoButton, preview);
+    photos.append(photoButton);
     const get = selector => sheet.querySelector(selector);
     const diet = card.querySelector('.belgrade-product-diet');
+    const caption = document.createElement('div');
+    caption.className = 'photo-caption';
+    caption.append(diet, preview);
+    photos.after(caption);
     const taste = card.querySelector('.belgrade-taste');
     const pack = card.querySelector('.belgrade-package');
     const ingredients = card.querySelector('.belgrade-ingredients').closest('details');
@@ -1383,6 +1408,9 @@
     const retryQuote = footer.querySelector('.belgrade-quote-retry');
     const deliveryInfo = root.querySelector('[data-copy="deliveryText"]');
     const deliveryPromotion = root.querySelector('[data-delivery-promo]');
+    const deliveryBanner = root.querySelector('.delivery-banner');
+    const deliveryMethod = deliveryPromotion.closest('.k-method');
+    const deliveryHeading = deliveryMethod.querySelector('h3');
     const feeHelp = root.querySelector('[data-delivery-fee-help]');
     const deliveryHint = checkout.querySelector('[data-copy="deliveryHint"]');
     const checkoutDelivery = footer.querySelector('.belgrade-checkout-delivery');
@@ -1842,8 +1870,8 @@
       if (eligible.length && !eligible.some(radio => radio.checked)) eligible[0].checked = true;
       summaryNote.hidden = step !== 1 || !orderingOpen || !eligible.some(radio => radio.value === 'delivery');
       const promoTemplate = freeDeliveryAllOrders ? text.promotionAllOrders : text.promotionBanner;
-      const promoBanner = freeDeliveryPromotionThrough
-        ? promoTemplate.replace('{date}', formatPromotionDate(freeDeliveryPromotionThrough, language)) : '';
+      const promoDate = freeDeliveryPromotionThrough ? formatPromotionDate(freeDeliveryPromotionThrough, language) : '';
+      const promoBanner = promoDate ? promoTemplate.replace('{date}', promoDate) : '';
       summaryNote.textContent = promoBanner || (!zonedDelivery && subtotal >= freeDeliveryAt
         ? text.cartFreeDelivery : text.deliveryZoneText);
       const deliverySelected = eligible.some(radio => radio.checked && radio.value === 'delivery');
@@ -1887,9 +1915,15 @@
       const reviewPromotion = manualQuote && (freeDeliveryPromotionThrough || quote.reason === 'promotion_address_review');
       let deliveryText = subtotal >= freeDeliveryAt ? text.cartFreeDelivery : text.cartDeliveryPending;
       let fee = !deliverySelected || subtotal >= freeDeliveryAt ? 0 : null;
-      if (deliveryPromotion) {
-        deliveryPromotion.hidden = !freeDeliveryPromotionThrough;
-        deliveryPromotion.textContent = promoBanner;
+      deliveryMethod.classList.toggle('has-promotion', Boolean(promoDate));
+      deliveryPromotion.hidden = !promoDate;
+      deliveryPromotion.textContent = freeDeliveryAllOrders ? text.offerThrough.replace('{date}', promoDate) : promoBanner;
+      deliveryHeading.textContent = freeDeliveryAllOrders ? text.freeCityDelivery : text.delivery;
+      deliveryBanner.hidden = !promoDate;
+      if (promoDate) {
+        deliveryBanner.querySelector('strong').textContent = freeDeliveryAllOrders ? text.freeCityDelivery : promoBanner;
+        deliveryBanner.querySelector('div span').textContent = freeDeliveryAllOrders
+          ? text.offerTerms.replace('{date}', promoDate) : text.deliveryPromotionText;
       }
       feeHelp.hidden = freeDeliveryAllOrders;
       deliveryHint.textContent = freeDeliveryAllOrders ? promoBanner : text.deliveryHint;
