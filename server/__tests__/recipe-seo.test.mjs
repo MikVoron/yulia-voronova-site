@@ -65,6 +65,16 @@ describe('server recipe SEO document', () => {
     }
   });
 
+  it.each(['free', 'pro'])('keeps the author quote independent of %s metadata', access_level => {
+    const recipe = { id: 'pasta', name: 'Паста', quote: 'Текст автора', access_level };
+    const render = seo_description => recipeSeo.renderRecipeDocument(template, { ...recipe, seo_description });
+    const html = render('Паста & "соус" $&');
+    expect(html.split('content="Паста &amp; &quot;соус&quot; $&amp;"')).toHaveLength(4);
+    expect(html).toContain('"description":"Паста & \\"соус\\" $&"');
+    expect(html).toContain('<p class="seo-recipe-description">Текст автора</p>');
+    expect(render('  ')).toContain('name="description" content="Текст автора"');
+  });
+
   it('renders canonical metadata and public recipe content', () => {
     const html = recipeSeo.renderRecipeDocument(template, {
       id: 'free-pasta', name: 'Паста', quote: 'Описание рецепта', photo: 'images/pasta.webp',

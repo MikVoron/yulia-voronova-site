@@ -54,8 +54,8 @@ function absoluteImage(value) {
 function upsertMeta(document, attribute, key, content) {
   const tag = `<meta ${attribute}="${escapeHtml(key)}" content="${escapeHtml(content)}">`;
   const pattern = new RegExp(`<meta\\s+${attribute}=["']${key.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}["'][^>]*>`, 'i');
-  if (pattern.test(document)) return document.replace(pattern, tag);
-  return document.replace(/<\/head>/i, `${tag}\n</head>`);
+  if (pattern.test(document)) return document.replace(pattern, () => tag);
+  return document.replace(/<\/head>/i, () => `${tag}\n</head>`);
 }
 
 function upsertCanonical(document, canonical) {
@@ -116,7 +116,7 @@ function buildSchema(recipe) {
     '@context': 'https://schema.org',
     '@type': isFree ? 'Recipe' : 'WebPage',
     name: recipe.name,
-    description: recipeContentDescription(recipe),
+    description: cleanText(recipe.seo_description) || recipeContentDescription(recipe),
     url: recipeUrl(recipe.id),
     image: [absoluteImage(recipe.photo)],
     author: { '@type': 'Person', name: 'Юлия Воронова', url: `${SITE_ORIGIN}/` },
@@ -252,7 +252,7 @@ function buildArticle(recipe) {
     ? (recipe.steps || []).map(stepText).map((item, index) => item ? `<li id="recipe-step-${index + 1}">${escapeHtml(item)}</li>` : '').join('')
     : '';
   return `
-<article id="seo-recipe-content" class="seo-recipe-content">
+<article id="seo-recipe-content" class="seo-recipe-content" data-recipe-id="${escapeHtml(recipe.id)}">
   <div class="seo-recipe-inner">
     <p class="seo-recipe-kicker">Умная тарелка · рецепт</p>
     <h1>${escapeHtml(recipe.name)}</h1>
@@ -281,7 +281,7 @@ function buildArticle(recipe) {
 
 function renderRecipeDocument(template, recipe) {
   const canonical = recipeUrl(recipe.id);
-  const description = recipeDescription(recipe);
+  const description = cleanText(recipe.seo_description) || recipeDescription(recipe);
   const title = `${recipe.name} — рецепт | Умная тарелка`;
   const schema = JSON.stringify(buildSchema(recipe)).replace(/</g, '\\u003c');
   const head = `
@@ -305,7 +305,7 @@ function renderRecipeDocument(template, recipe) {
   document = upsertMeta(document, 'name', 'twitter:image', SOCIAL_IMAGE);
   document = upsertMeta(document, 'name', 'twitter:image:alt', recipe.name);
   return document
-    .replace(/<\/head>/i, `${head}\n</head>`)
+    .replace(/<\/head>/i, () => `${head}\n</head>`)
     .replace(/<body([^>]*)>/i, `<body$1>${buildArticle(recipe)}`);
 }
 

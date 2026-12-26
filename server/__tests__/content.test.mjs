@@ -909,6 +909,52 @@ describe('GET /content/recipes — access_level matrix', () => {
 // Validation tests for admin write endpoints.
 // Любой невалидный access_level должен дать 400 ДО касания БД — никакого silent fallback.
 describe('admin /recipes: access_level validation', () => {
+  it.each([
+    [{}, 'Старое'],
+    [{ seo_description: null }, null],
+    [{ seo_description: '   ' }, null],
+    [{ seo_description: ' Новое ' }, 'Новое'],
+  ])('updates optional SEO metadata independently of the quote %j', async (fields, expected) => {
+    userState = { is_blocked: false, role: 'admin' };
+    const recipe = { id: 'pasta', cat: 'mains', name: 'Паста', quote: 'Автор', seo_description: 'Старое' };
+    mockClientQuery.mockImplementation(async sql => {
+      if (/FOR UPDATE|UPDATE recipes SET/.test(sql)) return { rows: [recipe] };
+      return { rows: [] };
+    });
+    const res = await app.inject({
+      method: 'PUT', url: '/admin/recipes/pasta',
+      headers: { authorization: 'Bearer ' + makeToken() },
+      payload: { name: recipe.name, categories: ['mains'], quote: recipe.quote, ...fields }
+    });
+    expect(res.statusCode).toBe(200);
+    const [, params] = mockClientQuery.mock.calls.find(([sql]) => /UPDATE recipes SET/.test(sql));
+    expect(params[17]).toBe('Автор');
+    expect(params[37]).toBe(expected);
+  });
+
+  it('stores the SEO description separately on creation', async () => {
+    userState = { is_blocked: false, role: 'admin' };
+    const payload = { id: 'pasta', name: 'Паста', categories: ['mains'], quote: 'Автор', seo_description: ' Описание ' };
+    mockClientQuery.mockImplementation(async sql => ({ rows: /INSERT INTO recipes/.test(sql) ? [payload] : [] }));
+    const res = await app.inject({
+      method: 'POST', url: '/admin/recipes', headers: { authorization: 'Bearer ' + makeToken() }, payload
+    });
+    expect(res.statusCode).toBeLessThan(300);
+    const [, params] = mockClientQuery.mock.calls.find(([sql]) => /INSERT INTO recipes/.test(sql));
+    expect(params[18]).toBe('Автор');
+    expect(params[37]).toBe('Описание');
+  });
+
+  it.each([123, 'я'.repeat(181)])('rejects invalid SEO descriptions on creation', async seo_description => {
+    userState = { is_blocked: false, role: 'admin' };
+    const res = await app.inject({
+      method: 'POST', url: '/admin/recipes', headers: { authorization: 'Bearer ' + makeToken() },
+      payload: { id: 'pasta', name: 'Паста', categories: ['mains'], seo_description }
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('seo_description');
+  });
+
   it('PUT /admin/recipes/:id stores recipe and audit history in one transaction', async () => {
     userState = { is_blocked: false, role: 'admin' };
     const recipeBefore = {

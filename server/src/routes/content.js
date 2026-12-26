@@ -69,6 +69,7 @@ const ADMIN_RECIPE_LIMITS = {
   id: 100,
   name: 160,
   quote: 1000,
+  seo_description: 180,
   note: 10000,
   mediaUrl: 500,
   imgPosition: 120,
@@ -183,6 +184,7 @@ function validateRecipePayload(r, requireBasics) {
   assertStringLimit(r.cat, 80, 'cat');
   assertStringLimit(r.name, ADMIN_RECIPE_LIMITS.name, 'name');
   assertStringLimit(r.quote, ADMIN_RECIPE_LIMITS.quote, 'quote');
+  assertStringLimit(r.seo_description, ADMIN_RECIPE_LIMITS.seo_description, 'seo_description');
   assertStringLimit(r.note, ADMIN_RECIPE_LIMITS.note, 'note');
   assertStringLimit(r.photo, ADMIN_RECIPE_LIMITS.mediaUrl, 'photo');
   assertStringLimit(r.img_position, ADMIN_RECIPE_LIMITS.imgPosition, 'img_position');
@@ -331,7 +333,7 @@ async function contentRoutes(fastify, options = {}) {
     const result = await db.query(
       `SELECT r.id, r.cat, r.name, r.time_min, r.servings, r.is_free, r.access_level,
               r.kcal, r.protein, r.fat, r.carbs, r.fiber,
-              r.tags, r.photo, r.quote, r.ingredients, r.steps,
+              r.tags, r.photo, r.quote, r.seo_description, r.ingredients, r.steps,
               r.main_ingredients,
               (${GUEST_PREVIEW_INGREDIENTS_SQL}) AS preview_ingredients,
               (${GUEST_PREVIEW_STEPS_SQL}) AS preview_steps,
@@ -520,7 +522,7 @@ async function contentRoutes(fastify, options = {}) {
     const result = await db.query(
       `SELECT r.id, r.cat, r.name, r.emoji, r.time_min, r.time_label, r.difficulty, r.servings,
               r.is_free, r.access_level, r.is_seasonal,
-              r.kcal, r.protein, r.fat, r.carbs, r.fiber, r.tags, r.photo, r.img_position, r.quote,
+              r.kcal, r.protein, r.fat, r.carbs, r.fiber, r.tags, r.photo, r.img_position, r.quote, r.seo_description,
               CASE WHEN
                 $1 IN ('trial', 'active', 'admin')
                 OR COALESCE(r.access_level, CASE WHEN r.is_free THEN 'free' ELSE 'pro' END) = 'free'
@@ -1289,8 +1291,8 @@ async function contentRoutes(fastify, options = {}) {
       `INSERT INTO recipes (id, cat, name, emoji, time_min, time_label, difficulty, servings, is_free, access_level,
           kcal, protein, fat, carbs, fiber, tags, photo, img_position, quote,
           ingredients, steps, note, vk_video, yt_video, dzen_video, add_protein, add_fat, add_carbs, add_fiber,
-          portion_grams, sort_order, is_published, auto_addons, is_soup, main_ingredients, dietary_flags, dietary_verified)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)
+          portion_grams, sort_order, is_published, auto_addons, is_soup, main_ingredients, dietary_flags, dietary_verified, seo_description)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38)
        RETURNING *`,
       [
         r.id, primaryCat, r.name, r.emoji || null, r.time_min || 30, timeLabel, r.difficulty || 'easy',
@@ -1307,7 +1309,8 @@ async function contentRoutes(fastify, options = {}) {
         // POST: пришёл массив → сохраняем; иначе пустой массив.
         Array.isArray(r.main_ingredients) ? r.main_ingredients : [],
         normalizeDietaryFlags(r.dietary_flags),
-        r.dietary_verified === true
+        r.dietary_verified === true,
+        r.seo_description?.trim() || null
       ]
     );
       // Write to recipe_categories
@@ -1403,7 +1406,7 @@ async function contentRoutes(fastify, options = {}) {
           portion_grams=$29, sort_order=$30, is_published=$31, auto_addons=$32, is_soup=$33,
           main_ingredients=COALESCE($34::text[], main_ingredients),
           dietary_flags=COALESCE($35::text[], dietary_flags),
-          dietary_verified=COALESCE($36::boolean, dietary_verified), updated_at=now()
+          dietary_verified=COALESCE($36::boolean, dietary_verified), seo_description=$38, updated_at=now()
        WHERE id=$37 RETURNING *`,
       [
         primaryCat, r.name, r.emoji || null, r.time_min || 30, timeLabel, r.difficulty || 'easy',
@@ -1424,7 +1427,8 @@ async function contentRoutes(fastify, options = {}) {
           : null,
         ('dietary_flags' in r) ? normalizeDietaryFlags(r.dietary_flags) : null,
         ('dietary_verified' in r) ? r.dietary_verified === true : null,
-        req.params.id
+        req.params.id,
+        Object.hasOwn(r, 'seo_description') ? r.seo_description?.trim() || null : beforeResult.rows[0].seo_description
       ]
     );
       // Sync recipe_categories: full replace (no dangling rows, no orphan primary)

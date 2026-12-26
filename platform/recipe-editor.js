@@ -292,6 +292,10 @@
         document.querySelectorAll('.re-error-msg').forEach(function(el) { el.remove(); });
 
         if (!body.name) { setError('re-name', 'Название обязательно'); valid = false; }
+        if (body.seo_description?.length > 180) {
+            setError('re-seo-description', 'Сократите SEO-описание до 180 символов');
+            valid = false;
+        }
         if (!body.id) {
             setError('re-id', 'ID обязателен');
             valid = false;
@@ -362,6 +366,7 @@
         document.getElementById('re-photo').value = r.photo || '';
         document.getElementById('re-img-position').value = r.img_position || '';
         document.getElementById('re-quote').value = r.quote || '';
+        document.getElementById('re-seo-description').value = r.seo_description || '';
         document.getElementById('re-note').value = r.note || '';
         document.getElementById('re-tags').value = (r.tags || []).join(', ');
         setRecipeDietaryFlags(r.dietary_flags || []);
@@ -1216,6 +1221,7 @@
             fiber: parseFloat(document.getElementById('re-fiber').value) || 0,
             photo: document.getElementById('re-photo').value.trim() || null,
             img_position: document.getElementById('re-img-position').value || null,
+            seo_description: document.getElementById('re-seo-description').value.trim() || null,
             quote: document.getElementById('re-quote').value.trim() || null,
             note: document.getElementById('re-note').value.trim() || null,
             tags: tags,
@@ -1587,6 +1593,7 @@
             document.getElementById('re-photo').value = r.photo || '';
             document.getElementById('re-img-position').value = r.img_position || '';
             document.getElementById('re-quote').value = r.quote || '';
+            if ('seo_description' in r) document.getElementById('re-seo-description').value = r.seo_description || '';
             document.getElementById('re-note').value = r.note || '';
             document.getElementById('re-tags').value = (r.tags || []).join(', ');
             setRecipeDietaryFlags(r.dietary_flags || []);
@@ -1921,7 +1928,7 @@
         difficulty: 'Сложность', servings: 'Порции', portion_grams: 'Грамм/порц.',
         kcal: 'Ккал', protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы', fiber: 'Клетчатка',
         ingredients: 'Ингредиенты', steps: 'Шаги', tags: 'Теги',
-        quote: 'Цитата', note: 'Важно', photo: 'Фото',
+        quote: 'Цитата', seo_description: 'SEO-описание', note: 'Важно', photo: 'Фото',
         yt_video: 'YouTube', vk_video: 'VK Video', dzen_video: 'Дзен'
     };
 
@@ -1944,6 +1951,10 @@
         if (r.difficulty) { document.getElementById('re-diff').value = r.difficulty; filled.push('difficulty'); }
         if (r.servings) { document.getElementById('re-servings').value = r.servings; filled.push('servings'); }
         if (r.portion_grams) { document.getElementById('re-portion-grams').value = r.portion_grams; filled.push('portion_grams'); }
+        if (typeof r.seo_description === 'string') {
+            document.getElementById('re-seo-description').value = r.seo_description;
+            filled.push('seo_description');
+        }
         if (r.quote) { document.getElementById('re-quote').value = r.quote; filled.push('quote'); }
         if (r.note) { document.getElementById('re-note').value = r.note; filled.push('note'); }
 
@@ -2006,7 +2017,7 @@
         // Unfilled fields from AI
         var allFields = ['name', 'cat', 'emoji', 'time_min', 'time_label', 'difficulty', 'servings', 'portion_grams',
             'kcal', 'protein', 'fat', 'carbs', 'fiber', 'ingredients', 'steps', 'tags',
-            'quote', 'note', 'photo', 'yt_video', 'vk_video', 'dzen_video'];
+            'quote', 'seo_description', 'note', 'photo', 'yt_video', 'vk_video', 'dzen_video'];
         var aiUnfilled = r._unfilled || [];
         allFields.forEach(function(f) {
             if (filled.indexOf(f) === -1 && unfilled.indexOf(f) === -1) unfilled.push(f);

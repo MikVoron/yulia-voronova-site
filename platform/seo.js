@@ -79,7 +79,7 @@
     function setPage(options) {
         const opts = options || {};
         const title = clean(opts.title) || 'Умная тарелка';
-        const description = clean(opts.description) || 'Полезные рецепты и персональный помощник в сбалансированном питании от нутрициолога Юлии Вороновой.';
+        const description = String(opts.description || '').replace(/\s+/g, ' ').trim() || 'Полезные рецепты и персональный помощник в сбалансированном питании от нутрициолога Юлии Вороновой.';
         const canonical = opts.canonical || ORIGIN + '/';
         const image = absoluteUrl(opts.image);
 
@@ -139,7 +139,11 @@
     function setRecipe(recipe) {
         if (!recipe || !recipe.id) return;
         const canonical = ORIGIN + '/recipe.html?id=' + encodeURIComponent(recipe.id);
-        const description = summary(recipe.quote) || (recipe.name + ' — рецепт с расчётом КБЖУ и пошаговым приготовлением в сервисе «Умная тарелка».');
+        // The server may have a newer description than the cached catalog.
+        const article = document.getElementById('seo-recipe-content');
+        const initial = article?.dataset?.recipeId === recipe.id
+            ? document.head.querySelector('meta[name="description"]')?.content : '';
+        const description = initial || recipe.seoDescription?.trim() || summary(recipe.quote) || (recipe.name + ' — рецепт с расчётом КБЖУ в сервисе «Умная тарелка».');
         const image = absoluteUrl(recipe.photo);
         const isFree = recipe.accessLevel === 'free' || recipe.free === true;
         const schema = {

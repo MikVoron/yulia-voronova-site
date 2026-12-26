@@ -1578,6 +1578,7 @@ function _mapRecipe(r) {
         tags: r.tags || [],
         photo: _fixPhoto(r.photo), imgPosition: r.img_position || null,
         quote: r.quote || null,
+        seoDescription: r.seo_description || null,
         ingredients: r.ingredients || [],
         steps: (r.steps || []).map(s => typeof s === 'object' && s && s.photo ? {...s, photo: _fixPhoto(s.photo)} : s),
         previewIngredients: r.preview_ingredients || [],
