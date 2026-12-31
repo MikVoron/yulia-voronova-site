@@ -48,6 +48,10 @@ function summary(value, maxLength = 180) {
 function absoluteImage(value) {
   if (!value) return SOCIAL_IMAGE;
   if (/^https?:\/\//i.test(value)) return value;
+  // Same recipe library as _fixPhotoStr in data-v2.js. Other assets stay on plate.
+  if (/^(?:\.\.\/|\/)?images\/recipes\//.test(value)) {
+    return new URL(value, SITE_ORIGIN + '/').href;
+  }
   return `${ORIGIN}/${String(value).replace(/^\/+/, '')}`;
 }
 
@@ -119,7 +123,7 @@ function buildSchema(recipe) {
     description: cleanText(recipe.seo_description) || recipeContentDescription(recipe),
     url: recipeUrl(recipe.id),
     image: [absoluteImage(recipe.photo)],
-    author: { '@type': 'Person', name: 'Юлия Воронова', url: `${SITE_ORIGIN}/` },
+    author: { '@type': 'Person', name: 'Юлия Воронова', url: `${SITE_ORIGIN}/about.html` },
     isAccessibleForFree: isFree,
   };
   if (!isFree) return schema;
@@ -254,15 +258,16 @@ function buildArticle(recipe) {
   return `
 <article id="seo-recipe-content" class="seo-recipe-content" data-recipe-id="${escapeHtml(recipe.id)}">
   <div class="seo-recipe-inner">
-    <p class="seo-recipe-kicker">Умная тарелка · рецепт</p>
+    <p class="seo-recipe-kicker">Умная тарелка · рецепт · <a href="${SITE_ORIGIN}/about.html">Юлия Воронова</a></p>
     <h1>${escapeHtml(recipe.name)}</h1>
+    ${ingredients && steps ? '<nav aria-label="К разделам рецепта"><a href="#recipe-ingredients">Ингредиенты</a> · <a href="#recipe-directions">Приготовление</a></nav>' : ''}
     <img src="${escapeHtml(absoluteImage(recipe.photo))}" alt="${escapeHtml(recipe.name)}" width="1200" height="630">
     ${kitchenLink(recipe)}
     <p class="seo-recipe-description">${escapeHtml(cleanText(recipe.quote) || recipeContentDescription(recipe))}</p>
     <dl class="seo-recipe-nutrition"><div><dt>Время</dt><dd>${Number(recipe.time_min || 0)} мин.</dd></div><div><dt>Калорийность</dt><dd>${Number(recipe.kcal || 0)} ккал</dd></div><div><dt>Белки</dt><dd>${Number(recipe.protein || 0)} г</dd></div><div><dt>Жиры</dt><dd>${Number(recipe.fat || 0)} г</dd></div><div><dt>Углеводы</dt><dd>${Number(recipe.carbs || 0)} г</dd></div></dl>
     ${tags ? `<ul class="seo-recipe-tags">${tags}</ul>` : ''}
-    ${ingredients ? `<h2>Ингредиенты</h2><ul>${ingredients}</ul>` : ''}
-    ${steps ? `<h2>Приготовление</h2><ol>${steps}</ol>` : ''}
+    ${ingredients ? `<h2 id="recipe-ingredients">Ингредиенты</h2><ul>${ingredients}</ul>` : ''}
+    ${steps ? `<h2 id="recipe-directions">Приготовление</h2><ol>${steps}</ol>` : ''}
     ${previewIngredients.length ? `<section class="seo-recipe-preview">
       <h2>Ингредиенты — превью</h2>
       ${recipe.servings ? `<p>Количество порций: ${Number(recipe.servings)}</p>` : ''}

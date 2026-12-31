@@ -167,7 +167,35 @@ describe('server recipe SEO document', () => {
     expect(html).toContain('"@type":"WebPage"');
   });
 
-  it('resolves relative step photos without changing absolute URLs or covers', () => {
+  it.each(['images/', '/images/', '../images/'])('uses the main site for %srecipes/ covers and related dishes', prefix => {
+    const html = recipeSeo.renderRecipeDocument(template, {
+      id: 'toast', name: 'Тост', access_level: 'free', photo: prefix + 'recipes/toast/cover.webp',
+      ingredients: ['Хлеб'], steps: ['Поджарьте хлеб.'],
+      related: [{ id: 'pate', name: 'Паштет', photo: prefix + 'recipes/pate/cover.webp', access_level: 'pro' }],
+    });
+    expect(html).toContain('"image":["https://voronova.online/images/recipes/toast/cover.webp"]');
+    expect(html).toContain('<img src="https://voronova.online/images/recipes/toast/cover.webp"');
+    expect(html).toContain('<img src="https://voronova.online/images/recipes/pate/cover.webp"');
+    expect(html).toContain('href="https://voronova.online/about.html"');
+    expect(html).toContain('"url":"https://voronova.online/about.html"');
+    for (const id of ['recipe-ingredients', 'recipe-directions']) {
+      expect(html).toContain(`href="#${id}"`);
+      expect(html).toContain(`<h2 id="${id}">`);
+    }
+  });
+
+  it('keeps absolute covers and does not link to full instructions from a preview', () => {
+    const photo = 'https://plate.voronova.online/images/recipes/custom/cover.webp?v=1';
+    const html = recipeSeo.renderRecipeDocument(template, {
+      id: 'custom', name: 'Тост', access_level: 'pro', photo, steps: ['private step'],
+      ingredients: ['private ingredient'], preview_ingredients: ['Хлеб'], preview_steps: ['Нарежьте хлеб.'],
+    });
+    expect(html).toContain(`"image":["${photo}"]`);
+    expect(html).not.toContain('href="#recipe-directions"');
+    expect(html).not.toContain('private');
+  });
+
+  it('resolves relative step photos without changing absolute URLs or unrelated covers', () => {
     const schema = recipeSeo.buildSchema({
       id: 'photo-paths', name: 'Photos', access_level: 'free', photo: 'images/cover.webp',
       steps: [

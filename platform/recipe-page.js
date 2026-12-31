@@ -119,20 +119,23 @@
 
 		(function initRecipeSidebarOffset() {
 			const root = document.documentElement;
+			const header = document.getElementById('hdr');
 			function update() {
-				const header = document.getElementById('hdr');
+				const height = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
+				root.style.setProperty('--recipe-anchor-top', (height + 16) + 'px');
 				if (!header || window.matchMedia('(max-width: 1024px)').matches) {
 					root.style.removeProperty('--recipe-sidebar-top');
 					root.style.removeProperty('--recipe-sidebar-max-height');
 					return;
 				}
-				const top = Math.max(96, Math.round(header.getBoundingClientRect().height + 16));
+				const top = Math.max(96, height + 16);
 				const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
 				const maxHeight = Math.max(120, Math.floor(viewportHeight - top - 16));
 				root.style.setProperty('--recipe-sidebar-top', `${top}px`);
 				root.style.setProperty('--recipe-sidebar-max-height', `${maxHeight}px`);
 			}
 			update();
+			if (header && 'ResizeObserver' in window) new ResizeObserver(update).observe(header);
 			window.addEventListener('resize', update, { passive: true });
 			window.addEventListener('load', update, { passive: true });
 			if (window.visualViewport) window.visualViewport.addEventListener('resize', update, { passive: true });
@@ -230,7 +233,23 @@
 			_stepperDone = _stepsHtmlArr.map(() => false);
 			applyStepsUI();
 			maybeShowStepsHint();
+			// The server article still exists here. Wait until it has been replaced.
+			requestAnimationFrame(revealRecipeFragment);
 		}
+		function revealRecipeFragment() {
+			const id = location.hash.slice(1);
+			if (!/^recipe-(?:ingredients|directions|step-[1-9]\d*)$/.test(id)) return;
+			const target = document.getElementById(id);
+			if (!target || !target.closest('#page-content')) return;
+			if (id.startsWith('recipe-step-')) {
+				_stepperMode = false;
+				_stepsCollapsed = false;
+				applyStepsUI();
+			}
+			scrollRecipeElementIntoView(target);
+		}
+		window.addEventListener('hashchange', revealRecipeFragment);
+
 		function applyStepsUI() {
 			const list = document.getElementById('steps-list');
 			const stepper = document.getElementById('steps-stepper');
@@ -253,6 +272,7 @@
 				list.classList.toggle('is-collapsed', _stepsCollapsed);
 				if (expandBtn) {
 					expandBtn.hidden = false;
+					expandBtn.setAttribute('aria-expanded', String(!_stepsCollapsed));
 					const label = document.getElementById('steps-expand-label');
 					if (label) {
 						label.textContent = _stepsCollapsed
@@ -305,7 +325,11 @@
 				cb.setAttribute('aria-label', 'Шаг ' + (_stepperIdx + 1) + (done ? ' выполнен' : ' не выполнен'));
 			}
 			const item = wrap.querySelector('.step-item');
-			if (item) item.classList.toggle('is-done', done);
+			if (item) {
+				// The step's permanent anchor belongs to the list, not the stepper copy.
+				item.removeAttribute('id');
+				item.classList.toggle('is-done', done);
+			}
 			const prev = document.getElementById('stepper-prev');
 			const next = document.getElementById('stepper-next');
 			if (prev) {
@@ -2096,6 +2120,10 @@
                         <span class="recipe-badge">${quantityBadge}</span>
                         ${dateStr ? `<span class="recipe-badge" style="color:var(--text-3);font-weight:500">Рецепт добавлен: ${escHtml(dateStr)}</span>` : ''}
                     </div>
+                    <nav class="recipe-jumps" aria-label="К разделам рецепта">
+                        <a href="#recipe-ingredients">Ингредиенты</a>
+                        <a href="#recipe-directions">Приготовление</a>
+                    </nav>
 					<div class="recipe-hero-img">
 						<img src="${escHtml(photoUrl(r.photo) || PHOTO_BY_CAT[r.cat] || PHOTO_FALLBACK)}"
 							 alt="${escHtml(r.name)}"
@@ -2128,7 +2156,7 @@
                             <div class="julia-tip-byline">
                                 <img src="https://voronova.online/images/YV-small.webp" alt="Юлия Воронова" class="julia-tip-ava" data-recipe-image-fallback="hide">
                                 <div class="julia-tip-author">
-                                    <span class="julia-tip-author-name">Юлия Воронова</span>
+                                    <a class="julia-tip-author-name" href="https://voronova.online/about.html">Юлия Воронова</a>
                                     <span class="julia-tip-author-role">Автор Умной Тарелки</span>
                                 </div>
                             </div>
@@ -2146,7 +2174,7 @@
                     <div class="kbzhu-disclaimer">Расчёт примерный: значения могут немного отличаться в зависимости от продукта, бренда и жирности</div>
 
                     <div class="recipe-section-head recipe-ingredients-head">
-                        <div class="v-section-title">Ингредиенты</div>
+                        <h2 class="v-section-title" id="recipe-ingredients">Ингредиенты</h2>
                         <div class="recipe-section-actions">
                             <button class="recipe-share-btn" type="button" data-recipe-action="open-grocery-list">Список покупок</button>
                         </div>
@@ -2162,7 +2190,7 @@
                     })()}
 
                     <div class="steps-head">
-                        <div class="v-section-title">Приготовление</div>
+                        <h2 class="v-section-title" id="recipe-directions">Приготовление</h2>
                         ${_stepsCount > 1 ? `<button class="steps-mode-btn" id="steps-mode-btn" type="button" data-recipe-action="toggle-stepper-mode">
                             <span class="steps-mode-icon" id="steps-mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5h12"/><path d="M8 12h12"/><path d="M8 19h12"/><path d="M3.5 5h.01"/><path d="M3.5 12h.01"/><path d="M3.5 19h.01"/></svg></span>
                             <span id="steps-mode-label">Пошагово</span>
@@ -2175,7 +2203,7 @@
                     </div>` : ''}
                     <div class="steps-omit-hints" id="steps-omit-hints" hidden></div>
                     <div class="steps-list" id="steps-list">${stepsHtml}</div>
-                    ${_stepsCount > 3 ? `<button class="steps-expand-btn" id="steps-expand-btn" type="button" data-recipe-action="toggle-steps-expanded">
+                    ${_stepsCount > 3 ? `<button class="steps-expand-btn" id="steps-expand-btn" type="button" aria-controls="steps-list" data-recipe-action="toggle-steps-expanded">
                         <span id="steps-expand-label">Показать все шаги (${_stepsCount})</span>
                         <span class="steps-expand-arrow" id="steps-expand-arrow">▾</span>
                     </button>` : ''}

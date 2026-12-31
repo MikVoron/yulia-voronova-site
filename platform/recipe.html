@@ -24,7 +24,7 @@
 	<meta name="twitter:description" content="Полезные рецепты с расчётом КБЖУ, заменами продуктов и пошаговыми инструкциями от нутрициолога Юлии Вороновой.">
 	<meta name="twitter:image" content="https://plate.voronova.online/images/smartplate-share-v2.jpg">
 	<meta name="twitter:image:alt" content="Умная тарелка — рецепты с расчётом КБЖУ">
-	<script src="seo.js?v=20261226-description" data-recipe-session></script>
+	<script src="seo.js?v=20261230-recipe" data-recipe-session></script>
 	<style>
 		html.recipe-session-pending #seo-recipe-content { display: none; }
 		body a.recipe-kitchen {
@@ -603,43 +603,34 @@
 			animation: sparkle .8s ease-out forwards;
 		}
 
-		/* ── Sticky mini balance status ──────────────────── */
+		/* Keep balance controls inside the sticky header, above the recipe. */
+		#hdr .sp-author-strip { position: relative; }
 		.bal-mini-status {
-			position: fixed;
-			top: 70px;
-			left: 50%;
-			transform: translateX(-50%) translateY(-10px);
-			display: inline-flex;
+			position: absolute;
+			right: 0;
+			top: 0;
+			height: 100%;
+			display: none;
 			align-items: center;
 			gap: 10px;
-			padding: 7px 8px 7px 14px;
-			border-radius: 0;
-			background: #fff;
-			border: 1px solid var(--accent);
-			box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+			padding: 0 14px;
+			background: #292929;
 			font-size: 13px;
 			font-weight: 600;
-			color: var(--text-2);
+			color: #fff;
 			cursor: pointer;
-			transition: opacity .25s ease, transform .25s ease, background-color .3s ease, color .3s ease, border-color .3s ease;
-			opacity: 0;
-			pointer-events: none;
-			z-index: 90;
-			max-width: calc(100% - 24px);
+			transition: background-color .3s ease, color .3s ease;
 			white-space: nowrap;
 		}
 
 		.bal-mini-status.show {
-			opacity: 1;
-			pointer-events: auto;
-			transform: translateX(-50%) translateY(0);
+			display: inline-flex;
 		}
 
 		/* Сбалансировано = «готово»: заливка акцентом (палитра «Апельсин»),
 		   контрастна outline-состоянию «Добавки». */
 		.bal-mini-status.success {
 			background: var(--accent);
-			border-color: var(--accent);
 			color: #fff;
 		}
 
@@ -647,7 +638,7 @@
 			font-weight: 800;
 			font-size: 13px;
 			letter-spacing: .2px;
-			color: var(--accent);
+			color: #ffac80;
 		}
 		/* В success-состоянии прогресс наследует зелёный плашки (как и баланс-сайдбар). */
 		.bal-mini-status.success .bal-mini-progress { color: inherit; }
@@ -725,29 +716,25 @@
 				right: 0;
 				width: 100%;
 			}
-			.bal-mini-status {
-				top: calc(var(--recipe-mobile-viewport-offset) + var(--recipe-mobile-header-height) + 8px);
-				font-size: 12.5px;
-				padding: 6px 8px 6px 12px;
-			}
-			.bal-mini-progress {
-				font-size: 12.5px;
-			}
+			#hdr .sp-author-strip:has(.bal-mini-status.show) { justify-content: flex-start; }
+			.bal-mini-status { padding: 0 10px; gap: 6px; font-size: 11px; }
+			.bal-mini-progress { font-size: inherit; }
 			/* Keep the form clear when the on-screen keyboard reduces the visible area. */
 			#reviews-section textarea {
 				font-size: 16px;
 			}
 			body:has(#reviews-section textarea:focus, #reviews-section :is(.review-form, .discussion-form):focus-within)
-				> :is(#hdr, #bal-mini-status, #recipe-back-to-top, #sticky-add, #support-fab) {
+				> :is(#hdr, #recipe-back-to-top, #sticky-add, #support-fab) {
 				visibility: hidden;
 			}
-			/* Когда sticky-плашка добавок видна, отодвигаем хлебные крошки
-			   ниже неё, чтобы не закрывала навигацию. */
-			.bal-mini-status.show ~ main .recipe-crumbs {
-				margin-top: 44px;
+		}
+		@media (max-width: 460px) {
+			#hdr .sp-author-strip:has(.bal-mini-status.show) {
+				flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
 			}
-			.bal-mini-status.show ~ main .recipe-guest-helper {
-				margin-top: 54px;
+			#hdr .sp-author-strip:has(.bal-mini-status.show) .sp-author-sep { display: none; }
+			#hdr .sp-author-strip:has(.bal-mini-status.show) :is(.sp-author-name, .sp-author-role) {
+				line-height: 1.1; text-decoration: none;
 			}
 		}
 
@@ -966,6 +953,19 @@
 			color: var(--text) !important;
 			max-width: 720px !important;
 			margin-bottom: 12px !important;
+		}
+
+		.recipe-jumps {
+			display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0 0 12px;
+			font: 600 13px/1.4 var(--sans);
+		}
+		.recipe-jumps a { display: inline-flex; align-items: center; min-height: 36px; color: var(--text); }
+		.recipe-jumps a, #hdr a.sp-author-name, .recipe-main a.julia-tip-author-name {
+			text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent);
+		}
+		.recipe-main h2.v-section-title { font-family: var(--sans); }
+		#recipe-ingredients, #recipe-directions, [id^="recipe-step-"] {
+			scroll-margin-top: var(--recipe-anchor-top, calc(var(--recipe-mobile-header-height, 168px) + 16px));
 		}
 
 		/* META BADGES: inline ruled, not pills */
@@ -1448,9 +1448,13 @@
 	<header class="sp-header" id="hdr">
 		<!-- Row 1: тёмная авторская полоса (B4 editorial masthead) -->
 		<div class="sp-author-strip">
-			<span class="sp-author-name">Юлия Воронова</span>
+			<a class="sp-author-name" href="https://voronova.online/about.html">Юлия Воронова</a>
 			<span class="sp-author-sep">·</span>
 			<span class="sp-author-role">Нутрициолог</span>
+			<div id="bal-mini-status" class="bal-mini-status" data-recipe-static-action="scroll-to-balance" role="button" tabindex="0" aria-label="Прогресс баланса — перейти к добавкам">
+				<span class="bal-mini-progress" id="bal-mini-progress">0 / 0</span>
+				<span class="bal-mini-label" id="bal-mini-label">Не сбалансировано</span>
+			</div>
 		</div>
 
 		<!-- Row 2: masthead — тарелка слева, бренд по центру, профиль справа -->
@@ -1544,11 +1548,6 @@
 		</aside>
 	</div>
 
-	<!-- STICKY MINI BALANCE STATUS -->
-	<div id="bal-mini-status" class="bal-mini-status" data-recipe-static-action="scroll-to-balance" role="button" tabindex="0" aria-label="Прогресс баланса — перейти к добавкам">
-		<span class="bal-mini-progress" id="bal-mini-progress">0 / 0</span>
-		<span class="bal-mini-label" id="bal-mini-label">Не сбалансировано</span>
-	</div>
 	<button class="recipe-back-to-top" id="recipe-back-to-top" type="button" data-recipe-static-action="scroll-to-top" hidden>
 		<span aria-hidden="true">↑</span><span>Наверх</span>
 	</button>
@@ -1667,7 +1666,7 @@
     <script src="review-photos.js?v=20261203-review-form"></script>
 	<script src="review-discussions.js?v=20261221-review-recipient"></script>
 	<script src="review-badges.js?v=20261120-badge-notice"></script>
-	<script src="recipe-page.js?v=20261221-review-recipient"></script>
+	<script src="recipe-page.js?v=20261230-recipe"></script>
 	<script src="jivo-chat-modal.js?v=20261030-jivo"></script>
 </body>
 

@@ -144,7 +144,9 @@
         const initial = article?.dataset?.recipeId === recipe.id
             ? document.head.querySelector('meta[name="description"]')?.content : '';
         const description = initial || recipe.seoDescription?.trim() || summary(recipe.quote) || (recipe.name + ' — рецепт с расчётом КБЖУ в сервисе «Умная тарелка».');
-        const image = absoluteUrl(recipe.photo);
+        const image = typeof recipe.photo === 'string' && /^(?:\.\.\/|\/)?images\/recipes\//.test(recipe.photo)
+            ? new URL(recipe.photo, 'https://voronova.online/').href
+            : absoluteUrl(recipe.photo);
         const isFree = recipe.accessLevel === 'free' || recipe.free === true;
         const schema = {
             '@context': 'https://schema.org',
@@ -153,7 +155,7 @@
             description: description,
             url: canonical,
             image: [image],
-            author: { '@type': 'Person', name: 'Юлия Воронова', url: 'https://voronova.online/' },
+            author: { '@type': 'Person', name: 'Юлия Воронова', url: 'https://voronova.online/about.html' },
             isAccessibleForFree: isFree
         };
 
