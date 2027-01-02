@@ -888,6 +888,13 @@ main {
 	line-height: 1.72;
 }
 
+.sp-guest-copy .sp-guest-plate-link {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: #b23c14;
+	text-underline-offset: 3px;
+}
+
 .sp-guest-copy+.sp-guest-copy {
 	margin-top: 10px;
 }

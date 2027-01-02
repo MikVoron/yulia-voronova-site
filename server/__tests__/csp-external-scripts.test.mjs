@@ -46,9 +46,20 @@ describe('SmartPlate CSP script migration', () => {
 
   it('boots the SmartPlate Metrica counter without e-commerce or personal data parameters', () => {
     const metrika = fs.readFileSync(path.join(platformDir, 'metrika.js'), 'utf8');
-    expect(metrika).toContain('var counterId = 111434385;');
-    expect(metrika).toContain("window.ym(counterId, 'init'");
-    expect(metrika).toContain('webvisor: true');
+    for (const pageviewOnly of [false, true]) {
+      const calls = [];
+      const window = { ym: (...args) => calls.push(args) };
+      const document = {
+        currentScript: { hasAttribute: name => pageviewOnly && name === 'data-pageview-only' },
+        createElement: () => ({}),
+        head: { appendChild() {} }
+      };
+      vm.runInNewContext(metrika, { window, document });
+      expect(calls).toEqual([[111434385, 'init', {
+        accurateTrackBounce: true, clickmap: !pageviewOnly,
+        trackLinks: !pageviewOnly, webvisor: !pageviewOnly
+      }]]);
+    }
     expect(metrika).not.toContain('ecommerce');
   });
 
@@ -102,7 +113,9 @@ describe('SmartPlate CSP script migration', () => {
     expect(script).not.toMatch(/\.style\.|\sstyle\s*=/i);
     expect(script).toContain("step2.classList.remove('is-hidden')");
     expect(script).toContain("success.classList.add('is-visible')");
-    expect(script).toContain("block.classList.add('has-error')");
+    expect(script).toContain("getElementById('code-input').setAttribute('aria-invalid', 'true')");
+    expect(script).toContain("input.setAttribute('aria-invalid', 'false')");
+    expect(fs.readFileSync(path.join(platformDir, 'login.css'), 'utf8')).toContain('.code-input[aria-invalid="true"]');
   });
 
   it('keeps homepage static markup and shared plate counts independent of inline styles', () => {
@@ -112,7 +125,7 @@ describe('SmartPlate CSP script migration', () => {
     const data = fs.readFileSync(path.join(platformDir, 'data-v2.js'), 'utf8');
     const plateConsumers = ['index.html', 'recipe.html', 'category.html', 'ingredient.html', 'cabinet.html'];
 
-    expect(html).toContain('index-critical.css?v=20260713-csp-static');
+    expect(html).toMatch(/<link rel="stylesheet" href="index-critical\.css\?v=[^"'\s]+"/);
     expect(html).toMatch(/index\.css\?v=[^"'\s]+/);
     expect(html).not.toMatch(/<style\b|\sstyle\s*=/i);
     expect(criticalCss).toContain('visibility: hidden;');
@@ -146,15 +159,19 @@ describe('SmartPlate CSP script migration', () => {
   it('keeps static admin controls free of inline event handlers', () => {
     const html = fs.readFileSync(path.join(platformDir, 'admin.html'), 'utf8');
     const script = fs.readFileSync(path.join(platformDir, 'admin.js'), 'utf8');
-    const htmlBindings = [...html.matchAll(/\sdata-admin-(?:click|input|change)="([a-f0-9]{12})"/g)].map(match => match[1]);
-    const bindings = [...script.matchAll(/bindStaticAdminHandler\("(?:click|input|change)", "([a-f0-9]{12})"/g)].map(match => match[1]);
+    const htmlBindings = [...html.matchAll(/\sdata-admin-(click|input|change)="([a-f0-9]{12})"/g)].map(match => match[1] + ':' + match[2]);
+    const bindings = [...script.matchAll(/bindStaticAdminHandler\("(click|input|change)", "([a-f0-9]{12})"/g)].map(match => match[1] + ':' + match[2]);
 
     expect(html).not.toMatch(/\son[a-z]+\s*=/i);
-    expect(htmlBindings).toHaveLength(61);
-    expect(new Set(htmlBindings).size).toBe(53);
-    expect(bindings).toHaveLength(53);
+    expect(htmlBindings).toHaveLength(60);
+    expect(new Set(htmlBindings).size).toBe(52);
+    expect(bindings).toHaveLength(52);
     expect(new Set(bindings)).toEqual(new Set(htmlBindings));
-    expect(html.match(/\sdata-admin-action="dashboard-tab"/g)).toHaveLength(5);
+    const tabs = html.match(/<[^<>]*\sdata-admin-action="dashboard-tab"[^>]*>/g);
+    expect(tabs.map(tag => tag.match(/data-admin-tab="([^"]+)"/)[1]).sort()).toEqual([
+      'belgrade-delivery', 'belgrade-delivery-schedule', 'belgrade-orders', 'belgrade-orders',
+      'feedback', 'payments', 'recipes', 'review-photos', 'video-requests'
+    ]);
     expect(html).toContain('data-admin-filter="drafts"');
     expect(html).toMatch(/admin\.js\?v=[^"']+/);
     expect(script).toContain("if (action === 'dashboard-tab')");
@@ -263,7 +280,9 @@ describe('SmartPlate CSP script migration', () => {
     const script = fs.readFileSync(path.join(platformDir, 'index-page.js'), 'utf8');
 
     expect(html).not.toMatch(/\son[a-z]+\s*=/i);
-    expect(html.match(/\sdata-index-action=/g)).toHaveLength(2);
+    const actions = [...html.matchAll(/\sdata-index-action="([^"]+)"/g)].map(match => match[1]);
+    expect(actions.sort()).toEqual(['complete-guest-tour', 'open-guest-tour', 'scroll-top']);
+    for (const action of actions) expect(script).toContain("control.dataset.indexAction === '" + action + "'");
     expect(html).toContain('data-index-submit="hero-search"');
     expect(html).toMatch(/index-page\.js\?v=[^"'\s]+/);
     expect(script).toContain("document.querySelectorAll('[data-index-action]')");
@@ -316,8 +335,11 @@ describe('SmartPlate CSP script migration', () => {
 
     expect(html).not.toMatch(/\son[a-z]+\s*=/i);
     expect(html).toMatch(/cabinet\.js\?v=[^"']+/);
-    expect(html.match(/\sdata-cabinet-action=/g)).toHaveLength(23);
-    expect(html.match(/\sdata-cabinet-change=/g)).toHaveLength(4);
+    const actions = [...html.matchAll(/\sdata-cabinet-action="([^"]+)"/g)].map(match => match[1]);
+    const changes = [...html.matchAll(/\sdata-cabinet-change="([^"]+)"/g)].map(match => match[1]);
+    expect(actions).toHaveLength(21);
+    expect(changes).toHaveLength(4);
+    for (const action of [...actions, ...changes]) expect(script).toContain("action === '" + action + "'");
     expect(script).toContain("else if (action === 'open-avatar-picker') openAvatarPicker()");
     expect(script).toContain("document.querySelectorAll('[data-cabinet-change]')");
     expect(script).toContain("control.addEventListener('change', scheduleDietarySave)");
